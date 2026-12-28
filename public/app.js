@@ -471,7 +471,7 @@ function landingView() {
     '<div class="auth-divider"><span>' + t('orEmail') + '</span></div>' +
     form('auth-' + (isReg ? 'register' : 'login'), '', fields, isReg ? t('createAccount') : t('signIn')) +
     '<div class="landing-foot">' +
-    (!isReg && state.emailEnabled ? act('forgot', 'Forgot password?', '', 'text-button') : '<span></span>') +
+    (!isReg && state.emailEnabled ? '<div class="auth-links">' + act('forgot', 'Forgot password?', '', 'text-button') + act('resend', 'Resend verification', '', 'text-button') + '</div>' : '<span></span>') +
     act('preview-demo', t('exploreSample'), 'arrow', 'text-button') + '</div>' +
     '</section></main></div>';
   if (window.gsap && !reducedMotion()) {

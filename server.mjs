@@ -142,7 +142,10 @@ async function emailLink(user, kind) {
     body: JSON.stringify({ from: env.MAIL_FROM, to: [user.email], subject, text: subject + ' using this link: ' + url }),
     signal: AbortSignal.timeout(8000)
   });
-  if (!response.ok) throw new Error('Email provider returned ' + response.status);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error('Email provider returned ' + response.status + (detail ? ': ' + detail : ''));
+  }
 }
 async function deliver(user, kind) {
   try { await emailLink(user, kind); } catch (error) { console.error('Email delivery:', error.message); }
