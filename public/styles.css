@@ -545,11 +545,12 @@ dialog::backdrop { background: rgba(4, 8, 6, 0.72); backdrop-filter: blur(6px); 
   background: var(--surface); backdrop-filter: blur(16px);
 }
 .modal-head h2 { font: 500 24px/1.15 var(--serif); overflow-wrap: anywhere; }
-.modal-body { padding: 16px 18px 20px; }
+.modal-body { padding: 16px 18px 20px; scroll-padding-bottom: 28px; }
 .modal-body label { display: block; font-size: 12px; font-weight: 700; margin: 0 0 10px; color: var(--muted); }
 .modal-body input:not([type="file"]), .modal-body select, .modal-body textarea {
   display: block; width: 100%; margin-top: 5px; min-height: 44px; border-radius: 12px; border: 1px solid var(--control-outline);
   padding: 8px 12px; background: var(--surface-elevated); color: var(--ink); font-weight: 450; font-size: 16px;
+  scroll-margin-block: 80px;
 }
 .modal-body textarea { resize: vertical; }
 .modal-body input[type="file"] { display: block; width: 100%; margin-top: 6px; font-weight: 500; }
@@ -641,6 +642,34 @@ dialog.pricing-modal { width: min(820px, calc(100% - 24px)); }
 @media (max-width: 720px) {
   .plan-grid { grid-template-columns: 1fr; }
 }
+.relation-result {
+  margin-top: 12px; padding: 14px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface-elevated);
+}
+.relation-result h3 { font: 600 18px/1.2 var(--serif); margin-bottom: 6px; color: var(--deep); }
+.relation-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.milestone-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.milestone-badge {
+  font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+  background: var(--sage); color: var(--deep); white-space: nowrap;
+}
+.share-box { display: flex; flex-direction: column; gap: 10px; }
+.share-url {
+  width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--control-outline);
+  background: var(--surface-elevated); color: var(--ink); font-size: 13px;
+}
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  .sidebar, .topbar, .mobile-bottom-nav, .canvas-controls, .canvas-note, .ad-banner, .page-footer, .stats, .page-heading .button, .panel-actions, dialog {
+    display: none !important;
+  }
+  .app-layout, .workspace, .main, .tree-panel, .canvas, .tree-viewport {
+    display: block !important; position: static !important; width: 100% !important;
+    height: auto !important; max-height: none !important; overflow: visible !important;
+    padding: 0 !important; margin: 0 !important; border: 0 !important; box-shadow: none !important;
+  }
+  .diagram { zoom: 0.85 !important; }
+}
 
 /* Ad Banner */
 .ad-banner {
@@ -693,7 +722,8 @@ dialog.pricing-modal { width: min(820px, calc(100% - 24px)); }
   min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px;
   background: var(--sage); color: var(--deep); font-size: 12px; font-weight: 700;
 }
-body:has(dialog[open]) .mobile-bottom-nav { display: none !important; }
+body:has(dialog[open]) .mobile-bottom-nav,
+body.keyboard-open .mobile-bottom-nav { display: none !important; }
 
 /* Toast */
 #toast {
@@ -797,10 +827,15 @@ body:has(dialog[open]) .mobile-bottom-nav { display: none !important; }
   .person-row { padding: 12px 13px; border-radius: 15px; min-height: 64px; }
   .directory { padding: 14px; border-radius: 18px; }
   dialog {
-    margin: auto 0 0; width: 100%; max-width: 100%; max-height: 90dvh;
+    margin: auto 0 0; width: 100%; max-width: 100%; max-height: min(90dvh, calc(var(--vvh, 100dvh) - 12px));
     border-radius: 22px 22px 0 0; border-bottom: 0;
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
+  body.keyboard-open dialog {
+    max-height: calc(var(--vvh, 100dvh) - 8px);
+    padding-bottom: 8px;
+  }
+  body.keyboard-open .modal-body { padding-bottom: 24px; }
   dialog .modal-head::before {
     content: ''; position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
     width: 38px; height: 4px; border-radius: 999px; background: var(--line-hover);

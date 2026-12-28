@@ -15,8 +15,12 @@ const production = env.NODE_ENV === 'production';
 const trustedProxy = env.TRUSTED_PROXY_IP || '';
 if (trustedProxy && !isIP(trustedProxy)) throw new Error('TRUSTED_PROXY_IP must be a single IP address.');
 const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
-const billingEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
-const packBillingEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PACK_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
+const razorpayPackEnabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+const razorpaySubEnabled = Boolean(razorpayPackEnabled && env.RAZORPAY_PREMIUM_PLAN_ID);
+const stripeSubEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
+const stripePackEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PACK_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
+const billingEnabled = razorpaySubEnabled || stripeSubEnabled;
+const packBillingEnabled = razorpayPackEnabled || stripePackEnabled;
 const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 if (production && !origin.startsWith('https:')) {
   throw new Error('Production requires an HTTPS APP_ORIGIN (or RENDER_EXTERNAL_URL).');
@@ -25,8 +29,10 @@ if (production && !emailEnabled) {
   console.warn('Notice: RESEND_API_KEY / MAIL_FROM not set; email verification is disabled until configured.');
 }
 const limits = {
+  trees: Number(env.FREE_TREE_LIMIT || 1),
   members: Number(env.FREE_MEMBER_LIMIT || 50),
   photos: Number(env.FREE_PHOTO_LIMIT || 10),
+  packTrees: Number(env.PACK_TREE_LIMIT || 5),
   packMembers: Number(env.PACK_MEMBER_LIMIT || 100),
   packPhotos: Number(env.PACK_PHOTO_LIMIT || 50)
 };
@@ -306,15 +312,22 @@ async function auth(req, res, action, user, sessionHash) {
   fail(404, 'Page not found.');
 }
 
-async function treePayload(tree) {
+async function treePayload(tree, { readOnly = false } = {}) {
   const members = await all('SELECT * FROM members WHERE tree_id = ? ORDER BY created_at, id', tree.id);
   const photos = await all(`SELECT p.id, p.member_id FROM photos p JOIN members m ON m.id = p.member_id
     WHERE m.tree_id = ? ORDER BY p.created_at, p.id`, tree.id);
   const galleries = new Map(members.map(m => [m.id, []]));
-  for (const photo of photos) galleries.get(photo.member_id).push({ id: photo.id, url: '/api/photos/' + photo.id });
-  return { id: tree.id, name: tree.name, members: members.map(m => ({ id: m.id, name: m.name, birth: m.birth,
-    death: m.death, address: m.address, note: m.note, parentId: m.parent_id, otherParentId: m.other_parent_id,
-    spouseId: m.spouse_id || null, gender: m.gender || '', photos: galleries.get(m.id) })) };
+  for (const photo of photos) {
+    const url = readOnly
+      ? '/api/share-photo/' + photo.id + '?token=' + encodeURIComponent(tree.share_token)
+      : '/api/photos/' + photo.id;
+    galleries.get(photo.member_id).push({ id: photo.id, url });
+  }
+  return { id: tree.id, name: tree.name, shareToken: readOnly ? null : (tree.share_token || null), readOnly,
+    members: members.map(m => ({ id: m.id, name: m.name, birth: m.birth,
+      death: m.death, address: readOnly ? '' : m.address, note: readOnly ? '' : m.note,
+      parentId: m.parent_id, otherParentId: m.other_parent_id,
+      spouseId: m.spouse_id || null, gender: m.gender || '', photos: galleries.get(m.id) })) };
 }
 async function memberFields(input, tree, id, runner = db) {
   const name = field(input.name, 120, true);
@@ -360,6 +373,63 @@ async function syncSpouse(tx, memberId, spouseId) {
   }
 }
 
+async function razorpay(path, payload) {
+  const authHeader = 'Basic ' + Buffer.from(env.RAZORPAY_KEY_ID + ':' + env.RAZORPAY_KEY_SECRET).toString('base64');
+  const options = {
+    method: payload ? 'POST' : 'GET',
+    headers: { Authorization: authHeader, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+    ...(payload ? { body: JSON.stringify(payload) } : {}),
+    signal: AbortSignal.timeout(10_000)
+  };
+  const response = await fetch('https://api.razorpay.com/v1/' + path, options);
+  if (!response.ok) {
+    console.error('Razorpay request:', path, response.status);
+    fail(502, 'Payment service is temporarily unavailable.');
+  }
+  return response.json();
+}
+async function grantPlanForPayment(userId, tier, paymentId = null, subscriptionId = null) {
+  await transaction(async tx => {
+    if (paymentId) {
+      const existing = await tx.get('SELECT user_id FROM processed_payments WHERE payment_id = ?', paymentId);
+      if (existing && existing.user_id !== userId) fail(409, 'This payment is already linked to another account.');
+      if (!existing) {
+        await tx.run('INSERT INTO processed_payments (payment_id, user_id, tier, created_at) VALUES (?, ?, ?, ?)', paymentId, userId, tier, Date.now());
+      }
+    }
+    if (tier === 'pack') {
+      await tx.run("UPDATE users SET has_pack = 1, plan = CASE WHEN plan = 'premium' THEN 'premium' ELSE 'pack' END WHERE id = ?", userId);
+    } else if (tier === 'premium') {
+      await tx.run("UPDATE users SET plan = 'premium', razorpay_subscription_id = COALESCE(?, razorpay_subscription_id) WHERE id = ?", subscriptionId, userId);
+    }
+  });
+}
+async function razorpayWebhook(req, res) {
+  if (!razorpayPackEnabled || !env.RAZORPAY_WEBHOOK_SECRET) fail(404, 'Webhook is unavailable.');
+  const bytes = await raw(req, 1_000_000);
+  const sig = String(req.headers['x-razorpay-signature'] || '');
+  const expected = createHmac('sha256', env.RAZORPAY_WEBHOOK_SECRET).update(bytes).digest('hex');
+  if (!/^[a-f0-9]{64}$/.test(sig) || !equal(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'))) {
+    fail(401, 'Invalid webhook signature.');
+  }
+  const event = JSON.parse(bytes.toString('utf8'));
+  const pay = event.payload?.payment?.entity;
+  const order = event.payload?.order?.entity;
+  const sub = event.payload?.subscription?.entity;
+  if (['order.paid', 'payment.captured'].includes(event.event) && pay?.id) {
+    const notes = order?.notes || pay?.notes || {};
+    if (notes.tier === 'pack' && notes.user_id && pay.amount === 9900 && pay.currency === 'INR') {
+      await grantPlanForPayment(notes.user_id, 'pack', pay.id, null);
+    }
+  }
+  if (['subscription.activated', 'subscription.charged'].includes(event.event) && sub?.id && sub.notes?.user_id) {
+    await grantPlanForPayment(sub.notes.user_id, 'premium', pay?.id || null, sub.id);
+  }
+  if (['subscription.cancelled', 'subscription.halted', 'subscription.completed', 'subscription.expired'].includes(event.event) && sub?.id) {
+    await run("UPDATE users SET plan = CASE WHEN has_pack = 1 THEN 'pack' ELSE 'free' END WHERE razorpay_subscription_id = ?", sub.id);
+  }
+  return send(res, { received: true });
+}
 async function stripe(path, params, idempotencyKey) {
   const options = { headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY }, signal: AbortSignal.timeout(10_000) };
   if (params) {
@@ -421,7 +491,7 @@ const server = createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; img-src 'self' blob: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://pagead2.googlesyndication.com; frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; img-src 'self' blob: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://cdn.razorpay.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://pagead2.googlesyndication.com; frame-src https://api.razorpay.com https://checkout.razorpay.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (production) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const reqOrigin = req.headers.origin;
   if (reqOrigin && allowedOrigins.has(reqOrigin)) {
@@ -452,36 +522,106 @@ const server = createServer(async (req, res) => {
     }
     if (resource === 'health' && method === 'GET') return send(res, await db.healthCheck());
     if (resource === 'stripe-webhook' && method === 'POST') return await stripeWebhook(req, res);
+    if (resource === 'razorpay-webhook' && method === 'POST') return await razorpayWebhook(req, res);
     if (method !== 'GET' && req.headers.origin && !allowedOrigins.has(req.headers.origin)) fail(403, 'Open Kinfolk from its configured address.');
     const token = cookies(req)[cookieName];
     const sessionHash = token ? hash(token) : null;
     const user = sessionHash && await get('SELECT u.* FROM users u JOIN sessions s ON s.user_id = u.id WHERE s.token = ? AND s.expires >= ?', sessionHash, Date.now());
     if (resource === 'session' && method === 'GET') return send(res, { user: user ? profile(user) : null, limits, billingEnabled, packBillingEnabled, emailEnabled, googleEnabled, ads });
+    if (resource === 'share' && id && method === 'GET') {
+      const sharedTree = await get('SELECT t.*, u.plan AS owner_plan FROM trees t JOIN users u ON u.id = t.user_id WHERE t.share_token = ?', id);
+      if (!sharedTree) fail(404, 'Shared family tree not found or link has been revoked.');
+      if (sharedTree.owner_plan !== 'premium') fail(403, 'This shared family link is currently inactive.');
+      return send(res, await treePayload(sharedTree, { readOnly: true }));
+    }
+    if (resource === 'share-photo' && id && method === 'GET') {
+      const shareToken = field(url.searchParams.get('token'), 64, true);
+      const photo = await get(`SELECT p.bytes FROM photos p JOIN members m ON m.id = p.member_id
+        JOIN trees t ON t.id = m.tree_id JOIN users u ON u.id = t.user_id
+        WHERE p.id = ? AND t.share_token = ? AND u.plan = 'premium'`, id, shareToken);
+      if (!photo) fail(404, 'Photo not found.');
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300' });
+      return res.end(photo.bytes);
+    }
     if (resource === 'auth' && id === 'google' && method === 'GET') return await googleAuth(req, res, url, subresource);
     if (resource === 'auth') return await auth(req, res, id, user, sessionHash);
     if (!user) fail(401, 'Sign in to access your family.');
+    if (resource === 'razorpay' && id === 'verify' && method === 'POST') {
+      if (!razorpayPackEnabled) fail(503, 'Razorpay is not configured.');
+      await throttle('billing:' + user.id, 20, 10);
+      const input = await body(req);
+      const tier = input.tier === 'pack' ? 'pack' : 'premium';
+      const paymentId = field(input.razorpay_payment_id, 64, true);
+      const signature = field(input.razorpay_signature, 128, true);
+      if (!/^pay_\w+$/.test(paymentId) || !/^[a-f0-9]{64}$/.test(signature)) fail(400, 'Invalid payment verification payload.');
+      if (tier === 'pack') {
+        const orderId = field(input.razorpay_order_id, 64, true);
+        if (!/^order_\w+$/.test(orderId)) fail(400, 'Invalid order ID.');
+        const expected = createHmac('sha256', env.RAZORPAY_KEY_SECRET).update(orderId + '|' + paymentId).digest('hex');
+        if (!equal(Buffer.from(signature, 'hex'), Buffer.from(expected, 'hex'))) fail(400, 'Payment signature verification failed.');
+        const [order, pay] = await Promise.all([razorpay('orders/' + orderId), razorpay('payments/' + paymentId)]);
+        if (order.notes?.user_id !== user.id || order.notes?.tier !== 'pack') fail(403, 'Order does not belong to this account.');
+        if (pay.order_id !== orderId || pay.amount !== 9900 || pay.currency !== 'INR' || !['captured', 'authorized'].includes(pay.status)) {
+          fail(400, 'Payment has not been completed.');
+        }
+        await grantPlanForPayment(user.id, 'pack', paymentId, null);
+        return send(res, { ok: true, plan: 'pack' });
+      }
+      if (!razorpaySubEnabled) fail(503, 'Razorpay subscriptions are not configured.');
+      const subId = field(input.razorpay_subscription_id, 64, true);
+      if (!/^sub_\w+$/.test(subId)) fail(400, 'Invalid subscription ID.');
+      const expected = createHmac('sha256', env.RAZORPAY_KEY_SECRET).update(paymentId + '|' + subId).digest('hex');
+      if (!equal(Buffer.from(signature, 'hex'), Buffer.from(expected, 'hex'))) fail(400, 'Subscription signature verification failed.');
+      const [sub, pay] = await Promise.all([razorpay('subscriptions/' + subId), razorpay('payments/' + paymentId)]);
+      if (sub.notes?.user_id !== user.id || sub.notes?.tier !== 'premium') fail(403, 'Subscription does not belong to this account.');
+      if (!['captured', 'authorized'].includes(pay.status) || !['active', 'authenticated', 'created'].includes(sub.status)) {
+        fail(400, 'Subscription payment has not been completed.');
+      }
+      await grantPlanForPayment(user.id, 'premium', paymentId, subId);
+      return send(res, { ok: true, plan: 'premium' });
+    }
     if (resource === 'billing' && method === 'POST' && ['checkout', 'portal'].includes(id)) {
       if (!billingEnabled && !packBillingEnabled) fail(503, 'Online billing has not been configured.');
       await throttle('billing:' + user.id, 15, 10);
-      let customer = user.stripe_customer;
       if (id === 'portal') {
-        if (!customer) fail(400, 'Start a subscription first.');
-        const session = await stripe('billing_portal/sessions', { customer, return_url: origin });
+        if (!user.stripe_customer) fail(400, 'Manage or cancel UPI/card subscriptions from your Razorpay receipt or bank app.');
+        const session = await stripe('billing_portal/sessions', { customer: user.stripe_customer, return_url: origin });
         return send(res, { url: session.url });
       }
       const reqBody = await body(req).catch(() => ({}));
       const tier = reqBody.tier === 'pack' ? 'pack' : 'premium';
       if (tier === 'pack' && !packBillingEnabled) fail(503, 'One-time pack billing has not been configured.');
       if (tier === 'premium' && !billingEnabled) fail(503, 'Subscription billing has not been configured.');
+      const currentPlan = (await get('SELECT plan FROM users WHERE id = ?', user.id))?.plan;
+      if (currentPlan === 'premium') fail(409, 'Your Premium subscription is already active.');
+      if (tier === 'pack' && currentPlan === 'pack') fail(409, 'Your ₹99 Heritage Pack is already active.');
+      if (tier === 'pack' && razorpayPackEnabled) {
+        const order = await razorpay('orders', {
+          amount: 9900,
+          currency: 'INR',
+          receipt: 'pack_' + user.id.slice(0, 12) + '_' + Date.now(),
+          notes: { user_id: user.id, tier: 'pack' }
+        });
+        return send(res, { provider: 'razorpay', keyId: env.RAZORPAY_KEY_ID, tier: 'pack', orderId: order.id, amount: order.amount, currency: order.currency,
+          prefill: { name: user.name, email: user.email } });
+      }
+      if (tier === 'premium' && razorpaySubEnabled) {
+        const sub = await razorpay('subscriptions', {
+          plan_id: env.RAZORPAY_PREMIUM_PLAN_ID,
+          total_count: 120,
+          customer_notify: 1,
+          notes: { user_id: user.id, tier: 'premium' }
+        });
+        return send(res, { provider: 'razorpay', keyId: env.RAZORPAY_KEY_ID, tier: 'premium', subscriptionId: sub.id,
+          prefill: { name: user.name, email: user.email } });
+      }
+      let customer = user.stripe_customer;
       if (!customer) {
         const result = await stripe('customers', { email: user.email, 'metadata[user_id]': user.id }, 'kinfolk-customer-' + user.id);
         await run('UPDATE users SET stripe_customer = ? WHERE id = ?', result.id, user.id);
         customer = result.id;
       }
-      if (tier === 'premium' && billingEnabled) await syncBilling(customer);
-      const currentPlan = (await get('SELECT plan FROM users WHERE id = ?', user.id))?.plan;
-      if (currentPlan === 'premium') fail(409, 'Your Premium subscription is already active.');
-      if (tier === 'pack' && currentPlan === 'pack') fail(409, 'Your ₹99 Heritage Pack is already active.');
+      if (tier === 'premium' && stripeSubEnabled) await syncBilling(customer);
       const priceId = tier === 'pack' ? env.STRIPE_PACK_PRICE_ID : env.STRIPE_PRICE_ID;
       const mode = tier === 'pack' ? 'payment' : 'subscription';
       const session = await stripe('checkout/sessions', { customer, mode,
@@ -496,7 +636,18 @@ const server = createServer(async (req, res) => {
       if (method === 'POST') {
         const name = field((await body(req)).name, 100, true);
         const treeId = randomUUID();
-        await run('INSERT INTO trees (id, user_id, name, created_at) VALUES (?, ?, ?, ?)', treeId, user.id, name, Date.now());
+        await transaction(async tx => {
+          const userPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan || 'free';
+          if (userPlan !== 'premium') {
+            const cap = userPlan === 'pack' ? limits.packTrees : limits.trees;
+            const { count } = await tx.get('SELECT COUNT(*) AS count FROM trees WHERE user_id = ?', user.id);
+            if (Number(count) >= cap) {
+              const label = userPlan === 'pack' ? 'Heritage Pack' : 'Free plan';
+              fail(409, 'Your ' + label + ' allows up to ' + cap + (cap === 1 ? ' family tree.' : ' family trees.') + ' Upgrade to create more.');
+            }
+          }
+          await tx.run('INSERT INTO trees (id, user_id, name, created_at) VALUES (?, ?, ?, ?)', treeId, user.id, name, Date.now());
+        });
         return send(res, { id: treeId, name }, 201);
       }
     } else if (resource === 'trees') {
@@ -511,6 +662,16 @@ const server = createServer(async (req, res) => {
       if (method === 'DELETE' && !subresource) {
         await run('DELETE FROM trees WHERE id = ?', id);
         return send(res, {});
+      }
+      if (method === 'POST' && subresource === 'share') {
+        if ((user.plan || 'free') !== 'premium') fail(403, 'Read-only family share links require Premium.');
+        const shareToken = tree.share_token || randomBytes(16).toString('base64url');
+        if (!tree.share_token) await run('UPDATE trees SET share_token = ? WHERE id = ?', shareToken, id);
+        return send(res, { shareToken });
+      }
+      if (method === 'DELETE' && subresource === 'share') {
+        await run('UPDATE trees SET share_token = NULL WHERE id = ?', id);
+        return send(res, { shareToken: null });
       }
       if (method === 'POST' && subresource === 'members') {
         const input = await body(req);
