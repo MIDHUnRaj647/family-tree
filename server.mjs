@@ -15,6 +15,7 @@ const production = env.NODE_ENV === 'production';
 const trustedProxy = env.TRUSTED_PROXY_IP || '';
 if (trustedProxy && !isIP(trustedProxy)) throw new Error('TRUSTED_PROXY_IP must be a single IP address.');
 const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
+const supportEmail = env.SUPPORT_EMAIL || 'dhegodcoder@gmail.com';
 const razorpayPackEnabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 const razorpaySubEnabled = Boolean(razorpayPackEnabled && env.RAZORPAY_PREMIUM_PLAN_ID);
 const stripeSubEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
@@ -527,7 +528,14 @@ const server = createServer(async (req, res) => {
     const token = cookies(req)[cookieName];
     const sessionHash = token ? hash(token) : null;
     const user = sessionHash && await get('SELECT u.* FROM users u JOIN sessions s ON s.user_id = u.id WHERE s.token = ? AND s.expires >= ?', sessionHash, Date.now());
-    if (resource === 'session' && method === 'GET') return send(res, { user: user ? profile(user) : null, limits, billingEnabled, packBillingEnabled, emailEnabled, googleEnabled, ads });
+    if (resource === 'session' && method === 'GET') {
+      let sessionUser = null;
+      if (user) {
+        const { count } = await get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', user.id);
+        sessionUser = { ...profile(user), memberCount: Number(count || 0) };
+      }
+      return send(res, { user: sessionUser, limits, billingEnabled, packBillingEnabled, emailEnabled, googleEnabled, ads });
+    }
     if (resource === 'share' && id && method === 'GET') {
       const sharedTree = await get('SELECT t.*, u.plan AS owner_plan FROM trees t JOIN users u ON u.id = t.user_id WHERE t.share_token = ?', id);
       if (!sharedTree) fail(404, 'Shared family tree not found or link has been revoked.');
@@ -545,6 +553,45 @@ const server = createServer(async (req, res) => {
     }
     if (resource === 'auth' && id === 'google' && method === 'GET') return await googleAuth(req, res, url, subresource);
     if (resource === 'auth') return await auth(req, res, id, user, sessionHash);
+    if (resource === 'support' && method === 'POST') {
+      if (!emailEnabled) fail(503, 'Support email delivery is not configured in this environment.');
+      const peer = req.socket.remoteAddress;
+      const forwarded = req.headers['x-real-ip'];
+      const ip = trustedProxy && peer === trustedProxy && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
+      await throttle('support:' + (user?.id || ip), 30, 5);
+      const input = await body(req);
+      const rawCategory = field(input.category, 40) || 'Feedback';
+      const category = ['Feedback', 'Support', 'Bug Report', 'Billing'].includes(rawCategory) ? rawCategory : 'Feedback';
+      const subject = field(input.subject, 120, true);
+      const msg = field(input.message, 3000, true);
+      const replyEmail = user ? user.email : emailAddress(input.email);
+      const lines = [
+        'Category: ' + category,
+        'From: ' + (user ? user.name + ' <' + user.email + '>' : replyEmail),
+        'Plan: ' + (user ? (user.plan || 'free') : 'guest'),
+        ...(user ? ['User ID: ' + user.id] : []),
+        '',
+        msg
+      ];
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: env.MAIL_FROM,
+          to: [supportEmail],
+          reply_to: replyEmail,
+          subject: '[Aalayam ' + category + '] ' + subject,
+          text: lines.join('\n')
+        }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '');
+        console.error('Support email error:', response.status, detail);
+        fail(502, 'Could not send your message right now. Please try again shortly.');
+      }
+      return send(res, { ok: true });
+    }
     if (!user) fail(401, 'Sign in to access your family.');
     if (resource === 'razorpay' && id === 'verify' && method === 'POST') {
       if (!razorpayPackEnabled) fail(503, 'Razorpay is not configured.');
@@ -725,7 +772,7 @@ const server = createServer(async (req, res) => {
       }
       if (method === 'POST' && subresource === 'photos') {
         if (req.headers['content-type'] !== 'image/jpeg') fail(415, 'Upload a JPEG photo.');
-        const bytes = await raw(req, 5_000_000);
+        const bytes = await raw(req, 2 * 1024 * 1024);
         if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) fail(400, 'Invalid JPEG photo.');
         const photoId = randomUUID();
         await transaction(async tx => {
