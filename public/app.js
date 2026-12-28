@@ -1,0 +1,1537 @@
+'use strict';
+
+const paths = {
+  brand: '<path d="M2.8 10.5C7 7.6 10 5.4 12 3.8c2 1.6 5 3.8 9.2 6.7"/><circle cx="12" cy="2.5" r=".7" fill="currentColor" stroke="none"/><circle cx="9.3" cy="14.3" r="3.3"/><circle cx="14.7" cy="14.3" r="3.3"/><circle cx="12" cy="17.8" r="3.3"/>',
+  tree: '<rect x="9" y="2.5" width="6" height="5" rx="1.2"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.2"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.2"/><path d="M12 7.5v4m-6.5 5v-5h13v5"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M15 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/>',
+  photos: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  crown: '<path d="m3 6 4.5 5L12 4l4.5 7L21 6l-2 12H5L3 6Zm3 15h12"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M9 4h6l.7 2.3 2.2 1 2.3-.5 2 3.6-1.6 1.7v2l1.6 1.7-2 3.6-2.3-.5-2.2 1-.7 2.1H9l-.7-2.1-2.2-1-2.3.5-2-3.6 1.6-1.7v-2l-1.6-1.7 2-3.6 2.3.5 2.2-1L9 4Z" transform="translate(1 0) scale(.92)"/>',
+  search: '<circle cx="10.6" cy="10.6" r="6.3"/><path d="m16 16 4.4 4.4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+  expand: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+  fit: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  pencil: '<path d="m4 16-1 5 5-1L20 8a2.8 2.8 0 1 0-4-4L4 16ZM14 6l4 4"/>',
+  trash: '<path d="M3 6h18m-11 4v7m4-7v7M6 6l1 15h10l1-15M9 6V3h6v3"/>',
+  pin: '<path d="M20 10c0 5-8 11-8 11s-8-6-8-11a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 10h18"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
+  logout: '<path d="M10 4H4v16h6m4-13 5 5-5 5m-5-5h10"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  leaf: '<path d="M20 4c-10-.4-16 3-16 9a6 6 0 0 0 6 6c6 0 9.4-6 10-15ZM3 21l10-10"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
+};
+const icon = (name, size = 20) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const i18n = {
+  en: {
+    workspace: 'WORKSPACE', myWorkspace: 'My workspace', familyTree: 'Family tree', members: 'Members', photos: 'Photos',
+    settings: 'Settings', treeTab: 'Tree', addMember: 'Add member', createTree: 'Create family tree',
+    treeTitle: 'Family tree', membersTitle: 'Family members', photosTitle: 'Family photos',
+    treeSub: 'Explore your roots, connect generations, and preserve your family’s story.',
+    membersSub: 'Find the people and relationships that make up this family.',
+    photosSub: 'Browse and revisit the moments saved in your family tree.',
+    statMembers: 'Family members', statGenerations: 'Generations', statPhotos: 'Family photos',
+    privateWs: 'Private workspace', sampleWs: 'Sample workspace', yourWs: 'YOUR FAMILY WORKSPACE', sampleTree: 'SAMPLE FAMILY TREE',
+    expandAll: 'Expand all', collapseAll: 'Collapse all', treeOptions: 'Tree options', openBranch: 'Open a branch to explore the next generation.',
+    findMember: 'Find a member', signIn: 'Sign in', signOut: 'Sign out', createAccount: 'Create account', guestAccess: 'Guest access',
+    signInSub: 'Sign in to your account', premiumPlan: 'Premium plan', freePlan: 'Free plan',
+    husband: 'Husband', wife: 'Wife', spouse: 'Spouse / Partner', father: 'Father', mother: 'Mother', parent: 'Parent',
+    son: 'Son', daughter: 'Daughter', child: 'Child', brother: 'Brother', sister: 'Sister', sibling: 'Sibling',
+    parents: 'Parents', siblings: 'Siblings', children: 'Children', spouseSec: 'Spouse / Partner',
+    addRelative: 'Add relative', showInTree: 'Show in tree', editProfile: 'Edit profile', deleteMember: 'Delete member',
+    language: 'Language', chooseLang: 'App language', account: 'Account', plan: 'Plan', viewPlans: 'View plans',
+    mobileApp: 'Mobile app', installKinfolk: 'Install Aalayam', allMembers: 'All members', photoCollection: 'Photo collection',
+    privateNote: 'Your family tree is private to your account.', sampleNote: 'You’re viewing a fictional family.',
+    startOwnTree: 'Start your own tree', rootGen: 'ROOT GENERATION',
+    kinfolkPremium: 'Aalayam Premium', premiumDesc: 'Unlimited members and photos for every branch of your family.',
+    managePlan: 'Manage plan', explorePremium: 'Explore Premium', sampleTreeNote: 'Sample tree',
+    collapseBranch: 'Collapse branch', childOne: 'child', childMany: 'children',
+    born: 'Born', died: 'Died', viewProfile: 'View profile', familyMember: 'Family member',
+    noPhotosAdded: 'No photos have been added.', chooseDropPhotos: 'Choose or drop photos',
+    photoHint: 'JPEG, PNG, or WebP · Tap to browse', unlimitedPhotos: 'Unlimited photo count',
+    uploadPhotosBtn: 'Upload selected photos', searchPlaceholder: 'Search names or locations',
+    noMatches: 'No matching members.', selectDate: 'Select date', today: 'Today', clear: 'Clear',
+    editMember: 'Edit family member', addNewMember: 'Add a family member', fullName: 'Full name',
+    birthDate: 'Birth date', deathDate: 'Death date', gender: 'Gender',
+    unspecified: 'Unspecified', male: 'Male', female: 'Female', other: 'Other',
+    noSpouse: 'No spouse / partner', parentInTree: 'Parent in tree', noParent: 'No parent (root member)',
+    secondParent: 'Second parent', noSecondParent: 'No second parent',
+    addressLabel: 'Address or location', notesLabel: 'Notes', saveChanges: 'Save changes',
+    adFree: 'Premium (Ad-free)', adSupported: 'Free (Ad-supported)',
+    adBannerCopy: 'Aalayam Free is supported by ads. Upgrade to Premium for an ad-free family archive.',
+    removeAds: 'Remove ads', cancel: 'Cancel', renameTree: 'Rename tree', deleteTree: 'Delete tree',
+    yourTrees: 'Your family trees', noMembersYet: 'No family members yet',
+    noMembersSub: 'Add your first family member to start the directory.',
+    noPhotosYet: 'No family photos yet', noPhotosSub: 'Open a member profile to upload family photos.',
+    viewMembers: 'View members', freeTitle: 'Free', premiumTitle: 'Premium',
+    includesAds: 'Includes ads.', noAdsExp: 'Ad-free experience (no ads).',
+    heroTag: 'PRIVATE FAMILY ARCHIVE',
+    heroTitle: 'Preserve your family’s living story across generations.',
+    heroDesc: 'Map every relationship — parents, spouses, siblings, and children — with profile photos, memories, and instant sync across browser, Android, and iOS.',
+    exploreSample: 'Explore sample family',
+    continueGoogle: 'Continue with Google',
+    orEmail: 'or continue with email',
+    welcomeBack: 'Welcome back',
+    chooseLangLogin: 'Choose your language',
+    yourName: 'Your name', emailAddr: 'Email address', passwordLabel: 'Password',
+    featRelTitle: 'All Relationships', featRelDesc: 'Husband, Wife, Son, Daughter, Father, Mother, Brother & Sister.',
+    featFreeTitle: 'Generous Free Plan', featFreeDesc: 'Up to 50 members and 10 member profile photos per tree free.',
+    featPlatTitle: 'Everywhere You Are', featPlatDesc: 'Seamless on Browser, Android, and iOS with dark & light themes.'
+  },
+  ml: {
+    workspace: 'വർക്ക്സ്പേസ്', myWorkspace: 'എന്റെ വർക്ക്സ്പേസ്', familyTree: 'കുടുംബ വൃക്ഷം', members: 'അംഗങ്ങൾ', photos: 'ഫോട്ടോകൾ',
+    settings: 'ക്രമീകരണങ്ങൾ', treeTab: 'വൃക്ഷം', addMember: 'അംഗത്തെ ചേർക്കുക', createTree: 'കുടുംബ വൃക്ഷം സൃഷ്ടിക്കുക',
+    treeTitle: 'കുടുംബ വൃക്ഷം', membersTitle: 'കുടുംബാംഗങ്ങൾ', photosTitle: 'കുടുംബ ഫോട്ടോകൾ',
+    treeSub: 'നിങ്ങളുടെ വേരുകൾ അറിയുക, തലമുറകളെ ബന്ധിപ്പിക്കുക, കുടുംബ ചരിത്രം സംരക്ഷിക്കുക.',
+    membersSub: 'ഈ കുടുംബത്തിലെ അംഗങ്ങളെയും ബന്ധങ്ങളെയും കണ്ടെത്തുക.',
+    photosSub: 'നിങ്ങളുടെ കുടുംബ വൃക്ഷത്തിൽ സൂക്ഷിച്ച നിമിഷങ്ങൾ കാണുക.',
+    statMembers: 'കുടുംബാംഗങ്ങൾ', statGenerations: 'തലമുറകൾ', statPhotos: 'ഫോട്ടോകൾ',
+    privateWs: 'സ്വകാര്യ വർക്ക്സ്പേസ്', sampleWs: 'മാതൃകാ വർക്ക്സ്പേസ്', yourWs: 'നിങ്ങളുടെ കുടുംബ വർക്ക്സ്പേസ്', sampleTree: 'മാതൃകാ കുടുംബ വൃക്ഷം',
+    expandAll: 'എല്ലാം തുറക്കുക', collapseAll: 'എല്ലാം ചുരുക്കുക', treeOptions: 'വൃക്ഷ ക്രമീകരണങ്ങൾ', openBranch: 'അടുത്ത തലമുറ കാണാൻ ഒരു ശാഖ തുറക്കുക.',
+    findMember: 'അംഗത്തെ തിരയുക', signIn: 'സൈൻ ഇൻ', signOut: 'സൈൻ ഔട്ട്', createAccount: 'അക്കൗണ്ട് തുടങ്ങുക', guestAccess: 'അതിഥി പ്രവേശനം',
+    signInSub: 'അക്കൗണ്ടിലേക്ക് സൈൻ ഇൻ ചെയ്യുക', premiumPlan: 'പ്രീമിയം പ്ലാൻ', freePlan: 'സൗജന്യ പ്ലാൻ',
+    husband: 'ഭർത്താവ്', wife: 'ഭാര്യ', spouse: 'പങ്കാളി', father: 'പിതാവ്', mother: 'മാതാവ്', parent: 'രക്ഷിതാവ്',
+    son: 'മകൻ', daughter: 'മകൾ', child: 'കുട്ടി', brother: 'സഹോദരൻ', sister: 'സഹോദരി', sibling: 'സഹോദരങ്ങൾ',
+    parents: 'മാതാപിതാക്കൾ', siblings: 'സഹോദരങ്ങൾ', children: 'മക്കൾ', spouseSec: 'ഭർത്താവ് / ഭാര്യ',
+    addRelative: 'ബന്ധുവിനെ ചേർക്കുക', showInTree: 'വൃക്ഷത്തിൽ കാണിക്കുക', editProfile: 'പ്രൊഫൈൽ തിരുത്തുക', deleteMember: 'അംഗത്തെ നീക്കം ചെയ്യുക',
+    language: 'ഭാഷ', chooseLang: 'ആപ്പ് ഭാഷ', account: 'അക്കൗണ്ട്', plan: 'പ്ലാൻ', viewPlans: 'പ്ലാനുകൾ കാണുക',
+    mobileApp: 'മൊബൈൽ ആപ്പ്', installKinfolk: 'Aalayam ഇൻസ്റ്റാൾ ചെയ്യുക', allMembers: 'എല്ലാ അംഗങ്ങളും', photoCollection: 'ഫോട്ടോ ശേഖരം',
+    privateNote: 'നിങ്ങളുടെ കുടുംബ വൃക്ഷം നിങ്ങളുടെ അക്കൗണ്ടിൽ സുരക്ഷിതമാണ്.', sampleNote: 'നിങ്ങൾ ഒരു മാതൃകാ കുടുംബമാണ് കാണുന്നത്.',
+    startOwnTree: 'സ്വന്തം വൃക്ഷം തുടങ്ങുക', rootGen: 'ആദ്യ തലമുറ',
+    kinfolkPremium: 'Aalayam പ്രീമിയം', premiumDesc: 'നിങ്ങളുടെ കുടുംബത്തിലെ എല്ലാ ശാഖകൾക്കും പരിധിയില്ലാത്ത അംഗങ്ങളും ഫോട്ടോകളും.',
+    managePlan: 'പ്ലാൻ നിയന്ത്രിക്കുക', explorePremium: 'പ്രീമിയം കാണുക', sampleTreeNote: 'മാതൃകാ വൃക്ഷം',
+    collapseBranch: 'ശാഖ ചുരുക്കുക', childOne: 'കുട്ടി', childMany: 'മക്കൾ',
+    born: 'ജനനം', died: 'മരണം', viewProfile: 'പ്രൊഫൈൽ കാണുക', familyMember: 'കുടുംബാംഗം',
+    noPhotosAdded: 'ഫോട്ടോകൾ ഒന്നും ചേർത്തിട്ടില്ല.', chooseDropPhotos: 'ഫോട്ടോകൾ തിരഞ്ഞെടുക്കുക',
+    photoHint: 'JPEG, PNG, അല്ലെങ്കിൽ WebP · ടാപ്പ് ചെയ്യുക', unlimitedPhotos: 'പരിധിയില്ലാത്ത ഫോട്ടോകൾ',
+    uploadPhotosBtn: 'തിരഞ്ഞെടുത്ത ഫോട്ടോകൾ അപ്‌ലോഡ് ചെയ്യുക', searchPlaceholder: 'പേര് അല്ലെങ്കിൽ സ്ഥലം തിരയുക',
+    noMatches: 'പൊരുത്തപ്പെടുന്ന അംഗങ്ങളില്ല.', selectDate: 'തീയതി തിരഞ്ഞെടുക്കുക', today: 'ഇന്ന്', clear: 'മായ്ക്കുക',
+    editMember: 'അംഗത്തെ തിരുത്തുക', addNewMember: 'പുതിയ അംഗത്തെ ചേർക്കുക', fullName: 'മുഴുവൻ പേര്',
+    birthDate: 'ജനനത്തീയതി', deathDate: 'മരണത്തീയതി', gender: 'ലിംഗഭേദം',
+    unspecified: 'വ്യക്തമാക്കിയിട്ടില്ല', male: 'പുരുഷൻ', female: 'സ്ത്രീ', other: 'മറ്റുള്ളവ',
+    noSpouse: 'പങ്കാളി ഇല്ല', parentInTree: 'വൃക്ഷത്തിലെ രക്ഷിതാവ്', noParent: 'രക്ഷിതാവ് ഇല്ല (ആദ്യ അംഗം)',
+    secondParent: 'രണ്ടാമത്തെ രക്ഷിതാവ്', noSecondParent: 'രണ്ടാമത്തെ രക്ഷിതാവ് ഇല്ല',
+    addressLabel: 'വിലാസം അല്ലെങ്കിൽ സ്ഥലം', notesLabel: 'കുറിപ്പുകൾ', saveChanges: 'മാറ്റങ്ങൾ സൂക്ഷിക്കുക',
+    adFree: 'പ്രീമിയം (പരസ്യങ്ങളില്ല)', adSupported: 'സൗജന്യം (പരസ്യങ്ങളോടെ)',
+    adBannerCopy: 'Aalayam സൗജന്യ പതിപ്പിൽ പരസ്യങ്ങൾ ഉൾപ്പെടുന്നു. പരസ്യരഹിത അനുഭവത്തിന് പ്രീമിയത്തിലേക്ക് അപ്‌ഗ്രേഡ് ചെയ്യുക.',
+    removeAds: 'പരസ്യങ്ങൾ നീക്കുക', cancel: 'റദ്ദാക്കുക', renameTree: 'പേര് മാറ്റുക', deleteTree: 'വൃക്ഷം നീക്കം ചെയ്യുക',
+    yourTrees: 'നിങ്ങളുടെ കുടുംബ വൃക്ഷങ്ങൾ', noMembersYet: 'കുടുംബാംഗങ്ങൾ ആരുമില്ല',
+    noMembersSub: 'ഡയറക്ടറി തുടങ്ങാൻ ആദ്യ അംഗത്തെ ചേർക്കുക.',
+    noPhotosYet: 'കുടുംബ ഫോട്ടോകൾ ഒന്നുമില്ല', noPhotosSub: 'ഫോട്ടോകൾ അപ്‌ലോഡ് ചെയ്യാൻ ഒരു അംഗത്തിന്റെ പ്രൊഫൈൽ തുറക്കുക.',
+    viewMembers: 'അംഗങ്ങളെ കാണുക', freeTitle: 'സൗജന്യം', premiumTitle: 'പ്രീമിയം',
+    includesAds: 'പരസ്യങ്ങൾ ഉൾപ്പെടുന്നു.', noAdsExp: 'പരസ്യരഹിത അനുഭവം (പരസ്യങ്ങളില്ല).',
+    heroTag: 'സ്വകാര്യ കുടുംബ ശേഖരം',
+    heroTitle: 'തലമുറകളിലൂടെ നിങ്ങളുടെ കുടുംബ ചരിത്രം സംരക്ഷിക്കൂ.',
+    heroDesc: 'മാതാപിതാക്കൾ, പങ്കാളി, സഹോദരങ്ങൾ, മക്കൾ തുടങ്ങി എല്ലാ ബന്ധങ്ങളും പ്രൊഫൈൽ ഫോട്ടോകളോടെ മനോഹരമായി രേഖപ്പെടുത്തൂ.',
+    exploreSample: 'മാതൃകാ കുടുംബം കാണുക',
+    continueGoogle: 'Google വഴി തുടരുക',
+    orEmail: 'അല്ലെങ്കിൽ ഇമെയിൽ ഉപയോഗിക്കുക',
+    welcomeBack: 'സ്വാഗതം',
+    chooseLangLogin: 'നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക',
+    yourName: 'നിങ്ങളുടെ പേര്', emailAddr: 'ഇമെയിൽ വിലാസം', passwordLabel: 'പാസ്‌വേഡ്',
+    featRelTitle: 'എല്ലാ ബന്ധങ്ങളും', featRelDesc: 'ഭർത്താവ്, ഭാര്യ, മകൻ, മകൾ, പിതാവ്, മാതാവ്, സഹോദരൻ, സഹോദരി.',
+    featFreeTitle: 'സൗജന്യ പ്ലാൻ', featFreeDesc: '50 അംഗങ്ങൾ വരെയും 10 പ്രൊഫൈൽ ഫോട്ടോകളും സൗജന്യം.',
+    featPlatTitle: 'എല്ലാ ഡിവൈസുകളിലും', featPlatDesc: 'ബ്രൗസർ, ആൻഡ്രോയിഡ്, iOS എന്നിവയിൽ പ്രവർത്തിക്കുന്നു.'
+  },
+  hi: {
+    workspace: 'कार्यक्षेत्र', myWorkspace: 'मेरा कार्यक्षेत्र', familyTree: 'वंश वृक्ष', members: 'सदस्य', photos: 'फ़ोटो',
+    settings: 'सेटिंग्स', treeTab: 'वृक्ष', addMember: 'सदस्य जोड़ें', createTree: 'वंश वृक्ष बनाएं',
+    treeTitle: 'वंश वृक्ष', membersTitle: 'परिवार के सदस्य', photosTitle: 'पारिवारिक फ़ोटो',
+    treeSub: 'अपनी जड़ों को जानें, पीढ़ियों को जोड़ें और अपने परिवार की कहानी सहेजें।',
+    membersSub: 'इस परिवार के लोगों और रिश्तों को देखें।',
+    photosSub: 'अपने वंश वृक्ष में सहेजे गए पलों को देखें।',
+    statMembers: 'परिवार के सदस्य', statGenerations: 'पीढ़ियाँ', statPhotos: 'फ़ोटो',
+    privateWs: 'निजी कार्यक्षेत्र', sampleWs: 'नमूना कार्यक्षेत्र', yourWs: 'आपका परिवार कार्यक्षेत्र', sampleTree: 'नमूना वंश वृक्ष',
+    expandAll: 'सभी खोलें', collapseAll: 'सभी समेटें', treeOptions: 'वृक्ष विकल्प', openBranch: 'अगली पीढ़ी देखने के लिए शाखा खोलें।',
+    findMember: 'सदस्य खोजें', signIn: 'साइन इन', signOut: 'साइन आउट', createAccount: 'खाता बनाएं', guestAccess: 'अतिथि प्रवेश',
+    signInSub: 'अपने खाते में साइन इन करें', premiumPlan: 'प्रीमियम प्लान', freePlan: 'निःशुल्क प्लान',
+    husband: 'पति', wife: 'पत्नी', spouse: 'जीवनसाथी', father: 'पिता', mother: 'माता', parent: 'अभिभावक',
+    son: 'बेटा', daughter: 'बेटी', child: 'संतान', brother: 'भाई', sister: 'बहन', sibling: 'भाई / बहन',
+    parents: 'माता-पिता', siblings: 'भाई-बहन', children: 'संतान', spouseSec: 'पति / पत्नी',
+    addRelative: 'रिश्तेदार जोड़ें', showInTree: 'वृक्ष में दिखाएं', editProfile: 'प्रोफ़ाइल बदलें', deleteMember: 'सदस्य हटाएं',
+    language: 'भाषा', chooseLang: 'ऐप की भाषा', account: 'खाता', plan: 'प्लान', viewPlans: 'प्लान देखें',
+    mobileApp: 'मोबाइल ऐप', installKinfolk: 'Aalayam इंस्टॉल करें', allMembers: 'सभी सदस्य', photoCollection: 'फ़ोटो संग्रह',
+    privateNote: 'आपका वंश वृक्ष आपके खाते में निजी और सुरक्षित है।', sampleNote: 'आप एक नमूना परिवार देख रहे हैं।',
+    startOwnTree: 'अपना वृक्ष शुरू करें', rootGen: 'प्रथम पीढ़ी',
+    kinfolkPremium: 'Aalayam प्रीमियम', premiumDesc: 'आपके परिवार की हर शाखा के लिए असीमित सदस्य और फ़ोटो।',
+    managePlan: 'प्लान प्रबंधित करें', explorePremium: 'प्रीमियम देखें', sampleTreeNote: 'नमूना वृक्ष',
+    collapseBranch: 'शाखा समेटें', childOne: 'संतान', childMany: 'संतानें',
+    born: 'जन्म', died: 'निधन', viewProfile: 'प्रोफ़ाइल देखें', familyMember: 'परिवार का सदस्य',
+    noPhotosAdded: 'अभी तक कोई फ़ोटो नहीं जोड़ी गई है।', chooseDropPhotos: 'फ़ोटो चुनें या ड्रॉप करें',
+    photoHint: 'JPEG, PNG, या WebP · चुनने के लिए टैप करें', unlimitedPhotos: 'असीमित फ़ोटो',
+    uploadPhotosBtn: 'चुनी हुई फ़ोटो अपलोड करें', searchPlaceholder: 'नाम या स्थान खोजें',
+    noMatches: 'कोई मिलता-जुलता सदस्य नहीं मिला।', selectDate: 'तारीख़ चुनें', today: 'आज', clear: 'हटाएं',
+    editMember: 'सदस्य संपादित करें', addNewMember: 'नया सदस्य जोड़ें', fullName: 'पूरा नाम',
+    birthDate: 'जन्म तिथि', deathDate: 'निधन तिथि', gender: 'लिंग',
+    unspecified: 'निर्दिष्ट नहीं', male: 'पुरुष', female: 'महिला', other: 'अन्य',
+    noSpouse: 'कोई जीवनसाथी नहीं', parentInTree: 'वृक्ष में अभिभावक', noParent: 'कोई अभिभावक नहीं (मूल सदस्य)',
+    secondParent: 'दूसरा अभिभावक', noSecondParent: 'कोई दूसरा अभिभावक नहीं',
+    addressLabel: 'पता या स्थान', notesLabel: 'टिप्पणी', saveChanges: 'बदलाव सहेजें',
+    adFree: 'प्रीमियम (विज्ञापन-मुक्त)', adSupported: 'निःशुल्क (विज्ञापन सहित)',
+    adBannerCopy: 'Aalayam निःशुल्क प्लान विज्ञापनों द्वारा समर्थित है। विज्ञापन-मुक्त अनुभव के लिए प्रीमियम चुनें।',
+    removeAds: 'विज्ञापन हटाएं', cancel: 'रद्द करें', renameTree: 'नाम बदलें', deleteTree: 'वृक्ष हटाएं',
+    yourTrees: 'आपके वंश वृक्ष', noMembersYet: 'अभी कोई सदस्य नहीं',
+    noMembersSub: 'निर्देशिका शुरू करने के लिए पहला सदस्य जोड़ें।',
+    noPhotosYet: 'अभी कोई पारिवारिक फ़ोटो नहीं', noPhotosSub: 'फ़ोटो अपलोड करने के लिए किसी सदस्य की प्रोफ़ाइल खोलें।',
+    viewMembers: 'सदस्य देखें', freeTitle: 'निःशुल्क', premiumTitle: 'प्रीमियम',
+    includesAds: 'विज्ञापन शामिल हैं।', noAdsExp: 'विज्ञापन-मुक्त अनुभव (कोई विज्ञापन नहीं)।',
+    heroTag: 'निजी पारिवारिक संग्रह',
+    heroTitle: 'पीढ़ियों तक अपने परिवार की कहानी को संजोकर रखें।',
+    heroDesc: 'माता-पिता, जीवनसाथी, भाई-बहन और बच्चों सहित हर रिश्ते को प्रोफ़ाइल फ़ोटो और यादों के साथ खूबसूरती से जोड़ें।',
+    exploreSample: 'नमूना परिवार देखें',
+    continueGoogle: 'Google के साथ जारी रखें',
+    orEmail: 'या ईमेल से जारी रखें',
+    welcomeBack: 'वापसी पर स्वागत है',
+    chooseLangLogin: 'अपनी भाषा चुनें',
+    yourName: 'आपका नाम', emailAddr: 'ईमेल पता', passwordLabel: 'पासवर्ड',
+    featRelTitle: 'सभी रिश्ते', featRelDesc: 'पति, पत्नी, बेटा, बेटी, पिता, माता, भाई और बहन।',
+    featFreeTitle: 'निःशुल्क प्लान', featFreeDesc: '50 सदस्यों और 10 प्रोफ़ाइल फ़ोटो तक बिल्कुल मुफ़्त।',
+    featPlatTitle: 'हर डिवाइस पर', featPlatDesc: 'ब्राउज़र, एंड्रॉइड और iOS पर आसानी से उपलब्ध।'
+  }
+};
+const getLang = () => i18n[localStorage.getItem('kinfolk_lang')] ? localStorage.getItem('kinfolk_lang') : 'en';
+const t = key => (i18n[getLang()] || i18n.en)[key] || i18n.en[key] || key;
+function setLang(code) {
+  if (!i18n[code]) return;
+  localStorage.setItem('kinfolk_lang', code);
+  document.documentElement.lang = code;
+  layout();
+}
+const app = document.querySelector('#app');
+const dialog = document.querySelector('#dialog');
+const sample = [
+  ['robert', 'Robert Bennett', '1947', null, null, 'eleanor', 'male', 'Portland, Oregon', 'Robert started the Sunday lunch tradition that still brings the family together.'],
+  ['eleanor', 'Eleanor Bennett', '1949', null, null, 'robert', 'female', 'Portland, Oregon', 'Eleanor keeps a handwritten journal of family recipes and stories.'],
+  ['claire', 'Claire Bennett', '1973', 'robert', 'eleanor', null, 'female', 'Seattle, Washington'],
+  ['james', 'James Bennett', '1976', 'robert', 'eleanor', null, 'male', 'Portland, Oregon'],
+  ['laura', 'Laura Bennett', '1980', 'robert', 'eleanor', null, 'female', 'Bend, Oregon'],
+  ['noah', 'Noah Bennett', '1999', 'claire', null, null, 'male', 'Seattle, Washington'],
+  ['emma', 'Emma Bennett', '2001', 'claire', null, null, 'female', 'Seattle, Washington'],
+  ['oliver', 'Oliver Bennett', '2006', 'james', null, null, 'male', 'Portland, Oregon'],
+  ['maya', 'Maya Chen', '1992', 'laura', null, null, 'female', 'Bend, Oregon']
+].map(([id, name, year, parentId, otherParentId, spouseId, gender, address, note], index) => ({
+  id, name, birth: year + '-01-01', parentId, otherParentId, spouseId, gender, address, note,
+  photos: [{ id, url: '/portraits.png', tile: index }]
+}));
+const demo = { id: 'demo', name: 'The Bennett Family', members: sample };
+const state = { user: null, limits: { members: 50, photos: 10 }, trees: [], tree: demo, view: 'tree',
+  open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, googleEnabled: false,
+  previewDemo: false, authTab: 'login',
+  ads: { enabled: true, admobBannerId: 'ca-app-pub-3940256099942544/6300978111', admobInterstitialId: 'ca-app-pub-3940256099942544/1033173712', admobTesting: true, adsenseClient: '', adsenseSlot: '' } };
+let installPrompt;
+let dialogReturn;
+let toastTimer;
+let treeRequest = 0;
+let revealTarget = null;
+let admobReady = false;
+let adBannerShown = false;
+let adActionCount = 0;
+
+const isNativeApp = () => Boolean(window.Capacitor?.isNativePlatform?.());
+const isPremium = () => state.user?.plan === 'premium';
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function apiBase() {
+  const configured = localStorage.getItem('kinfolk_api_base') || window.KINFOLK_API_BASE || '';
+  return configured.replace(/\/+$/, '');
+}
+let pendingLoads = 0;
+let loaderTimer = null;
+function showLoader() {
+  if (document.querySelector('#aalayam-splash')) return;
+  pendingLoads++;
+  if (pendingLoads !== 1) return;
+  clearTimeout(loaderTimer);
+  loaderTimer = setTimeout(() => {
+    const el = document.querySelector('#aalayam-loader');
+    if (!el || pendingLoads <= 0 || document.querySelector('#aalayam-splash')) return;
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('active'));
+  }, 110);
+}
+function hideLoader() {
+  pendingLoads = Math.max(0, pendingLoads - 1);
+  if (pendingLoads > 0) return;
+  clearTimeout(loaderTimer);
+  const el = document.querySelector('#aalayam-loader');
+  if (!el) return;
+  el.classList.remove('active');
+  setTimeout(() => { if (pendingLoads === 0) el.hidden = true; }, 200);
+}
+function showSplash(name = '') {
+  if (reducedMotion()) return;
+  clearTimeout(loaderTimer);
+  const loader = document.querySelector('#aalayam-loader');
+  if (loader) { loader.classList.remove('active'); loader.hidden = true; }
+  document.querySelector('#aalayam-splash')?.remove();
+  const splash = document.createElement('div');
+  splash.id = 'aalayam-splash';
+  splash.className = 'aalayam-splash';
+  splash.setAttribute('aria-hidden', 'true');
+  splash.innerHTML = '<div class="aalayam-splash-inner">' +
+    '<div class="aalayam-splash-logo">' + icon('brand', 46) + '</div>' +
+    '<h2>Aalayam<span>.</span></h2>' +
+    '<p>' + esc(name ? t('welcomeBack') + ', ' + name : 'The family tree') + '</p></div>';
+  document.body.appendChild(splash);
+  requestAnimationFrame(() => splash.classList.add('visible'));
+  if (window.gsap) {
+    window.gsap.fromTo(splash.querySelector('.aalayam-splash-inner'),
+      { opacity: 0, y: 16, scale: 0.94 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'power3.out' });
+    window.gsap.fromTo(splash.querySelector('.aalayam-splash-logo'),
+      { scale: 0.72, rotate: -6 },
+      { scale: 1, rotate: 0, duration: 0.55, ease: 'back.out(1.7)' });
+    splash.querySelectorAll('.aalayam-splash-logo svg path, .aalayam-splash-logo svg circle').forEach((shape, idx) => {
+      const len = shape.getTotalLength?.() || 0;
+      if (len) {
+        window.gsap.fromTo(shape,
+          { strokeDasharray: len, strokeDashoffset: len },
+          { strokeDashoffset: 0, duration: 0.6, delay: 0.1 + idx * 0.08, ease: 'power2.out', clearProps: 'strokeDasharray,strokeDashoffset' });
+      }
+    });
+  }
+  setTimeout(() => {
+    splash.classList.remove('visible');
+    setTimeout(() => splash.remove(), 360);
+  }, 1350);
+}
+async function api(url, method = 'GET', data) {
+  const skipLoader = url.startsWith('/api/auth/');
+  if (!skipLoader) showLoader();
+  try {
+    const options = { method, credentials: 'include' };
+    if (data !== undefined) {
+      options.headers = { 'Content-Type': data instanceof Blob ? data.type : 'application/json' };
+      options.body = data instanceof Blob ? data : JSON.stringify(data);
+    }
+    const target = url.startsWith('/') ? apiBase() + url : url;
+    const response = await fetch(target, options);
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || 'Something went wrong.');
+    return value;
+  } finally {
+    if (!skipLoader) hideLoader();
+  }
+}
+async function syncAds() {
+  const AdMob = window.Capacitor?.Plugins?.AdMob;
+  if (!AdMob || !isNativeApp()) return;
+  const shouldShow = state.ads?.enabled !== false && !isPremium();
+  try {
+    if (!shouldShow) {
+      document.body.classList.remove('native-ads-active');
+      if (adBannerShown) {
+        await AdMob.removeBanner();
+        adBannerShown = false;
+      }
+      return;
+    }
+    if (!admobReady) {
+      await AdMob.initialize({ initializeForTesting: Boolean(state.ads?.admobTesting) });
+      admobReady = true;
+    }
+    if (!adBannerShown) {
+      await AdMob.showBanner({
+        adId: state.ads?.admobBannerId || 'ca-app-pub-3940256099942544/6300978111',
+        adSize: 'ADAPTIVE_BANNER',
+        position: 'BOTTOM_CENTER',
+        margin: 0,
+        isTesting: Boolean(state.ads?.admobTesting)
+      });
+      adBannerShown = true;
+      document.body.classList.add('native-ads-active');
+    }
+  } catch (error) {
+    console.warn('AdMob:', error?.message || error);
+  }
+}
+async function maybeShowInterstitial() {
+  if (state.ads?.enabled === false || isPremium() || !isNativeApp()) return;
+  const AdMob = window.Capacitor?.Plugins?.AdMob;
+  if (!AdMob) return;
+  adActionCount++;
+  if (adActionCount % 4 !== 0) return;
+  try {
+    if (!admobReady) {
+      await AdMob.initialize({ initializeForTesting: Boolean(state.ads?.admobTesting) });
+      admobReady = true;
+    }
+    await AdMob.prepareInterstitial({
+      adId: state.ads?.admobInterstitialId || 'ca-app-pub-3940256099942544/1033173712',
+      isTesting: Boolean(state.ads?.admobTesting)
+    });
+    await AdMob.showInterstitial();
+  } catch (error) {
+    console.warn('AdMob interstitial:', error?.message || error);
+  }
+}
+function renderWebAd() {
+  if (isNativeApp() || state.ads?.enabled === false || isPremium()) return '';
+  if (state.ads?.adsenseClient && state.ads?.adsenseSlot) {
+    if (!document.querySelector('script[data-kinfolk-adsense]')) {
+      const s = document.createElement('script');
+      s.async = true;
+      s.dataset.kinfolkAdsense = '1';
+      s.crossOrigin = 'anonymous';
+      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(state.ads.adsenseClient);
+      document.head.appendChild(s);
+    }
+    return '<aside class="ad-banner" aria-label="Advertisement"><ins class="adsbygoogle" style="display:block" data-ad-client="' +
+      esc(state.ads.adsenseClient) + '" data-ad-slot="' + esc(state.ads.adsenseSlot) + '" data-ad-format="auto" data-full-width-responsive="true"></ins></aside>';
+  }
+  return '<aside class="ad-banner" aria-label="Sponsored"><span class="ad-badge">AD</span>' +
+    '<span class="ad-copy">' + t('adBannerCopy') + '</span>' +
+    act('plans', t('removeAds'), 'crown', 'outline') + '</aside>';
+}
+function toast(message) {
+  const box = document.querySelector('#toast');
+  box.textContent = message;
+  box.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.classList.remove('visible'), 4200);
+}
+function avatar(member, size = '') {
+  const photo = member.photos?.[0];
+  const initials = member.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('');
+  return '<span class="avatar ' + size + '"><span>' + esc(initials) + '</span>' +
+    (photo ? photoImage(photo, '') : '') + '</span>';
+}
+function photoImage(photo, alt, classes = '') {
+  const src = photo.url.startsWith('/api/') ? apiBase() + photo.url : photo.url;
+  if (photo.tile === undefined) {
+    return '<img class="' + classes + '" src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy">';
+  }
+  const left = -(photo.tile % 3) * 100;
+  const top = -Math.floor(photo.tile / 3) * 100;
+  return '<span class="sprite ' + classes + '"><img class="sheet" src="' + esc(src) + '" alt="' + esc(alt) +
+    '" style="left:' + left + '%;top:' + top + '%" loading="lazy"></span>';
+}
+document.addEventListener('error', event => {
+  if (event.target instanceof HTMLImageElement && event.target.closest('.avatar')) event.target.hidden = true;
+}, true);
+function act(action, label, symbol, classes = '', id = '') {
+  return '<button type="button" class="button ' + classes + '" data-action="' + action + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + '>' +
+    (symbol ? icon(symbol, 18) : '') + (label ? '<span>' + esc(label) + '</span>' : '') + '</button>';
+}
+function tool(action, label, symbol, id = '', aria = '') {
+  return '<button type="button" class="icon-button" data-action="' + action + '" aria-label="' + label + '" title="' + label + '"' +
+    (id ? ' data-id="' + esc(id) + '"' : '') + aria + '>' + icon(symbol, 18) + '</button>';
+}
+function nav(view, label, symbol) {
+  return '<button class="nav-item ' + (state.view === view ? 'active' : '') + '" data-action="view" data-id="' + view +
+    '"' + (state.view === view ? ' aria-current="page"' : '') + '>' + icon(symbol) + '<span>' + label + '</span></button>';
+}
+function langToggleMarkup(code) {
+  return '<div class="lang-toggle" role="group" aria-label="' + t('chooseLang') + '">' +
+    [['en', 'EN'], ['ml', 'മലയാളം'], ['hi', 'हिन्दी']].map(([id, label]) =>
+      '<button type="button" class="lang-option' + (code === id ? ' active' : '') + '" data-action="set-lang" data-id="' + id + '" aria-pressed="' + (code === id) + '">' + label + '</button>'
+    ).join('') + '</div>';
+}
+function themeToggleMarkup() {
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  return '<div class="lang-toggle" role="group" aria-label="Theme">' +
+    '<button type="button" class="lang-option' + (!isDark ? ' active' : '') + '" data-action="set-theme" data-id="light" aria-pressed="' + (!isDark) + '">' + icon('sun', 14) + '<span>Light</span></button>' +
+    '<button type="button" class="lang-option' + (isDark ? ' active' : '') + '" data-action="set-theme" data-id="dark" aria-pressed="' + isDark + '">' + icon('moon', 14) + '<span>Dark</span></button>' +
+    '</div>';
+}
+function googleButton() {
+  const gIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.6 7.3l3.2 2.4C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 8.2 2.5 5 4.6 3.6 7.3Z"/><path fill="#FBBC05" d="M12 21.5c2.6 0 4.8-.9 6.4-2.4l-3-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.4 8.8 5.4Z"/><path fill="#4285F4" d="M21.1 12.3c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.3-2.1 3l3 2.4c1.8-1.6 2.7-4 2.7-7.7Z"/></svg>';
+  return '<button type="button" class="button google-btn" data-action="google-login">' + gIcon + '<span>' + t('continueGoogle') + '</span></button>';
+}
+function landingView() {
+  const code = getLang();
+  const isReg = state.authTab === 'register';
+  const fields = (isReg ? input(t('yourName'), 'name', '', { max: 100, auto: 'name', required: true }) : '') +
+    input(t('emailAddr'), 'email', '', { type: 'email', max: 254, auto: 'email', required: true }) +
+    input(t('passwordLabel'), 'password', '', { type: 'password', min: isReg ? 12 : 0, max: 128, auto: isReg ? 'new-password' : 'current-password', required: true });
+  app.innerHTML = '<div class="landing"><header class="landing-head">' +
+    '<a class="brand" href="/" aria-label="Aalayam home"><span class="brand-mark">' + icon('brand', 24) + '</span><span>Aalayam<span class="brand-dot">.</span></span></a>' +
+    tool('theme', 'Switch theme', document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon') +
+    '</header>' +
+    '<main class="landing-main">' +
+    '<div class="landing-intro"><div class="section-label"><span></span>' + t('heroTag') + '</div>' +
+    '<h1>' + t('welcomeBack') + '</h1></div>' +
+    '<section class="landing-card" aria-label="Sign in">' +
+    '<div class="landing-lang"><small>' + t('chooseLangLogin') + '</small>' + langToggleMarkup(code) + '</div>' +
+    '<div class="auth-tabs" role="tablist">' +
+    '<button type="button" class="auth-tab' + (!isReg ? ' active' : '') + '" data-action="auth-tab" data-id="login">' + t('signIn') + '</button>' +
+    '<button type="button" class="auth-tab' + (isReg ? ' active' : '') + '" data-action="auth-tab" data-id="register">' + t('createAccount') + '</button></div>' +
+    googleButton() +
+    '<div class="auth-divider"><span>' + t('orEmail') + '</span></div>' +
+    form('auth-' + (isReg ? 'register' : 'login'), '', fields, isReg ? t('createAccount') : t('signIn')) +
+    '<div class="landing-foot">' +
+    (!isReg && state.emailEnabled ? act('forgot', 'Forgot password?', '', 'text-button') : '<span></span>') +
+    act('preview-demo', t('exploreSample'), 'arrow', 'text-button') + '</div>' +
+    '</section></main></div>';
+  if (window.gsap && !reducedMotion()) {
+    window.gsap.fromTo('.landing-intro, .landing-card', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.28, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
+  }
+  syncAds();
+}
+function layout() {
+  const code = getLang();
+  document.documentElement.lang = code;
+  if (!state.user && !state.previewDemo) return landingView();
+  const langShort = code === 'ml' ? 'മല' : code === 'hi' ? 'हि' : 'EN';
+  const title = state.tree?.name || 'My family';
+  const memberCount = state.tree?.members.length || 0;
+  const galleryCount = state.tree?.members.reduce((count, member) => count + member.photos.length, 0) || 0;
+  const depths = levels();
+  const generations = depths.size ? Math.max(...depths.values()) + 1 : 0;
+  const treeTitle = state.view === 'tree' ? title : state.view === 'members' ? t('membersTitle') : t('photosTitle');
+  const subtitle = state.view === 'tree' ? t('treeSub') : state.view === 'members' ? t('membersSub') : t('photosSub');
+  const offlineBar = navigator.onLine ? '' : '<div class="offline-banner" role="status">You’re offline. Connect to save changes.</div>';
+  app.innerHTML = '<div class="app-layout"><aside class="sidebar" id="sidebar">' +
+    '<a class="brand" href="/" aria-label="Aalayam home"><span class="brand-mark">' + icon('brand', 24) + '</span><span>Aalayam<span class="brand-dot">.</span></span></a>' +
+    '<button type="button" class="tree-switch" data-action="trees"><span class="tree-emblem">' + icon('leaf', 19) + '</span><span class="tree-switch-label"><strong>' +
+    esc(title) + '</strong><small>' + (state.user ? t('privateWs') : t('sampleWs')) + '</small></span>' + icon('down', 15) + '</button>' +
+    '<nav aria-label="Workspace"><div class="nav-label">' + t('workspace') + '</div>' + nav('tree', t('familyTree'), 'tree') + nav('members', t('members'), 'users') + '</nav>' +
+    '<div class="sidebar-tail"><button class="nav-item" data-action="settings">' + icon('settings') + '<span>' + t('settings') + '</span></button>' +
+    '<div class="premium-card"><span class="premium-icon">' + icon('crown', 18) + '</span><strong>' + t('kinfolkPremium') + '</strong><p>' + t('premiumDesc') + '</p>' +
+    '<button type="button" class="premium-link" data-action="plans">' + (state.user?.plan === 'premium' ? t('managePlan') : t('explorePremium')) + icon('arrow', 15) + '</button></div>' +
+    '<button type="button" class="sidebar-account" data-action="' + (state.user ? 'settings' : 'login') + '">' +
+    '<span class="account-avatar">' + (state.user ? esc(state.user.name[0].toUpperCase()) : icon('users', 17)) + '</span><span><strong>' +
+    esc(state.user?.name || t('guestAccess')) + '</strong><small>' + (state.user ? (state.user.plan === 'premium' ? t('premiumPlan') : t('freePlan')) : t('signInSub')) +
+    '</small></span>' + icon('more', 17) + '</button></div></aside>' +
+    '<div class="workspace">' + offlineBar + '<header class="topbar"><div class="mobile-menu">' +
+    '<button type="button" class="hamburger-btn" data-action="menu" aria-label="Open navigation" aria-expanded="false"><span class="hamburger-bars" aria-hidden="true"><span></span><span></span><span></span></span></button>' +
+    '</div>' +
+    '<a class="brand mobile-brand" href="/" aria-label="Aalayam home"><span class="brand-mark">' + icon('brand', 19) + '</span><span>Aalayam<span class="brand-dot">.</span></span></a>' +
+    '<div class="breadcrumb">' + icon('tree', 17) + '<span>' + t('myWorkspace') + '</span>' + icon('chevron', 13) + '<strong>' +
+    esc(state.view === 'tree' ? t('familyTree') : t('members')) + '</strong></div>' +
+    '<div class="top-actions"><button type="button" class="search-trigger" data-action="search">' + icon('search', 17) + '<span>' + t('findMember') + '</span><kbd>/</kbd></button>' +
+    (state.user ? '<button type="button" class="account-avatar top-avatar" data-action="settings" aria-label="Account settings">' +
+    esc(state.user.name[0].toUpperCase()) + '</button>' : act('login', t('signIn'), '', 'subtle top-login')) + '</div></header>' +
+    '<main class="main" id="main"><section class="page-heading"><div><div class="section-label"><span></span>' +
+    (state.user ? t('yourWs') : t('sampleTree')) + '</div><h1>' + esc(treeTitle) + '</h1><p>' + subtitle + '</p></div>' +
+    act(state.tree ? 'add' : 'new-tree', state.tree ? t('addMember') : t('createTree'), 'plus', 'primary') + '</section>' +
+    '<section class="stats" aria-label="Family tree overview">' + statCard('users', memberCount, t('statMembers'), 'green') +
+    statCard('layers', generations, t('statGenerations'), 'sand') + '</section>' +
+    '<div id="content"></div>' + renderWebAd() + '<footer class="page-footer"><span>' + icon('lock', 14) + ' ' + (state.user ? t('privateNote') : t('sampleNote')) + '</span>' +
+    '<button type="button" class="text-button" data-action="' + (state.user ? 'install' : 'register') + '">' +
+    (state.user ? t('installKinfolk') : t('startOwnTree')) + icon('arrow', 14) + '</button></footer></main>' +
+    '<nav class="mobile-bottom-nav" aria-label="Mobile navigation">' +
+    '<button type="button" class="mobile-tab ' + (state.view === 'tree' ? 'active' : '') + '" data-action="view" data-id="tree"' + (state.view === 'tree' ? ' aria-current="page"' : '') + '>' + icon('tree', 19) + '<span>' + t('treeTab') + '</span></button>' +
+    '<button type="button" class="mobile-tab ' + (state.view === 'members' ? 'active' : '') + '" data-action="view" data-id="members"' + (state.view === 'members' ? ' aria-current="page"' : '') + '>' + icon('users', 19) + '<span>' + t('members') + '</span></button>' +
+    '<button type="button" class="mobile-tab" data-action="settings">' + icon('settings', 19) + '<span>' + t('settings') + '</span></button>' +
+    '</nav></div></div>';
+  renderContent();
+  if (window.gsap && !reducedMotion()) {
+    window.gsap.fromTo('.stat', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
+  }
+  syncAds();
+  if (state.ads?.adsenseClient && !isNativeApp() && !isPremium()) {
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
+  }
+}
+function statCard(symbol, number, label, color) {
+  return '<div class="stat"><span class="stat-icon ' + color + '">' + icon(symbol, 22) + '</span><div><strong>' + number + '</strong><span>' + label + '</span></div></div>';
+}
+function memberMap() { return new Map((state.tree?.members || []).map(member => [member.id, member])); }
+function levels() {
+  const members = memberMap();
+  const children = new Map([...members.keys()].map(id => [id, []]));
+  const waiting = new Map();
+  const depths = new Map();
+  const queue = [];
+  for (const member of members.values()) {
+    const parents = [member.parentId, member.otherParentId].filter(id => members.has(id));
+    waiting.set(member.id, parents.length);
+    depths.set(member.id, 0);
+    if (!parents.length) queue.push(member.id);
+    for (const parent of parents) children.get(parent).push(member.id);
+  }
+  for (let index = 0; index < queue.length; index++) {
+    const id = queue[index];
+    for (const child of children.get(id)) {
+      depths.set(child, Math.max(depths.get(child), depths.get(id) + 1));
+      const remaining = waiting.get(child) - 1;
+      waiting.set(child, remaining);
+      if (!remaining) queue.push(child);
+    }
+  }
+  return depths;
+}
+function forest() {
+  const members = memberMap();
+  const branches = new Map([...members.keys()].map(id => [id, []]));
+  const roots = [];
+  const coParents = new Map();
+  for (const member of members.values()) {
+    const parent = members.get(member.parentId || member.otherParentId);
+    if (parent) branches.get(parent.id).push(member);
+    else roots.push(member);
+    if (member.parentId && member.otherParentId) {
+      if (!coParents.has(member.parentId)) coParents.set(member.parentId, new Set());
+      coParents.get(member.parentId).add(member.otherParentId);
+    }
+  }
+  return { roots, branches, coParents, members };
+}
+function branch(member, data, depth) {
+  const children = data.branches.get(member.id);
+  const open = state.open.has(member.id);
+  const animation = state.animated.has(member.id) ? ' entering' : '';
+  let people = node(member, depth);
+  const partner = data.pairs?.get(member.id);
+  if (partner) people += '<span class="partner-line" aria-hidden="true"></span>' + node(partner, depth);
+  const toggleText = open ? t('collapseBranch') : children.length + ' ' + (children.length === 1 ? t('childOne') : t('childMany'));
+  return '<li class="branch' + animation + '"><div class="branch-top"><div class="people-row">' + people + '</div>' +
+    (children.length ? '<div class="branch-stem"></div><button type="button" class="branch-toggle" data-action="toggle" data-id="' + esc(member.id) +
+    '" aria-label="' + esc(toggleText + ' · ' + member.name) + '" aria-expanded="' + open + '" aria-controls="children-' + esc(member.id) + '">' + icon(open ? 'up' : 'down', 15) +
+    toggleText + '</button>' : '') + '</div>' +
+    (children.length ? '<ul class="children" id="children-' + esc(member.id) + '"' + (open ? '' : ' hidden') + '>' +
+    (open ? children.map(child => branch(child, data, depth + 1)).join('') : '') + '</ul>' : '') + '</li>';
+}
+function node(member, depth) {
+  const date = member.birth?.slice(0, 4);
+  return '<button type="button" class="person-card ' + (depth === 0 ? 'root-card' : '') + '" data-action="member" data-id="' + esc(member.id) + '">' +
+    avatar(member) + '<span class="person-text"><strong>' + esc(member.name) + '</strong><small>' +
+    esc(date ? t('born') + ' ' + date + (member.death ? ' · ' + member.death.slice(0, 4) : '') : t('viewProfile')) + '</small></span>' +
+    icon('chevron', 13) + '</button>';
+}
+function drawTree(cursor) {
+  const data = forest();
+  data.pairs = new Map();
+  const paired = new Set();
+  for (const member of data.members.values()) {
+    if (paired.has(member.id) || data.pairs.has(member.id)) continue;
+    const spouse = member.spouseId && data.members.get(member.spouseId);
+    if (spouse && !spouse.parentId && !spouse.otherParentId && !paired.has(spouse.id) &&
+      !data.branches.get(spouse.id).length && !data.pairs.has(spouse.id)) {
+      data.pairs.set(member.id, spouse);
+      paired.add(spouse.id);
+    }
+  }
+  for (const root of data.roots) {
+    if (paired.has(root.id) || data.pairs.has(root.id)) continue;
+    const possible = [...(data.coParents.get(root.id) || [])];
+    const partner = possible.length === 1 && data.members.get(possible[0]);
+    if (partner && !partner.parentId && !partner.otherParentId && !paired.has(partner.id) &&
+      !data.branches.get(partner.id).length && !data.pairs.has(partner.id)) {
+      data.pairs.set(root.id, partner);
+      paired.add(partner.id);
+    }
+  }
+  const content = document.querySelector('#content');
+  if (!state.tree?.members.length) {
+    content.innerHTML = empty('tree', state.tree ? 'Plant your family tree' : 'Create your first family tree',
+      'Start with one person and connect the next generation as you go.',
+      act(state.tree ? 'add' : 'new-tree', state.tree ? 'Add first member' : 'Create family tree', 'plus', 'primary'));
+    return;
+  }
+  const isOpen = state.open.size > 0;
+  content.innerHTML = '<section class="tree-panel" aria-label="Family tree"><header class="panel-head"><div class="panel-title">' +
+    '<span class="panel-icon">' + icon('tree', 19) + '</span><div><h2>' + t('familyTree') + '</h2><p>' + t('openBranch') + '</p></div></div>' +
+    '<div class="panel-actions">' +
+    act(isOpen ? 'collapse' : 'expand', isOpen ? t('collapseAll') : t('expandAll'), isOpen ? 'layers' : 'expand', 'outline') +
+    tool('tree-options', t('treeOptions'), 'more') + '</div></header>' +
+    '<div class="canvas"><div class="tree-viewport" tabindex="0" aria-label="Scrollable tree diagram"><div class="diagram" style="zoom:' + state.zoom + '">' +
+    '<div class="generation-label"><span></span> ' + t('rootGen') + ' <span></span></div><ul class="roots">' +
+    data.roots.filter(member => !paired.has(member.id)).map(member => branch(member, data, 0)).join('') + '</ul></div></div>' +
+    '<div class="canvas-controls"><div class="zoom-group">' + tool('zoom-out', 'Zoom out', 'minus') +
+    '<output aria-label="Zoom level">' + Math.round(state.zoom * 100) + '%</output>' + tool('zoom-in', 'Zoom in', 'plus') +
+    '</div>' + tool('fit', 'Fit tree to view', 'fit') + tool('roots', 'Return to roots', 'up') + '</div>' +
+    '<div class="canvas-note">' + icon('leaf', 15) + '<span>' + (state.user ? t('familyTree') : t('sampleTreeNote')) + '</span></div></div></section>';
+  const viewport = content.querySelector('.tree-viewport');
+  if (cursor) {
+    const replacement = content.querySelector('[data-action="toggle"][data-id="' + CSS.escape(cursor.id) + '"]');
+    if (replacement) {
+      viewport.scrollLeft = cursor.left;
+      viewport.scrollTop = cursor.top;
+      const bounds = replacement.getBoundingClientRect();
+      viewport.scrollLeft += bounds.left - cursor.x;
+      viewport.scrollTop += bounds.top - cursor.y;
+      replacement.focus({ preventScroll: true });
+    }
+  } else {
+    viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+  }
+  if (revealTarget) {
+    const targetCard = content.querySelector('[data-action="member"][data-id="' + CSS.escape(revealTarget) + '"]');
+    targetCard?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
+    if (targetCard && window.gsap && !reducedMotion()) {
+      window.gsap.fromTo(targetCard,
+        { boxShadow: '0 0 0 0 rgba(78, 122, 86, 0.55)' },
+        { boxShadow: '0 0 0 12px rgba(78, 122, 86, 0)', duration: 0.85, repeat: 1, ease: 'power2.out', clearProps: 'boxShadow' });
+    }
+    revealTarget = null;
+  }
+  if (window.gsap && !reducedMotion()) {
+    const entering = content.querySelectorAll('.branch.entering');
+    if (entering.length) {
+      window.gsap.fromTo(entering,
+        { opacity: 0, y: 12 },
+        { opacity: 1, y: 0, duration: 0.25, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity' });
+    } else if (!cursor) {
+      window.gsap.fromTo(content.querySelectorAll('.roots > .branch > .branch-top .person-card'),
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.26, stagger: 0.05, ease: 'power2.out', clearProps: 'transform,opacity' });
+    }
+  }
+  state.animated.clear();
+}
+function empty(symbol, title, description, actions = '') {
+  return '<section class="empty"><span class="empty-icon">' + icon(symbol, 30) + '</span><h2>' + title + '</h2><p>' + description + '</p>' + actions + '</section>';
+}
+function personRow(member, role = '') {
+  const subtitle = member.birth ? t('born') + ' ' + member.birth.slice(0, 4) : t('familyMember');
+  return '<button type="button" class="person-row" data-action="member" data-id="' + esc(member.id) + '">' + avatar(member, 'small') +
+    '<span><strong>' + esc(member.name) + '</strong><small>' + esc(role ? role + ' · ' + subtitle : subtitle) +
+    '</small></span>' + icon('chevron', 17) + '</button>';
+}
+function renderContent() {
+  if (state.view === 'tree') return drawTree();
+  const content = document.querySelector('#content');
+  const members = state.tree?.members || [];
+  const q = state.query.trim().toLowerCase();
+  const filtered = [...members].filter(m => !q || m.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  content.innerHTML = members.length ? '<section class="directory"><h2>' + t('allMembers') + '</h2>' +
+    '<div class="members-search"><input id="members-search-input" type="search" value="' + esc(state.query) + '" placeholder="' + esc(t('searchPlaceholder')) + '" aria-label="' + esc(t('findMember')) + '">' +
+    (state.query ? act('clear-search', t('clear'), 'close', 'outline') : '') + '</div>' +
+    (filtered.length ? '<div class="member-grid">' + filtered.map(m => personRow(m)).join('') + '</div>' : '<p class="modal-intro">' + t('noMatches') + '</p>') +
+    '</section>' :
+    empty('users', t('noMembersYet'), t('noMembersSub'),
+      act(state.tree ? 'add' : 'new-tree', state.tree ? t('addMember') : t('createTree'), 'plus', 'primary'));
+}
+function photoTile(member, photo) {
+  return '<button type="button" class="photo-tile" data-action="photo" data-id="' + esc(member.id + ':' + photo.id) + '">' +
+    photoImage(photo, '') + '<span>' + esc(member.name) + '</span></button>';
+}
+function modal(title, content, options = {}) {
+  if (!dialog.open) dialogReturn = document.activeElement;
+  dialog.className = options.className || '';
+  dialog.innerHTML = '<header class="modal-head"><h2 id="dialog-title">' + esc(title) + '</h2>' + tool('close', 'Close dialog', 'close') +
+    '</header><div class="modal-body">' + content + '</div>';
+  if (!dialog.open) {
+    dialog.showModal();
+    if (window.gsap && !reducedMotion()) {
+      window.gsap.fromTo(dialog,
+        { opacity: 0, y: 16, scale: 0.97 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'power3.out', clearProps: 'transform,opacity' });
+    }
+  }
+  dialog.querySelector(options.focus || '.modal-head button')?.focus({ preventScroll: true });
+}
+dialog.addEventListener('close', () => {
+  if (dialogReturn?.isConnected) dialogReturn.focus({ preventScroll: true });
+});
+function uiDate(label, name, value = '') {
+  const display = value ? formatDate(value) : t('selectDate');
+  return '<label>' + label + '<div class="ui-date">' +
+    '<input type="hidden" name="' + esc(name) + '" value="' + esc(value) + '">' +
+    '<button type="button" class="ui-date-trigger' + (value ? '' : ' empty-val') + '" aria-expanded="false">' +
+    '<span>' + esc(display) + '</span>' + icon('calendar', 16) + '</button>' +
+    '<div class="ui-date-menu" hidden></div></div></label>';
+}
+function input(label, name, value = '', options = {}) {
+  if (options.type === 'date') return uiDate(label, name, value);
+  const fieldHtml = '<input name="' + name + '" type="' + (options.type || 'text') + '" value="' + esc(value) + '"' +
+    (options.max ? ' maxlength="' + options.max + '"' : '') + (options.min ? ' minlength="' + options.min + '"' : '') +
+    (options.auto ? ' autocomplete="' + options.auto + '"' : '') + (options.required ? ' required' : '') + '>';
+  if (options.type === 'password') {
+    return '<label>' + label + '<div class="pw-wrap">' + fieldHtml +
+      '<button type="button" class="pw-toggle" data-action="toggle-pw">Show</button></div></label>';
+  }
+  return '<label>' + label + fieldHtml + '</label>';
+}
+function form(action, id, fields, label, extras = '') {
+  return '<form data-form="' + action + '" data-id="' + esc(id) + '">' + fields +
+    '<p class="form-message" role="status"></p><div class="form-actions"><button class="button primary" type="submit">' + label + '</button>' + extras + '</div></form>';
+}
+function authDialog(mode, token = '') {
+  const isLogin = mode === 'login';
+  const signup = mode === 'register';
+  const hasEmail = ['register', 'login', 'forgot', 'resend'].includes(mode);
+  const hasPassword = ['register', 'login', 'reset'].includes(mode);
+  const titles = { login: t('welcomeBack'), register: t('createAccount'), forgot: 'Reset your password',
+    resend: 'Resend verification', reset: 'Choose a new password' };
+  const labels = { login: t('signIn'), register: t('createAccount'), forgot: 'Send reset link', resend: 'Send verification link', reset: 'Save password' };
+  const langBar = (isLogin || signup) ? '<div class="landing-lang"><small>' + t('chooseLangLogin') + '</small>' + langToggleMarkup(getLang()) + '</div>' + googleButton() + '<div class="auth-divider"><span>' + t('orEmail') + '</span></div>' : '';
+  let fields = signup ? '<p class="modal-intro">Create an account to save your private family tree.</p>' + input(t('yourName'), 'name', '', { max: 100, auto: 'name', required: true }) : '';
+  if (hasEmail) fields += input(t('emailAddr'), 'email', '', { type: 'email', max: 254, auto: 'email', required: true });
+  if (hasPassword) fields += input(t('passwordLabel'), 'password', '', { type: 'password', min: isLogin ? 0 : 12, max: 128,
+    auto: isLogin ? 'current-password' : 'new-password', required: true }) + (isLogin ? '' : '<small class="field-note">Use at least 12 characters.</small>');
+  modal(titles[mode], langBar + form('auth-' + mode, token, fields, labels[mode]) + '<div class="auth-links">' +
+    (isLogin ? act('register', 'Create account', '', 'text-button') +
+      (state.emailEnabled ? act('forgot', 'Forgot password?', '', 'text-button') + act('resend', 'Resend verification', '', 'text-button') : '') :
+      act('login', 'Back to sign in', '', 'text-button')) + '</div>', { focus: 'input' });
+}
+async function loadAccount(preferredId = '') {
+  Object.assign(state, await api('/api/session'));
+  state.view = 'tree';
+  state.open.clear();
+  state.zoom = 1;
+  if (!state.user) {
+    state.trees = [];
+    state.tree = demo;
+  } else {
+    const { trees } = await api('/api/trees');
+    state.trees = trees;
+    const id = trees.find(tree => tree.id === preferredId)?.id || trees[0]?.id;
+    state.tree = id ? await api('/api/trees/' + id) : null;
+  }
+  layout();
+}
+async function loadTree(id, reset = false) {
+  const current = ++treeRequest;
+  const tree = await api('/api/trees/' + id);
+  if (current !== treeRequest) return;
+  state.tree = tree;
+  if (reset) {
+    state.open.clear();
+    state.zoom = 1;
+    state.view = 'tree';
+  }
+  const members = memberMap();
+  state.open = new Set([...state.open].filter(memberId => members.has(memberId)));
+  layout();
+}
+function treeList() {
+  modal('Your family trees', '<div class="modal-list">' +
+    (state.user ? state.trees : [{ id: 'demo', name: demo.name }]).map(tree =>
+      '<button type="button" class="person-row" data-action="select-tree" data-id="' + esc(tree.id) + '">' + icon('tree') +
+      '<span><strong>' + esc(tree.name) + '</strong></span>' + icon(tree.id === state.tree?.id ? 'check' : 'chevron', 17) + '</button>').join('') +
+    '</div><div class="form-actions">' + act('new-tree', 'Create family tree', 'plus', 'primary') + '</div>');
+}
+function treeForm(edit) {
+  if (!state.user) return authDialog('register');
+  modal(edit ? 'Rename family tree' : 'Create a family tree', form(edit ? 'rename-tree' : 'new-tree', edit ? state.tree.id : '',
+    input('Family tree name', 'name', edit ? state.tree.name : '', { max: 100, required: true }), edit ? 'Save name' : 'Create tree'), { focus: 'input' });
+}
+function relationLabel(member, kind) {
+  const g = member?.gender || '';
+  if (kind === 'spouse') return g === 'male' ? t('husband') : g === 'female' ? t('wife') : t('spouse');
+  if (kind === 'parent') return g === 'male' ? t('father') : g === 'female' ? t('mother') : t('parent');
+  if (kind === 'child') return g === 'male' ? t('son') : g === 'female' ? t('daughter') : t('child');
+  if (kind === 'sibling') return g === 'male' ? t('brother') : g === 'female' ? t('sister') : t('sibling');
+  return '';
+}
+function uiSelect(name, items, selected = '', options = {}) {
+  const current = items.find(item => item.value === selected) || items[0] || { value: '', label: '' };
+  const searchable = options.searchable ?? items.length > 6;
+  return '<div class="ui-select">' +
+    '<input type="hidden"' + (name ? ' name="' + esc(name) + '"' : '') + (options.id ? ' id="' + esc(options.id) + '"' : '') + ' value="' + esc(current.value) + '">' +
+    '<button type="button" class="ui-select-trigger" aria-expanded="false"' + (options.ariaLabel ? ' aria-label="' + esc(options.ariaLabel) + '"' : '') + '>' +
+    '<span>' + esc(current.label) + '</span>' + icon('down', 15) + '</button>' +
+    '<div class="ui-select-menu" role="listbox" hidden>' +
+    (searchable ? '<input type="search" class="ui-select-search" placeholder="Search…" autocomplete="off">' : '') +
+    items.map(item => '<button type="button" class="ui-select-option' + (item.value === current.value ? ' selected' : '') +
+      '" role="option" data-value="' + esc(item.value) + '" aria-selected="' + (item.value === current.value) + '">' +
+      '<span>' + esc(item.label) + '</span>' + (item.value === current.value ? icon('check', 15) : '') + '</button>').join('') +
+    '</div></div>';
+}
+function memberForm(id, preset = {}) {
+  if (!state.user) return authDialog('register');
+  const current = memberMap().get(id);
+  const memberItems = emptyLabel => [{ value: '', label: emptyLabel },
+    ...state.tree.members.filter(member => member.id !== id).map(member => ({ value: member.id, label: member.name }))];
+  const genderValue = current ? (current.gender || '') : (preset.gender || '');
+  const genderItems = [{ value: '', label: t('unspecified') }, { value: 'male', label: t('male') }, { value: 'female', label: t('female') }, { value: 'other', label: t('other') }];
+  modal(current ? t('editMember') : (preset.title || t('addNewMember')), form('save-member', id,
+    (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
+    input(t('fullName'), 'name', current?.name, { max: 120, required: true }) +
+    '<div class="form-pair">' + input(t('birthDate'), 'birth', current?.birth, { type: 'date' }) +
+    input(t('deathDate'), 'death', current?.death, { type: 'date' }) + '</div>' +
+    '<div class="form-pair"><label>' + t('gender') + uiSelect('gender', genderItems, genderValue) + '</label>' +
+    '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), current ? (current.spouseId || '') : (preset.spouseId || '')) + '</label></div>' +
+    '<div class="form-pair"><label>' + t('parentInTree') + uiSelect('parentId', memberItems(t('noParent')), current ? (current.parentId || '') : (preset.parentId || '')) + '</label>' +
+    '<label>' + t('secondParent') + uiSelect('otherParentId', memberItems(t('noSecondParent')), current ? (current.otherParentId || '') : (preset.otherParentId || '')) + '</label></div>' +
+    input(t('addressLabel'), 'address', current?.address, { max: 500, auto: 'off' }) +
+    '<label>' + t('notesLabel') + '<textarea name="note" maxlength="3000" rows="3">' + esc(current?.note) + '</textarea></label>',
+    current ? t('saveChanges') : t('addMember')), { focus: 'input' });
+}
+function memberDialog(id) {
+  const members = memberMap();
+  const member = members.get(id);
+  if (!member) return;
+  const spouse = member.spouseId ? members.get(member.spouseId) : [...members.values()].find(p => p.spouseId === id);
+  const parents = [member.parentId, member.otherParentId].map(parent => members.get(parent)).filter(Boolean);
+  const children = [...members.values()].filter(person => person.parentId === id || person.otherParentId === id);
+  const siblings = (member.parentId || member.otherParentId) ? [...members.values()].filter(person => person.id !== id && (
+    (member.parentId && (person.parentId === member.parentId || person.otherParentId === member.parentId)) ||
+    (member.otherParentId && (person.parentId === member.otherParentId || person.otherParentId === member.otherParentId))
+  )) : [];
+  const birth = member.birth ? t('born') + ' ' + (state.user ? formatDate(member.birth) : member.birth.slice(0, 4)) : '';
+  const death = member.death ? t('died') + ' ' + formatDate(member.death) : '';
+  const relativeItems = [
+    { value: 'son', label: t('son') }, { value: 'daughter', label: t('daughter') }, { value: 'child', label: t('child') },
+    { value: 'husband', label: t('husband') }, { value: 'wife', label: t('wife') }, { value: 'spouse', label: t('spouse') },
+    { value: 'father', label: t('father') }, { value: 'mother', label: t('mother') }, { value: 'parent', label: t('parent') },
+    { value: 'brother', label: t('brother') }, { value: 'sister', label: t('sister') }, { value: 'sibling', label: t('sibling') }
+  ];
+  const relativeSelect = state.user ? uiSelect('', relativeItems, 'son', { id: 'relative-type', searchable: false, ariaLabel: 'Relative type' }) +
+    act('add-relative', t('addRelative'), 'plus', 'outline', id) : '';
+  const profilePhoto = member.photos?.[0];
+  const membersWithPhoto = [...members.values()].filter(m => m.photos?.length).length;
+  modal(member.name, '<div class="profile-header">' + avatar(member, 'large') + '<div>' +
+    ([birth, death].filter(Boolean).length ? '<p>' + icon('calendar', 17) + esc([birth, death].filter(Boolean).join(' · ')) + '</p>' : '') +
+    (member.address ? '<p>' + icon('pin', 17) + esc(member.address) + '</p>' : '') +
+    '<div class="form-actions">' +
+    (state.user ? act('edit', t('editProfile'), 'pencil', 'outline', id) : '') +
+    (state.user && profilePhoto ? act('confirm-photo', t('clear'), 'trash', 'danger', id + ':' + profilePhoto.id) : '') +
+    '</div></div></div>' +
+    (member.note ? '<p class="profile-note">' + esc(member.note) + '</p>' : '') +
+    '<div class="profile-actions">' + act('reveal', t('showInTree'), 'tree', 'outline', id) + relativeSelect + '</div>' +
+    relationship(t('spouseSec'), spouse ? [spouse] : [], 'spouse') +
+    relationship(t('parents'), parents, 'parent') +
+    relationship(t('siblings'), siblings, 'sibling') +
+    relationship(t('children'), children, 'child') +
+    (state.user ? '<section class="profile-section"><form data-form="upload" data-id="' + esc(id) + '"><label class="dropzone">' +
+      '<input class="sr-only" name="photos" type="file" accept="image/*" required>' +
+      '<span class="dropzone-icon">' + icon('photos', 20) + '</span>' +
+      '<span class="dropzone-text"><strong>' + t('chooseDropPhotos') + '</strong><small>' + t('photoHint') + '</small></span></label>' +
+      '<small class="field-note">' + (state.user.plan === 'premium' ? t('unlimitedPhotos') : membersWithPhoto + ' / ' + state.limits.photos + ' ' + t('statMembers')) +
+      '</small><p class="form-message" role="status"></p><button type="submit" class="button outline">' + icon('plus', 17) + t('uploadPhotosBtn') + '</button></form></section>' : '') +
+    (state.user ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger', id) + '</div>' : ''),
+  { className: 'profile-modal' });
+}
+function relationship(label, members, kind = '') {
+  return members.length ? '<section class="profile-section"><h3>' + label + '</h3><div class="modal-list">' +
+    members.map(m => personRow(m, kind ? relationLabel(m, kind) : '')).join('') + '</div></section>' : '';
+}
+function formatDate(date) {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+}
+function showPhoto(value) {
+  const [memberId, id] = value.split(':');
+  const member = memberMap().get(memberId);
+  const photo = member?.photos.find(item => item.id === id);
+  if (!photo) return;
+  modal(member.name + ' · Photo', photoImage(photo, 'Family photo for ' + member.name, 'photo-large') +
+    '<div class="form-actions">' + act('member', 'Member profile', 'users', 'outline', memberId) +
+    (state.user ? act('confirm-photo', 'Delete photo', 'trash', 'danger', value) : '') + '</div>');
+}
+function findMembers() {
+  state.query = '';
+  modal(t('findMember'), '<label>' + t('searchPlaceholder') + '<input id="member-search" type="search" autocomplete="off" placeholder="Robert Bennett"></label>' +
+    '<div id="search-results" class="modal-list"></div>', { focus: '#member-search' });
+  updateSearch();
+}
+function updateSearch() {
+  const query = state.query.trim().toLowerCase();
+  const matches = (state.tree?.members || []).filter(member => (member.name + ' ' + member.address).toLowerCase().includes(query)).slice(0, 40);
+  document.querySelector('#search-results').innerHTML = matches.map(m => personRow(m)).join('') || '<p class="modal-intro">' + t('noMatches') + '</p>';
+}
+function showSettings() {
+  const account = state.user;
+  modal(t('settings'), '<div class="settings-grid">' +
+    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('users', 20) + '</span><div><h3>' + t('account') + '</h3><p>' +
+    (account ? esc(account.name) + ' · ' + esc(account.email) : 'Create an account to save a private family tree.') + '</p></div></div>' +
+    '<div class="settings-card-actions">' +
+    (account ? act('logout', t('signOut'), 'logout', 'outline') : act('login', t('signIn'), '', 'outline') + act('register', t('createAccount'), 'plus', 'primary')) +
+    '</div></section>' +
+    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('settings', 20) + '</span><div><h3>' + t('language') + ' & Theme</h3><p>' + t('chooseLang') + '</p></div></div>' +
+    '<div class="settings-row">' + langToggleMarkup(getLang()) + themeToggleMarkup() +
+    '</div></section>' +
+    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon rose">' + icon('crown', 20) + '</span><div><h3>' + t('plan') + '</h3><p>' +
+    (account?.plan === 'premium' ? t('adFree') : t('adSupported')) + '</p></div></div>' +
+    '<div class="settings-card-actions">' + act('plans', t('viewPlans'), 'crown', 'outline') + '</div></section>' +
+    (isNativeApp() ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('tree', 20) + '</span><div><h3>Server connection</h3><p>Backend API URL</p></div></div>' +
+      '<form data-form="server-url" data-id=""><input name="apiBase" type="url" placeholder="https://family.example.com" value="' + esc(apiBase()) + '"><p class="form-message" role="status"></p><button type="submit" class="button outline">Save server URL</button></form></section>' : '') +
+    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('phone', 20) + '</span><div><h3>' + t('mobileApp') + '</h3><p>iPhone & Android</p></div></div>' +
+    '<div class="settings-card-actions">' + act('install', t('installKinfolk'), 'phone', 'outline') + '</div></section>' +
+    '</div>');
+}
+function plans() {
+  const premium = state.user?.plan === 'premium';
+  modal('Aalayam plans', '<div class="plan-grid"><section><h3>' + t('freeTitle') + '</h3><p>Up to ' + state.limits.members + ' family members per account.</p><p>Profile photos for up to ' +
+    state.limits.photos + ' members per tree.</p><p>' + t('includesAds') + '</p></section><section class="plan-featured"><h3>' + icon('crown', 18) + ' ' + t('premiumTitle') + '</h3><p>Unlimited family members.</p><p>Unlimited member profile photos.</p><p>' + t('noAdsExp') + '</p></section></div>' +
+    '<div class="form-actions">' + (!state.user ? act('register', 'Create account', 'plus', 'primary') :
+      state.billingEnabled ? (premium ? '' : act('checkout', 'Upgrade to Premium', 'crown', 'primary')) +
+      (state.user.canManageBilling ? act('portal', 'Manage billing', '', 'outline') : '') : '<p class="modal-intro">Online billing is unavailable in this environment.</p>') + '</div>');
+}
+function reveal(id) {
+  const members = memberMap();
+  let member = members.get(id);
+  while (member) {
+    const parentId = member.parentId || member.otherParentId;
+    if (!parentId) break;
+    state.open.add(parentId);
+    member = members.get(parentId);
+  }
+  dialog.close();
+  state.view = 'tree';
+  revealTarget = id;
+  layout();
+  document.querySelector('.person-card[data-id="' + CSS.escape(id) + '"]')?.focus({ preventScroll: true });
+}
+function fitTree() {
+  const viewport = document.querySelector('.tree-viewport');
+  const diagram = document.querySelector('.diagram, .banyan-stage');
+  if (!viewport || !diagram) return;
+  state.zoom = Math.min(1, Math.max(.1, Math.min(viewport.clientWidth / diagram.scrollWidth, viewport.clientHeight / diagram.scrollHeight)));
+  drawTree();
+}
+async function install() {
+  if (installPrompt) {
+    await installPrompt.prompt();
+    installPrompt = null;
+    return;
+  }
+  modal('Install Aalayam', '<p class="modal-intro">Open Aalayam in Safari on iPhone, then tap Share and Add to Home Screen. On Android, open Chrome’s menu and tap Install app or Add to Home screen.</p><p class="modal-intro">Connect to the internet to access your saved family trees.</p>');
+}
+async function confirmDelete(kind, id) {
+  const text = {
+    tree: 'This permanently deletes the tree, its members, and their photos.',
+    member: 'This removes the profile and its photos. Children stay in the tree and keep their other parent if they have one.',
+    photo: 'This permanently deletes the photo from the member profile.'
+  };
+  modal('Delete ' + kind + '?', '<p class="modal-intro">' + text[kind] + '</p>' +
+    form('delete-' + kind, id, '', 'Delete ' + kind, act('close', t('cancel'), '', 'outline')), { focus: '[data-action="close"]' });
+}
+const actions = {
+  view(button) { state.view = button.dataset.id; layout(); document.querySelector('h1').setAttribute('tabindex', '-1'); document.querySelector('h1').focus(); },
+  menu(button) {
+    const open = document.querySelector('.sidebar').classList.toggle('mobile-open');
+    button.setAttribute('aria-expanded', String(open));
+  },
+  'set-lang'(button) {
+    const next = button.dataset.id;
+    setLang(next);
+    if (dialog.open && dialog.querySelector('[data-form^="auth-"]')) authDialog(dialog.querySelector('[data-form^="auth-"]').dataset.form.slice(5));
+    else if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
+    toast(next === 'ml' ? 'ഭാഷ: മലയാളം' : next === 'hi' ? 'भाषा: हिन्दी' : 'Language: English');
+  },
+  'auth-tab'(button) { state.authTab = button.dataset.id; layout(); },
+  'preview-demo'() { state.previewDemo = true; layout(); },
+  'google-login'() {
+    if (!state.googleEnabled) {
+      toast('Configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env to enable Google sign-in.');
+      return;
+    }
+    location.assign(apiBase() + '/api/auth/google');
+  },
+  'clear-search'() { state.query = ''; renderContent(); document.querySelector('#members-search-input')?.focus(); },
+  roots() {
+    const vp = document.querySelector('.tree-viewport');
+    if (vp) vp.scrollTo({ left: (vp.scrollWidth - vp.clientWidth) / 2, top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  },
+  'toggle-pw'(button) {
+    const inp = button.closest('.pw-wrap')?.querySelector('input');
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    button.textContent = show ? 'Hide' : 'Show';
+  },
+  'set-theme'(button) {
+    const next = button.dataset.id === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('kinfolk_theme', next);
+    layout();
+    if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
+  },
+  theme() {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('kinfolk_theme', next);
+    layout();
+    if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
+  },
+  login() { authDialog('login'); },
+  register() { authDialog('register'); },
+  forgot() { authDialog('forgot'); },
+  resend() { authDialog('resend'); },
+  settings: showSettings,
+  plans,
+  install,
+  close() { dialog.close(); },
+  search: findMembers,
+  trees: treeList,
+  'new-tree'() { treeForm(false); },
+  'rename-tree'() { treeForm(true); },
+  'tree-options'() {
+    modal('Tree options', '<div class="form-actions">' + (state.user ? act('rename-tree', 'Rename tree', 'pencil', 'outline') +
+      act('confirm-tree', 'Delete tree', 'trash', 'danger', state.tree.id) : act('register', 'Start your own tree', 'plus', 'primary')) + '</div>');
+  },
+  async 'select-tree'(button) {
+    if (state.user) await loadTree(button.dataset.id, true);
+    dialog.close();
+  },
+  add() { memberForm(''); },
+  'add-relative'(button) {
+    const id = button.dataset.id;
+    const member = memberMap().get(id);
+    const kind = document.querySelector('#relative-type')?.value || 'child';
+    if (!member) return;
+    const presets = {
+      son: { parentId: id, otherParentId: member.spouseId || '', gender: 'male', title: 'Add son of ' + member.name },
+      daughter: { parentId: id, otherParentId: member.spouseId || '', gender: 'female', title: 'Add daughter of ' + member.name },
+      child: { parentId: id, otherParentId: member.spouseId || '', gender: '', title: 'Add child of ' + member.name },
+      husband: { spouseId: id, gender: 'male', title: 'Add husband of ' + member.name },
+      wife: { spouseId: id, gender: 'female', title: 'Add wife of ' + member.name },
+      spouse: { spouseId: id, gender: '', title: 'Add spouse / partner of ' + member.name },
+      father: { linkChildId: id, gender: 'male', title: 'Add father of ' + member.name },
+      mother: { linkChildId: id, gender: 'female', title: 'Add mother of ' + member.name },
+      parent: { linkChildId: id, gender: '', title: 'Add parent of ' + member.name },
+      brother: { parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: 'male', title: 'Add brother of ' + member.name },
+      sister: { parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: 'female', title: 'Add sister of ' + member.name },
+      sibling: { parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: '', title: 'Add sibling of ' + member.name }
+    };
+    memberForm('', presets[kind] || presets.child);
+  },
+  edit(button) { memberForm(button.dataset.id); },
+  member(button) { memberDialog(button.dataset.id); },
+  reveal(button) { reveal(button.dataset.id); },
+  photo(button) { showPhoto(button.dataset.id); },
+  'confirm-tree'(button) { return confirmDelete('tree', button.dataset.id); },
+  'confirm-member'(button) { return confirmDelete('member', button.dataset.id); },
+  'confirm-photo'(button) { return confirmDelete('photo', button.dataset.id); },
+  toggle(button) {
+    const id = button.dataset.id;
+    const rect = button.getBoundingClientRect();
+    const viewport = button.closest('.tree-viewport');
+    const cursor = { id, x: rect.left, y: rect.top, left: viewport.scrollLeft, top: viewport.scrollTop };
+    if (state.open.has(id)) state.open.delete(id);
+    else {
+      state.open.add(id);
+      state.animated = new Set(forest().branches.get(id).map(child => child.id));
+    }
+    drawTree(cursor);
+  },
+  expand() {
+    const data = forest();
+    state.open = new Set([...data.branches].filter(([, children]) => children.length).map(([id]) => id));
+    state.animated = new Set([...data.members.keys()].filter(id => data.members.get(id).parentId));
+    drawTree();
+    document.querySelector('[data-action="collapse"]')?.focus();
+  },
+  collapse() { state.open.clear(); state.zoom = 1; drawTree(); document.querySelector('[data-action="expand"]')?.focus(); },
+  'zoom-in'() { state.zoom = Math.min(1.6, Math.round((state.zoom + .1) * 100) / 100); drawTree(); document.querySelector('[data-action="zoom-in"]')?.focus({ preventScroll: true }); },
+  'zoom-out'() { state.zoom = Math.max(.1, Math.round((state.zoom - .1) * 100) / 100); drawTree(); document.querySelector('[data-action="zoom-out"]')?.focus({ preventScroll: true }); },
+  fit() { fitTree(); document.querySelector('[data-action="fit"]')?.focus({ preventScroll: true }); },
+  async logout() { await api('/api/auth/logout', 'POST'); dialog.close(); await loadAccount(); toast('Signed out.'); },
+  async checkout() { location.assign((await api('/api/billing/checkout', 'POST')).url); },
+  async portal() { location.assign((await api('/api/billing/portal', 'POST')).url); }
+};
+document.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-action]');
+  const action = actions[button?.dataset.action];
+  if (!action || button.disabled) return;
+  button.disabled = true;
+  try { await action(button); }
+  catch (error) { toast(error.message); }
+  finally { button.disabled = false; }
+});
+document.addEventListener('input', event => {
+  if (event.target.id === 'members-search-input') {
+    state.query = event.target.value;
+    const pos = event.target.selectionStart;
+    renderContent();
+    const el = document.querySelector('#members-search-input');
+    if (el) { el.focus(); el.setSelectionRange?.(pos, pos); }
+    return;
+  }
+  if (event.target.id !== 'member-search') return;
+  state.query = event.target.value;
+  updateSearch();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === '/' && !dialog.open && !event.ctrlKey && !event.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) {
+    event.preventDefault();
+    findMembers();
+  }
+});
+async function jpeg(file) {
+  if (file.size > 30_000_000) throw new Error(file.name + ' exceeds the 30 MB source file limit.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { throw new Error('Could not open ' + file.name + '. Choose a JPEG, PNG or WebP photo.'); }
+  try {
+    const ratio = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+    const context = canvas.getContext('2d', { alpha: false });
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .87));
+    if (!image) throw new Error('Could not prepare the photo.');
+    return image;
+  } finally { bitmap.close(); }
+}
+async function submit(type, id, input, message) {
+  if (type.startsWith('auth-')) {
+    const mode = type.slice(5);
+    const result = await api('/api/auth/' + mode, 'POST', { ...input, token: id });
+    if (result.user) {
+      if (dialog.open) dialog.close();
+      state.previewDemo = false;
+      showSplash(result.user.name);
+      await loadAccount();
+      toast(mode === 'register' ? 'Your account is ready.' : 'Signed in.');
+    } else if (mode === 'reset') {
+      authDialog('login');
+      toast('Password updated. Sign in with your new password.');
+    } else {
+      message.textContent = result.message;
+    }
+    return;
+  }
+  if (type === 'server-url') {
+    const url = (input.apiBase || '').trim().replace(/\/+$/, '');
+    if (url) localStorage.setItem('kinfolk_api_base', url);
+    else localStorage.removeItem('kinfolk_api_base');
+    dialog.close();
+    await loadAccount();
+    toast('Server URL updated.');
+    return;
+  }
+  if (type === 'new-tree' || type === 'rename-tree') {
+    const tree = await api('/api/trees' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', input);
+    dialog.close();
+    await loadAccount(tree.id);
+    toast(id ? 'Tree renamed.' : 'Family tree created.');
+    if (!id) memberForm('');
+    return;
+  }
+  if (type === 'save-member') {
+    const treeId = state.tree.id;
+    const result = await api(id ? '/api/members/' + id : '/api/trees/' + treeId + '/members', id ? 'PATCH' : 'POST', input);
+    dialog.close();
+    await loadTree(treeId);
+    reveal(id || result.id);
+    toast(id ? 'Member updated.' : 'Member added.');
+    if (!id) maybeShowInterstitial();
+    return;
+  }
+  if (type === 'upload') {
+    const file = input.photos?.[0];
+    if (!file) return;
+    const member = memberMap().get(id);
+    const membersWithPhoto = (state.tree?.members || []).filter(m => m.photos?.length && m.id !== id).length;
+    if (state.user.plan !== 'premium' && membersWithPhoto >= state.limits.photos) {
+      plans();
+      throw new Error('Your free plan allows profile photos for up to ' + state.limits.photos + ' members per tree. Upgrade to Premium to add more.');
+    }
+    message.textContent = 'Uploading profile photo…';
+    await api('/api/members/' + id + '/photos', 'POST', await jpeg(file));
+    await loadTree(state.tree.id);
+    if (dialog.open) memberDialog(id);
+    toast('Profile photo updated.');
+    return;
+  }
+  if (type === 'delete-tree') {
+    await api('/api/trees/' + id, 'DELETE');
+    dialog.close();
+    await loadAccount();
+    toast('Tree deleted.');
+  } else if (type === 'delete-member') {
+    await api('/api/members/' + id, 'DELETE');
+    dialog.close();
+    await loadTree(state.tree.id);
+    toast('Member deleted.');
+  } else if (type === 'delete-photo') {
+    const [memberId, photoId] = id.split(':');
+    await api('/api/photos/' + photoId, 'DELETE');
+    await loadTree(state.tree.id);
+    memberDialog(memberId);
+    toast('Photo deleted.');
+  }
+}
+document.addEventListener('submit', async event => {
+  const formElement = event.target.closest('form[data-form]');
+  if (!formElement) return;
+  event.preventDefault();
+  const type = formElement.dataset.form;
+  const id = formElement.dataset.id;
+  const formData = new FormData(formElement);
+  const inputData = Object.fromEntries(formData);
+  if (type === 'upload') inputData.photos = formData.getAll('photos');
+  const button = formElement.querySelector('[type="submit"]');
+  const message = formElement.querySelector('.form-message');
+  if (button.disabled) return;
+  message.textContent = '';
+  const origText = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Saving…';
+  try { await submit(type, id, inputData, message); }
+  catch (error) {
+    if (message.isConnected) message.textContent = error.message;
+    else toast(error.message);
+  } finally {
+    if (button.isConnected) { button.disabled = false; button.textContent = origText; }
+  }
+});
+window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; });
+window.addEventListener('appinstalled', () => { installPrompt = null; toast('Aalayam installed.'); });
+window.addEventListener('online', () => { layout(); toast('Back online.'); });
+window.addEventListener('offline', () => { layout(); toast('You’re offline. Connect to make changes.'); });
+
+async function routeLink() {
+  const value = location.hash.slice(1);
+  if (value === 'google-unavailable') { history.replaceState(null, '', '/'); toast('Google sign-in is not configured in .env yet.'); return; }
+  if (value === 'google-error') { history.replaceState(null, '', '/'); toast('Google sign-in could not be completed. Please try again.'); return; }
+  if (!/^(verify=|reset=|plans$|billing-success$)/.test(value)) return;
+  history.replaceState(null, '', '/');
+  if (value.startsWith('verify=')) {
+    try {
+      await api('/api/auth/verify', 'POST', { token: value.slice(7) });
+      toast('Email verified. Sign in to continue.');
+      authDialog('login');
+    } catch (error) { toast(error.message); authDialog('resend'); }
+  } else if (value.startsWith('reset=')) authDialog('reset', value.slice(6));
+  else {
+    plans();
+    if (value === 'billing-success') {
+      toast('Checkout completed. Checking your subscription…');
+      for (let attempt = 0; attempt < 8 && state.user?.plan !== 'premium'; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 1400));
+        const result = await api('/api/session');
+        if (result.user?.plan === 'premium') {
+          state.user = result.user;
+          layout();
+          if (dialog.open) plans();
+          toast('Your Premium plan is active.');
+          return;
+        }
+      }
+    }
+  }
+}
+async function start() {
+  try {
+    await loadAccount();
+  } catch {
+    layout();
+    toast('Aalayam could not connect. You can explore the sample tree.');
+  }
+  await routeLink().catch(error => toast(error.message));
+  if ('serviceWorker' in navigator && !isNativeApp()) navigator.serviceWorker.register('/sw.js').catch(console.error);
+}
+window.addEventListener('hashchange', () => routeLink().catch(error => toast(error.message)));
+document.documentElement.dataset.theme = localStorage.getItem('kinfolk_theme') || 'light';
+document.addEventListener('pointermove', event => {
+  const card = event.target?.closest?.('.stat, .person-card, .person-row');
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (event.clientX - rect.left) + 'px');
+  card.style.setProperty('--my', (event.clientY - rect.top) + 'px');
+}, { passive: true });
+
+function closeSelects(except = null) {
+  document.querySelectorAll('.ui-select.open, .ui-date.open').forEach(el => {
+    if (el === except) return;
+    el.classList.remove('open');
+    el.querySelector('.ui-select-trigger, .ui-date-trigger')?.setAttribute('aria-expanded', 'false');
+    const menu = el.querySelector('.ui-select-menu, .ui-date-menu');
+    if (menu) menu.hidden = true;
+  });
+}
+const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function renderCalendar(wrap, year, month) {
+  const hidden = wrap.querySelector('input[type="hidden"]');
+  const selected = hidden.value;
+  const now = new Date();
+  const todayIso = now.toISOString().slice(0, 10);
+  const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const menu = wrap.querySelector('.ui-date-menu');
+  wrap.dataset.year = String(year);
+  wrap.dataset.month = String(month);
+  let cells = '<span></span>'.repeat(firstDay);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    const cls = (iso === selected ? ' selected' : '') + (iso === todayIso ? ' today' : '');
+    cells += '<button type="button" class="ui-date-day' + cls + '" data-date="' + iso + '">' + d + '</button>';
+  }
+  menu.innerHTML = '<div class="ui-date-head">' +
+    '<button type="button" class="ui-date-nav" data-cal="prev" aria-label="Previous month">' + icon('chevron', 14) + '</button>' +
+    '<div class="ui-date-ym"><span>' + monthNames[month] + '</span>' +
+    '<input type="number" class="ui-date-year" value="' + year + '" min="1000" max="2100" aria-label="Year"></div>' +
+    '<button type="button" class="ui-date-nav" data-cal="next" aria-label="Next month">' + icon('chevron', 14) + '</button></div>' +
+    '<div class="ui-date-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>' +
+    '<div class="ui-date-grid">' + cells + '</div>' +
+    '<div class="ui-date-foot"><button type="button" data-cal="today">' + t('today') + '</button><button type="button" data-cal="clear">' + t('clear') + '</button></div>';
+  const prevBtn = menu.querySelector('[data-cal="prev"] svg');
+  if (prevBtn) prevBtn.style.transform = 'rotate(180deg)';
+}
+document.addEventListener('click', event => {
+  const trigger = event.target.closest('.ui-select-trigger');
+  if (trigger) {
+    const wrap = trigger.closest('.ui-select');
+    const menu = wrap.querySelector('.ui-select-menu');
+    const willOpen = !wrap.classList.contains('open');
+    closeSelects(wrap);
+    wrap.classList.toggle('open', willOpen);
+    trigger.setAttribute('aria-expanded', String(willOpen));
+    menu.hidden = !willOpen;
+    if (willOpen) {
+      const search = menu.querySelector('.ui-select-search');
+      if (search) { search.value = ''; menu.querySelectorAll('.ui-select-option').forEach(o => { o.hidden = false; }); search.focus(); }
+      if (window.gsap && !reducedMotion()) {
+        window.gsap.fromTo(menu, { opacity: 0, y: -6, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power2.out', clearProps: 'transform,opacity' });
+      }
+    }
+    return;
+  }
+  const option = event.target.closest('.ui-select-option');
+  if (option) {
+    const wrap = option.closest('.ui-select');
+    const hidden = wrap.querySelector('input[type="hidden"]');
+    const triggerLabel = wrap.querySelector('.ui-select-trigger span');
+    hidden.value = option.dataset.value;
+    triggerLabel.textContent = option.querySelector('span').textContent;
+    wrap.querySelectorAll('.ui-select-option').forEach(item => {
+      const isSelected = item === option;
+      item.classList.toggle('selected', isSelected);
+      item.setAttribute('aria-selected', String(isSelected));
+      const existingCheck = item.querySelector('svg');
+      if (isSelected && !existingCheck) item.insertAdjacentHTML('beforeend', icon('check', 15));
+      else if (!isSelected && existingCheck) existingCheck.remove();
+    });
+    closeSelects();
+    if (wrap.closest('[data-lang-picker]')) {
+      setLang(hidden.value);
+      showSettings();
+    }
+    return;
+  }
+  const dateTrigger = event.target.closest('.ui-date-trigger');
+  if (dateTrigger) {
+    const wrap = dateTrigger.closest('.ui-date');
+    const menu = wrap.querySelector('.ui-date-menu');
+    const willOpen = !wrap.classList.contains('open');
+    closeSelects(wrap);
+    wrap.classList.toggle('open', willOpen);
+    dateTrigger.setAttribute('aria-expanded', String(willOpen));
+    menu.hidden = !willOpen;
+    if (willOpen) {
+      const val = wrap.querySelector('input[type="hidden"]').value;
+      const base = val ? new Date(val + 'T00:00:00Z') : new Date();
+      renderCalendar(wrap, base.getUTCFullYear(), base.getUTCMonth());
+      if (window.gsap && !reducedMotion()) {
+        window.gsap.fromTo(menu, { opacity: 0, y: -6, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power2.out', clearProps: 'transform,opacity' });
+      }
+    }
+    return;
+  }
+  const calBtn = event.target.closest('[data-cal]');
+  if (calBtn) {
+    const wrap = calBtn.closest('.ui-date');
+    const act = calBtn.dataset.cal;
+    let y = Number(wrap.dataset.year);
+    let m = Number(wrap.dataset.month);
+    if (act === 'prev') { m--; if (m < 0) { m = 11; y--; } renderCalendar(wrap, y, m); }
+    else if (act === 'next') { m++; if (m > 11) { m = 0; y++; } renderCalendar(wrap, y, m); }
+    else if (act === 'today' || act === 'clear') {
+      const iso = act === 'today' ? new Date().toISOString().slice(0, 10) : '';
+      wrap.querySelector('input[type="hidden"]').value = iso;
+      const trig = wrap.querySelector('.ui-date-trigger');
+      trig.classList.toggle('empty-val', !iso);
+      trig.querySelector('span').textContent = iso ? formatDate(iso) : t('selectDate');
+      closeSelects();
+    }
+    return;
+  }
+  const dayBtn = event.target.closest('.ui-date-day');
+  if (dayBtn) {
+    const wrap = dayBtn.closest('.ui-date');
+    const iso = dayBtn.dataset.date;
+    wrap.querySelector('input[type="hidden"]').value = iso;
+    const trig = wrap.querySelector('.ui-date-trigger');
+    trig.classList.remove('empty-val');
+    trig.querySelector('span').textContent = formatDate(iso);
+    closeSelects();
+    if (wrap.closest('[data-lang-picker]')) {
+      setLang(hidden.value);
+      showSettings();
+    }
+    return;
+  }
+  if (!event.target.closest('.ui-select') && !event.target.closest('.ui-date')) closeSelects();
+  if (!event.target.closest('#sidebar') && !event.target.closest('[data-action="menu"]')) {
+    const sb = document.querySelector('#sidebar.mobile-open');
+    if (sb) {
+      sb.classList.remove('mobile-open');
+      document.querySelector('[data-action="menu"]')?.setAttribute('aria-expanded', 'false');
+    }
+  }
+});
+document.addEventListener('input', event => {
+  if (event.target.classList?.contains('ui-date-year')) {
+    const y = Number(event.target.value);
+    if (Number.isInteger(y) && y >= 1000 && y <= 2100) {
+      const wrap = event.target.closest('.ui-date');
+      renderCalendar(wrap, y, Number(wrap.dataset.month));
+      const nextYearInput = wrap.querySelector('.ui-date-year');
+      nextYearInput?.focus();
+      nextYearInput?.setSelectionRange?.(4, 4);
+    }
+    return;
+  }
+  if (!event.target.classList?.contains('ui-select-search')) return;
+  const query = event.target.value.trim().toLowerCase();
+  event.target.closest('.ui-select-menu').querySelectorAll('.ui-select-option').forEach(opt => {
+    opt.hidden = !opt.textContent.toLowerCase().includes(query);
+  });
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeSelects();
+});
+document.addEventListener('change', event => {
+  if (event.target.type !== 'file') return;
+  const zone = event.target.closest('.dropzone');
+  const note = zone?.querySelector('.dropzone-text small');
+  if (!note) return;
+  const count = event.target.files?.length || 0;
+  note.textContent = count ? count + (count === 1 ? ' photo selected' : ' photos selected') : 'JPEG, PNG, or WebP · Tap to browse';
+});
+document.addEventListener('dragover', event => {
+  const zone = event.target.closest?.('.dropzone');
+  if (!zone) return;
+  event.preventDefault();
+  zone.classList.add('dragover');
+});
+document.addEventListener('dragleave', event => {
+  const zone = event.target.closest?.('.dropzone');
+  if (zone) zone.classList.remove('dragover');
+});
+document.addEventListener('drop', event => {
+  const zone = event.target.closest?.('.dropzone');
+  if (!zone) return;
+  event.preventDefault();
+  zone.classList.remove('dragover');
+  const fileInput = zone.querySelector('input[type="file"]');
+  if (fileInput && event.dataTransfer?.files?.length) {
+    fileInput.files = event.dataTransfer.files;
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+});
+let panState = null;
+document.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || event.pointerType === 'touch') return;
+  if (event.target.closest('button, a, input, select, textarea, .ui-select, .ui-date')) return;
+  const viewport = event.target.closest?.('.tree-viewport');
+  if (!viewport) return;
+  panState = { viewport, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+  viewport.classList.add('grabbing');
+});
+document.addEventListener('pointermove', event => {
+  if (!panState) return;
+  panState.viewport.scrollLeft = panState.left - (event.clientX - panState.x);
+  panState.viewport.scrollTop = panState.top - (event.clientY - panState.y);
+});
+document.addEventListener('pointerup', () => {
+  if (!panState) return;
+  panState.viewport.classList.remove('grabbing');
+  panState = null;
+});
+document.addEventListener('pointercancel', () => {
+  if (!panState) return;
+  panState.viewport.classList.remove('grabbing');
+  panState = null;
+});
+start();

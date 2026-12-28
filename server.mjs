@@ -1,0 +1,594 @@
+import { createServer } from 'node:http';
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import { isIP } from 'node:net';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { createDatabase } from './db.mjs';
+
+const env = process.env;
+const port = Number(env.PORT || 3000);
+const origin = new URL(env.APP_ORIGIN || 'http://localhost:' + port).origin;
+const production = env.NODE_ENV === 'production';
+const trustedProxy = env.TRUSTED_PROXY_IP || '';
+if (trustedProxy && !isIP(trustedProxy)) throw new Error('TRUSTED_PROXY_IP must be a single IP address.');
+const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
+const billingEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
+const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+if (production && (!origin.startsWith('https:') || !emailEnabled)) {
+  throw new Error('Production requires an HTTPS APP_ORIGIN, RESEND_API_KEY and MAIL_FROM.');
+}
+const limits = { members: Number(env.FREE_MEMBER_LIMIT || 50), photos: Number(env.FREE_PHOTO_LIMIT || 10) };
+if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new Error('Invalid plan limits.');
+const allowedOrigins = new Set([
+  origin,
+  ...(env.CORS_ORIGINS
+    ? env.CORS_ORIGINS.split(',').map(item => item.trim()).filter(Boolean)
+    : ['https://localhost', 'http://localhost', 'capacitor://localhost'])
+]);
+const ads = {
+  enabled: env.ADS_ENABLED !== 'false',
+  admobBannerId: env.ADMOB_BANNER_ID || 'ca-app-pub-3940256099942544/6300978111',
+  admobInterstitialId: env.ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712',
+  admobTesting: env.ADMOB_TESTING ? env.ADMOB_TESTING === 'true' : !production,
+  adsenseClient: env.ADSENSE_CLIENT || '',
+  adsenseSlot: env.ADSENSE_SLOT || ''
+};
+const publicDir = fileURLToPath(new URL('./public/', import.meta.url));
+const db = await createDatabase(env);
+const get = (sql, ...params) => db.get(sql, ...params);
+const all = (sql, ...params) => db.all(sql, ...params);
+const run = (sql, ...params) => db.run(sql, ...params);
+const transaction = callback => db.transaction(callback);
+const clean = async () => {
+  try {
+    for (const table of ['sessions', 'tokens', 'rate_limits']) {
+      await run('DELETE FROM ' + table + ' WHERE expires < ?', Date.now());
+    }
+  } catch (error) {
+    console.error('Cleanup:', error.message);
+  }
+};
+await clean();
+setInterval(clean, 3600000).unref();
+const derive = promisify(scrypt);
+const hash = value => createHash('sha256').update(value).digest('hex');
+async function passwordHash(password, salt = randomBytes(16).toString('hex')) {
+  const key = await derive(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 67108864 });
+  return salt + '.' + key.toString('hex');
+}
+const dummyPassword = await passwordHash(randomUUID());
+const equal = (a, b) => a.length === b.length && timingSafeEqual(a, b);
+const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(item => item.trim().split('=')));
+const cookieName = origin.startsWith('https:') ? '__Host-kinfolk' : 'kinfolk';
+const cookie = (res, value, age, reqOrigin = '') => {
+  const crossOrigin = Boolean(reqOrigin && reqOrigin !== origin && origin.startsWith('https:'));
+  const sameSite = crossOrigin ? 'None' : 'Lax';
+  res.setHeader('Set-Cookie', cookieName + '=' + value +
+    '; Path=/; HttpOnly; SameSite=' + sameSite + '; Max-Age=' + age + (origin.startsWith('https:') ? '; Secure' : ''));
+};
+async function signIn(res, userId, reqOrigin = '') {
+  const token = randomBytes(32).toString('base64url');
+  const age = 30 * 86400;
+  await run('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)', hash(token), userId, Date.now() + age * 1000);
+  cookie(res, token, age, reqOrigin);
+}
+function fail(status, message) { throw Object.assign(new Error(message), { status }); }
+function send(res, value, status = 200) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+async function raw(req, max) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > max) { req.resume(); fail(413, 'This upload is too large.'); }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+async function body(req) {
+  if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) fail(415, 'Send JSON.');
+  const input = await raw(req, 32_768);
+  try {
+    const data = JSON.parse(input);
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+  } catch {}
+  fail(400, 'Invalid request.');
+}
+function field(value, max, required = false) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if ((required && !text) || text.length > max) fail(400, 'Enter the required fields within the character limits.');
+  return text;
+}
+function emailAddress(value) {
+  const email = field(value, 254, true).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'Enter a valid email address.');
+  return email;
+}
+function newPassword(value) {
+  if (typeof value !== 'string' || value.length < 12 || value.length > 128) fail(400, 'Use 12 to 128 characters for your password.');
+  return value;
+}
+async function throttle(key, cap, minutes) {
+  const now = Date.now();
+  const record = await get(`INSERT INTO rate_limits (key, hits, expires) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET
+    hits = CASE WHEN rate_limits.expires < ? THEN 1 ELSE rate_limits.hits + 1 END,
+    expires = CASE WHEN rate_limits.expires < ? THEN excluded.expires ELSE rate_limits.expires END RETURNING hits`,
+  key, now + minutes * 60000, now, now);
+  if (record.hits > cap) fail(429, 'Too many attempts. Try again in a few minutes.');
+}
+function profile(user) {
+  return { id: user.id, name: user.name, email: user.email, plan: user.plan, canManageBilling: Boolean(user.stripe_customer) };
+}
+async function emailLink(user, kind) {
+  if (!emailEnabled) return;
+  const token = randomBytes(32).toString('base64url');
+  const expires = Date.now() + (kind === 'verify' ? 86400000 : 3600000);
+  await run(
+    'INSERT INTO tokens (token, user_id, kind, expires) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, kind) DO UPDATE SET token = excluded.token, expires = excluded.expires',
+    hash(token), user.id, kind, expires
+  );
+  const url = origin + '/#' + kind + '=' + token;
+  const subject = kind === 'verify' ? 'Verify your Aalayam email' : 'Reset your Aalayam password';
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM, to: [user.email], subject, text: subject + ' using this link: ' + url }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error('Email provider returned ' + response.status);
+}
+async function deliver(user, kind) {
+  try { await emailLink(user, kind); } catch (error) { console.error('Email delivery:', error.message); }
+}
+async function googleAuth(req, res, url, subresource) {
+  if (!googleEnabled) {
+    res.writeHead(302, { Location: origin + '/#google-unavailable' });
+    return res.end();
+  }
+  const redirectUri = origin + '/api/auth/google/callback';
+  if (!subresource) {
+    const stateToken = randomBytes(24).toString('base64url');
+    res.setHeader('Set-Cookie', 'kinfolk_gstate=' + stateToken + '; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600' + (origin.startsWith('https:') ? '; Secure' : ''));
+    const params = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state: stateToken,
+      prompt: 'select_account'
+    });
+    res.writeHead(302, { Location: 'https://accounts.google.com/o/oauth2/v2/auth?' + params });
+    return res.end();
+  }
+  if (subresource === 'callback') {
+    const code = url.searchParams.get('code') || '';
+    const stateParam = url.searchParams.get('state') || '';
+    const savedState = cookies(req).kinfolk_gstate || '';
+    res.setHeader('Set-Cookie', 'kinfolk_gstate=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0');
+    if (!code || !stateParam || !savedState || !equal(Buffer.from(stateParam), Buffer.from(savedState))) {
+      res.writeHead(302, { Location: origin + '/#google-error' });
+      return res.end();
+    }
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code'
+      }),
+      signal: AbortSignal.timeout(10_000)
+    });
+    if (!tokenRes.ok) {
+      res.writeHead(302, { Location: origin + '/#google-error' });
+      return res.end();
+    }
+    const tokenData = await tokenRes.json();
+    const userRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: 'Bearer ' + tokenData.access_token },
+      signal: AbortSignal.timeout(10_000)
+    });
+    if (!userRes.ok) {
+      res.writeHead(302, { Location: origin + '/#google-error' });
+      return res.end();
+    }
+    const info = await userRes.json();
+    const email = (info.email || '').trim().toLowerCase();
+    const googleId = String(info.sub || '');
+    const name = field(info.name || email.split('@')[0] || 'Kinfolk Member', 100, true);
+    if (!email || !googleId || !info.email_verified) {
+      res.writeHead(302, { Location: origin + '/#google-error' });
+      return res.end();
+    }
+    let account = await get('SELECT * FROM users WHERE google_id = ? OR email = ?', googleId, email);
+    if (!account) {
+      const id = randomUUID();
+      const pw = await passwordHash(randomUUID());
+      await run(
+        'INSERT INTO users (id, email, name, password, verified, google_id) VALUES (?, ?, ?, ?, 1, ?)',
+        id, email, name, pw, googleId
+      );
+      account = { id };
+    } else if (!account.google_id) {
+      await run('UPDATE users SET google_id = ?, verified = 1 WHERE id = ?', googleId, account.id);
+    }
+    await signIn(res, account.id);
+    res.writeHead(302, { Location: origin + '/' });
+    return res.end();
+  }
+  fail(404, 'Page not found.');
+}
+async function auth(req, res, action, user, sessionHash) {
+  if (req.method !== 'POST') fail(405, 'Method not allowed.');
+  const reqOrigin = req.headers.origin || '';
+  if (action === 'logout') {
+    if (sessionHash) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
+    cookie(res, '', 0, reqOrigin);
+    return send(res, {});
+  }
+  const peer = req.socket.remoteAddress;
+  const forwarded = req.headers['x-real-ip'];
+  const ip = trustedProxy && peer === trustedProxy && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
+  await throttle('auth:' + ip, 60, 15);
+  const input = await body(req);
+  if (action === 'verify' || action === 'reset') {
+    const digest = hash(field(input.token, 128, true));
+    const record = await get('SELECT * FROM tokens WHERE token = ? AND kind = ? AND expires >= ?', digest, action, Date.now());
+    if (!record) fail(400, 'This link has expired or was already used. Request a new one.');
+    const changedPassword = action === 'reset' ? await passwordHash(newPassword(input.password)) : null;
+    await transaction(async tx => {
+      if (!(await tx.run('DELETE FROM tokens WHERE token = ? AND expires >= ?', digest, Date.now())).changes) fail(400, 'This link is no longer available.');
+      if (changedPassword) {
+        await tx.run('UPDATE users SET password = ? WHERE id = ?', changedPassword, record.user_id);
+        await tx.run('DELETE FROM sessions WHERE user_id = ?', record.user_id);
+      } else await tx.run('UPDATE users SET verified = 1 WHERE id = ?', record.user_id);
+    });
+    return send(res, {});
+  }
+  const email = emailAddress(input.email);
+  const account = await get('SELECT * FROM users WHERE email = ?', email);
+  if (action === 'register') {
+    await throttle('register:' + ip, 10, 60);
+    const name = field(input.name, 100, true);
+    const password = await passwordHash(newPassword(input.password));
+    const id = randomUUID();
+    const inserted = (await run(
+      'INSERT INTO users (id, email, name, password, verified) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING',
+      id, email, name, password, Number(!emailEnabled)
+    )).changes;
+    if (emailEnabled) {
+      if (inserted) await deliver({ id, email }, 'verify');
+      return send(res, { message: 'Check your inbox for your verification link. You can request another link from the sign-in screen.' });
+    }
+    if (!inserted) fail(409, 'An account with this email already exists.');
+    if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
+    await signIn(res, id, reqOrigin);
+    return send(res, { user: profile({ id, email, name, plan: 'free' }) }, 201);
+  }
+  if (action === 'login') {
+    await throttle('login:' + hash(email), 12, 15);
+    const stored = account?.password || dummyPassword;
+    const password = typeof input.password === 'string' ? input.password : '';
+    if (password.length > 128) fail(400, 'Email or password was incorrect.');
+    const candidate = await passwordHash(password, stored.split('.')[0]);
+    if (!equal(Buffer.from(stored), Buffer.from(candidate)) || !account) fail(401, 'Email or password was incorrect.');
+    if (!account.verified) fail(403, 'Verify your email before signing in.');
+    if ((await get('SELECT password FROM users WHERE id = ?', account.id))?.password !== stored) fail(401, 'Please sign in again.');
+    if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
+    await run('DELETE FROM rate_limits WHERE key = ?', 'login:' + hash(email));
+    await signIn(res, account.id, reqOrigin);
+    return send(res, { user: profile(account) });
+  }
+  if (action === 'forgot' || action === 'resend') {
+    if (!emailEnabled) fail(503, 'Account emails are unavailable in this environment.');
+    await throttle('email:' + hash(email), 3, 30);
+    if (account && (action === 'resend' ? !account.verified : account.verified)) await deliver(account, action === 'resend' ? 'verify' : 'reset');
+    return send(res, { message: 'If a link is available for this address, it will arrive by email.' });
+  }
+  fail(404, 'Page not found.');
+}
+
+async function treePayload(tree) {
+  const members = await all('SELECT * FROM members WHERE tree_id = ? ORDER BY created_at, id', tree.id);
+  const photos = await all(`SELECT p.id, p.member_id FROM photos p JOIN members m ON m.id = p.member_id
+    WHERE m.tree_id = ? ORDER BY p.created_at, p.id`, tree.id);
+  const galleries = new Map(members.map(m => [m.id, []]));
+  for (const photo of photos) galleries.get(photo.member_id).push({ id: photo.id, url: '/api/photos/' + photo.id });
+  return { id: tree.id, name: tree.name, members: members.map(m => ({ id: m.id, name: m.name, birth: m.birth,
+    death: m.death, address: m.address, note: m.note, parentId: m.parent_id, otherParentId: m.other_parent_id,
+    spouseId: m.spouse_id || null, gender: m.gender || '', photos: galleries.get(m.id) })) };
+}
+async function memberFields(input, tree, id, runner = db) {
+  const name = field(input.name, 120, true);
+  const birth = field(input.birth, 10);
+  const death = field(input.death, 10);
+  for (const date of [birth, death]) {
+    if (date && (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) {
+      fail(400, 'Enter a valid date.');
+    }
+  }
+  if (birth && death && birth > death) fail(400, 'The death date must come after the birth date.');
+  const gender = field(input.gender, 20).toLowerCase();
+  if (gender && !['male', 'female', 'other'].includes(gender)) fail(400, 'Choose a valid gender option.');
+  const parentId = field(input.parentId, 36) || null;
+  const otherParentId = field(input.otherParentId, 36) || null;
+  const spouseId = field(input.spouseId, 36) || null;
+  if (otherParentId && (!parentId || parentId === otherParentId)) fail(400, 'Choose two different parents.');
+  if (spouseId && spouseId === id) fail(400, 'A member cannot be their own spouse.');
+  if (spouseId && (spouseId === parentId || spouseId === otherParentId)) fail(400, 'Spouse cannot also be listed as a parent.');
+  const members = new Map((await runner.all('SELECT id, parent_id, other_parent_id FROM members WHERE tree_id = ?', tree.id)).map(m => [m.id, m]));
+  if (spouseId && !members.has(spouseId)) fail(400, 'Choose a spouse from this tree.');
+  for (const parent of [parentId, otherParentId].filter(Boolean)) {
+    if (!members.has(parent)) fail(400, 'Choose a parent from this tree.');
+    const pending = [parent];
+    const checked = new Set();
+    while (pending.length) {
+      const ancestor = pending.pop();
+      if (ancestor === id) fail(400, 'This change would create a circular relationship.');
+      if (checked.has(ancestor)) continue;
+      checked.add(ancestor);
+      const member = members.get(ancestor);
+      if (member?.parent_id) pending.push(member.parent_id);
+      if (member?.other_parent_id) pending.push(member.other_parent_id);
+    }
+  }
+  return [name, birth, death, field(input.address, 500), field(input.note, 3000), parentId, otherParentId, spouseId, gender];
+}
+async function syncSpouse(tx, memberId, spouseId) {
+  await tx.run('UPDATE members SET spouse_id = NULL WHERE spouse_id = ? AND id != ?', memberId, memberId);
+  if (spouseId) {
+    await tx.run('UPDATE members SET spouse_id = NULL WHERE spouse_id = ? AND id != ?', spouseId, memberId);
+    await tx.run('UPDATE members SET spouse_id = ? WHERE id = ?', memberId, spouseId);
+  }
+}
+
+async function stripe(path, params, idempotencyKey) {
+  const options = { headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY }, signal: AbortSignal.timeout(10_000) };
+  if (params) {
+    options.method = 'POST';
+    options.body = new URLSearchParams(params);
+    if (idempotencyKey) options.headers['Idempotency-Key'] = idempotencyKey;
+  }
+  const response = await fetch('https://api.stripe.com/v1/' + path, options);
+  if (!response.ok) {
+    console.error('Stripe request:', response.status, response.headers.get('request-id'));
+    fail(502, 'Billing is temporarily unavailable.');
+  }
+  return response.json();
+}
+async function stripeWebhook(req, res) {
+  if (!billingEnabled) fail(404, 'Billing is unavailable.');
+  const bytes = await raw(req, 1_000_000);
+  const parts = (req.headers['stripe-signature'] || '').split(',').map(part => part.split('='));
+  const timestamp = parts.find(([key]) => key === 't')?.[1] || '';
+  if (!/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) fail(400, 'Invalid webhook.');
+  const digest = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(timestamp + '.').update(bytes).digest();
+  if (!parts.some(([key, value]) => key === 'v1' && /^[a-f0-9]{64}$/.test(value) && equal(Buffer.from(value, 'hex'), digest))) {
+    fail(400, 'Invalid webhook.');
+  }
+  const event = JSON.parse(bytes);
+  const customer = event.data?.object?.customer;
+  if (/^customer\.subscription\.(created|updated|deleted|paused|resumed)$/.test(event.type) && /^cus_\w+$/.test(customer || '')) {
+    await syncBilling(customer);
+  }
+  return send(res, { received: true });
+}
+const billingSyncs = new Map();
+function syncBilling(customer) {
+  const synced = (billingSyncs.get(customer) || Promise.resolve()).catch(() => {}).then(async () => {
+    if (!(await get('SELECT id FROM users WHERE stripe_customer = ?', customer))) return;
+    const params = new URLSearchParams({ customer, price: env.STRIPE_PRICE_ID, status: 'all', limit: '100' });
+    let plan = 'free';
+    while (true) {
+      const result = await stripe('subscriptions?' + params);
+      if (result.data.some(item => ['active', 'trialing'].includes(item.status))) { plan = 'premium'; break; }
+      if (!result.has_more) break;
+      params.set('starting_after', result.data.at(-1).id);
+    }
+    await run('UPDATE users SET plan = ? WHERE stripe_customer = ?', plan, customer);
+  });
+  billingSyncs.set(customer, synced);
+  return synced.finally(() => { if (billingSyncs.get(customer) === synced) billingSyncs.delete(customer); });
+}
+
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json',
+  webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2' };
+const server = createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; img-src 'self' blob: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://pagead2.googlesyndication.com; frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  if (production) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  const reqOrigin = req.headers.origin;
+  if (reqOrigin && allowedOrigins.has(reqOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Vary', 'Origin');
+  }
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    return res.end();
+  }
+  try {
+    const url = new URL(req.url, origin);
+    const method = req.method;
+    const [, api, resource, id, subresource] = url.pathname.split('/');
+    if (api !== 'api') {
+      if (method !== 'GET' && method !== 'HEAD') fail(405, 'Method not allowed.');
+      const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+      const type = types[name.split('.').at(-1)];
+      if (name !== basename(name) || !/^[\w.-]+$/.test(name) || !type) fail(404, 'Page not found.');
+      const path = join(publicDir, name);
+      const info = await stat(path).catch(() => null);
+      if (!info?.isFile()) fail(404, 'Page not found.');
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size, 'Cache-Control': 'no-cache' });
+      return res.end(method === 'HEAD' ? undefined : await readFile(path));
+    }
+    if (resource === 'health' && method === 'GET') return send(res, await db.healthCheck());
+    if (resource === 'stripe-webhook' && method === 'POST') return await stripeWebhook(req, res);
+    if (method !== 'GET' && req.headers.origin && !allowedOrigins.has(req.headers.origin)) fail(403, 'Open Kinfolk from its configured address.');
+    const token = cookies(req)[cookieName];
+    const sessionHash = token ? hash(token) : null;
+    const user = sessionHash && await get('SELECT u.* FROM users u JOIN sessions s ON s.user_id = u.id WHERE s.token = ? AND s.expires >= ?', sessionHash, Date.now());
+    if (resource === 'session' && method === 'GET') return send(res, { user: user ? profile(user) : null, limits, billingEnabled, emailEnabled, googleEnabled, ads });
+    if (resource === 'auth' && id === 'google' && method === 'GET') return await googleAuth(req, res, url, subresource);
+    if (resource === 'auth') return await auth(req, res, id, user, sessionHash);
+    if (!user) fail(401, 'Sign in to access your family.');
+    if (resource === 'billing' && method === 'POST' && ['checkout', 'portal'].includes(id)) {
+      if (!billingEnabled) fail(503, 'Online billing has not been configured.');
+      await throttle('billing:' + user.id, 15, 10);
+      let customer = user.stripe_customer;
+      if (id === 'portal') {
+        if (!customer) fail(400, 'Start a subscription first.');
+        const session = await stripe('billing_portal/sessions', { customer, return_url: origin });
+        return send(res, { url: session.url });
+      }
+      if (!customer) {
+        const result = await stripe('customers', { email: user.email, 'metadata[user_id]': user.id }, 'kinfolk-customer-' + user.id);
+        await run('UPDATE users SET stripe_customer = ? WHERE id = ?', result.id, user.id);
+        customer = result.id;
+      }
+      await syncBilling(customer);
+      if ((await get('SELECT plan FROM users WHERE id = ?', user.id))?.plan === 'premium') fail(409, 'Your Premium subscription is already active. Refresh to see your plan.');
+      const session = await stripe('checkout/sessions', { customer, mode: 'subscription',
+        'line_items[0][price]': env.STRIPE_PRICE_ID, 'line_items[0][quantity]': '1',
+        success_url: origin + '/#billing-success', cancel_url: origin + '/#plans' },
+      'kinfolk-checkout-' + user.id + '-' + Math.floor(Date.now() / 3_600_000));
+      return send(res, { url: session.url });
+    }
+    if (resource === 'trees' && !id) {
+      if (method === 'GET') return send(res, { trees: await all('SELECT id, name FROM trees WHERE user_id = ? ORDER BY created_at, id', user.id) });
+      if (method === 'POST') {
+        const name = field((await body(req)).name, 100, true);
+        const treeId = randomUUID();
+        await run('INSERT INTO trees (id, user_id, name, created_at) VALUES (?, ?, ?, ?)', treeId, user.id, name, Date.now());
+        return send(res, { id: treeId, name }, 201);
+      }
+    } else if (resource === 'trees') {
+      const tree = await get('SELECT * FROM trees WHERE id = ? AND user_id = ?', id, user.id);
+      if (!tree) fail(404, 'Tree not found.');
+      if (method === 'GET' && !subresource) return send(res, await treePayload(tree));
+      if (method === 'PATCH' && !subresource) {
+        const name = field((await body(req)).name, 100, true);
+        await run('UPDATE trees SET name = ? WHERE id = ?', name, id);
+        return send(res, { id, name });
+      }
+      if (method === 'DELETE' && !subresource) {
+        await run('DELETE FROM trees WHERE id = ?', id);
+        return send(res, {});
+      }
+      if (method === 'POST' && subresource === 'members') {
+        const input = await body(req);
+        const memberId = randomUUID();
+        const linkChildId = field(input.linkChildId, 36) || null;
+        await transaction(async tx => {
+          if ((await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan !== 'premium') {
+            const { count } = await tx.get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', user.id);
+            if (Number(count) >= limits.members) fail(409, 'Your free plan allows ' + limits.members + ' members. Upgrade to add more.');
+          }
+          const fields = await memberFields(input, tree, memberId, tx);
+          const spouseId = fields[7];
+          await tx.run(
+            'INSERT INTO members (id, tree_id, name, birth, death, address, note, parent_id, other_parent_id, spouse_id, gender, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            memberId, id, ...fields, Date.now()
+          );
+          await syncSpouse(tx, memberId, spouseId);
+          if (linkChildId) {
+            const child = await tx.get('SELECT id, parent_id, other_parent_id FROM members WHERE id = ? AND tree_id = ?', linkChildId, id);
+            if (!child) fail(400, 'Choose a child from this tree.');
+            if (!child.parent_id) await tx.run('UPDATE members SET parent_id = ? WHERE id = ?', memberId, linkChildId);
+            else if (!child.other_parent_id) await tx.run('UPDATE members SET other_parent_id = ? WHERE id = ?', memberId, linkChildId);
+            else fail(400, 'This member already has two parents.');
+          }
+        });
+        return send(res, { id: memberId }, 201);
+      }
+    } else if (resource === 'members' && id) {
+      const tree = await get('SELECT t.* FROM trees t JOIN members m ON m.tree_id = t.id WHERE m.id = ? AND t.user_id = ?', id, user.id);
+      if (!tree) fail(404, 'Member not found.');
+      if (method === 'PATCH' && !subresource) {
+        const input = await body(req);
+        await transaction(async tx => {
+          if (!(await tx.get('SELECT id FROM members WHERE id = ?', id))) fail(404, 'Member not found.');
+          const fields = await memberFields(input, tree, id, tx);
+          const spouseId = fields[7];
+          await tx.run('UPDATE members SET name = ?, birth = ?, death = ?, address = ?, note = ?, parent_id = ?, other_parent_id = ?, spouse_id = ?, gender = ? WHERE id = ?', ...fields, id);
+          await syncSpouse(tx, id, spouseId);
+        });
+        return send(res, {});
+      }
+      if (method === 'DELETE' && !subresource) {
+        await transaction(async tx => {
+          await tx.run('UPDATE members SET spouse_id = NULL WHERE spouse_id = ?', id);
+          await tx.run('UPDATE members SET parent_id = other_parent_id, other_parent_id = NULL WHERE parent_id = ?', id);
+          await tx.run('DELETE FROM members WHERE id = ?', id);
+        });
+        return send(res, {});
+      }
+      if (method === 'POST' && subresource === 'photos') {
+        if (req.headers['content-type'] !== 'image/jpeg') fail(415, 'Upload a JPEG photo.');
+        const bytes = await raw(req, 5_000_000);
+        if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) fail(400, 'Invalid JPEG photo.');
+        const photoId = randomUUID();
+        await transaction(async tx => {
+          if (!(await tx.get('SELECT id FROM members WHERE id = ?', id))) fail(404, 'Member not found.');
+          if ((await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan !== 'premium') {
+            const { count } = await tx.get(
+              'SELECT COUNT(DISTINCT p.member_id) AS count FROM photos p JOIN members m ON m.id = p.member_id WHERE m.tree_id = ? AND p.member_id != ?',
+              tree.id, id
+            );
+            if (Number(count) >= limits.photos) {
+              fail(409, 'Your free plan allows profile photos for up to ' + limits.photos + ' members per tree. Upgrade to Premium to add more.');
+            }
+          }
+          await tx.run('DELETE FROM photos WHERE member_id = ?', id);
+          await tx.run('INSERT INTO photos (id, member_id, created_at, bytes) VALUES (?, ?, ?, ?)', photoId, id, Date.now(), bytes);
+        });
+        return send(res, { id: photoId }, 201);
+      }
+    } else if (resource === 'photos' && id) {
+      const photo = await get(`SELECT p.bytes FROM photos p JOIN members m ON m.id = p.member_id
+        JOIN trees t ON t.id = m.tree_id WHERE p.id = ? AND t.user_id = ?`, id, user.id);
+      if (!photo) fail(404, 'Photo not found.');
+      if (method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' });
+        return res.end(photo.bytes);
+      }
+      if (method === 'DELETE') {
+        await run('DELETE FROM photos WHERE id = ?', id);
+        return send(res, {});
+      }
+    }
+    fail(404, 'Page not found.');
+  } catch (error) {
+    if (!error.status) console.error(error);
+    if (!res.headersSent) send(res, { error: error.status ? error.message : 'Something went wrong. Try again shortly.' }, error.status || 500);
+    else res.end();
+  }
+});
+server.requestTimeout = 30_000;
+server.listen(port, env.HOST || '127.0.0.1', () => {
+  console.log(`Aalayam listening at ${origin} (db: ${db.client})`);
+});
+
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Received ${signal}, closing server and database...`);
+  server.close(async () => {
+    await db.close().catch(err => console.error('Database close:', err.message));
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
