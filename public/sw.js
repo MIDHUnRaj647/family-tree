@@ -1,4 +1,4 @@
-const key = 'kinfolk-shell-v2';
+const key = 'kinfolk-shell-v3';
 const shell = ['/', '/app.js', '/gsap.min.js', '/styles.css', '/app.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(key).then(cache => cache.addAll(shell)));

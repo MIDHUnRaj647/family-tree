@@ -5,6 +5,7 @@ import { isIP } from 'node:net';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { gzip, gzipSync } from 'node:zlib';
 import { createDatabase } from './db.mjs';
 
 const env = process.env;
@@ -91,10 +92,25 @@ async function signIn(res, userId, reqOrigin = '') {
   await run('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)', hash(token), userId, Date.now() + age * 1000);
   cookie(res, token, age, reqOrigin);
 }
+const compressGzip = promisify(gzip);
+const acceptsGzip = req => /\bgzip\b/i.test(req?.headers?.['accept-encoding'] || '');
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 function send(res, value, status = 200) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(value));
+  const rawJson = Buffer.from(JSON.stringify(value));
+  const useGzip = res._acceptGzip && rawJson.length >= 512;
+  const bodyBuf = useGzip ? gzipSync(rawJson) : rawJson;
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': bodyBuf.length
+  };
+  if (useGzip) {
+    headers['Content-Encoding'] = 'gzip';
+    const prevVary = res.getHeader('Vary');
+    headers.Vary = prevVary ? prevVary + ', Accept-Encoding' : 'Accept-Encoding';
+  }
+  res.writeHead(status, headers);
+  res.end(bodyBuf);
 }
 async function raw(req, max) {
   const chunks = [];
@@ -485,9 +501,82 @@ function syncBilling(customer) {
   return synced.finally(() => { if (billingSyncs.get(customer) === synced) billingSyncs.delete(customer); });
 }
 
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', txt: 'text/plain', xml: 'application/xml',
-  webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2' };
+const types = {
+  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8', txt: 'text/plain; charset=utf-8', xml: 'application/xml; charset=utf-8',
+  webmanifest: 'application/manifest+json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2'
+};
+const compressibleExt = new Set(['html', 'js', 'css', 'json', 'txt', 'xml', 'webmanifest']);
+const seoOrigin = 'https://aalayam.midhunmoorthiyedam.in';
+const ssrLocales = {
+  ml: {
+    lang: 'ml',
+    ogLocale: 'ml_IN',
+    canonical: seoOrigin + '/ml',
+    title: 'Aalayam — സൗജന്യ കുടുംബ വൃക്ഷം &amp; പാരമ്പര്യ ശേഖരം',
+    description: 'Aalayam ഉപയോഗിച്ച് സ്വകാര്യ കുടുംബ വൃക്ഷം സൗജന്യമായി നിർമ്മിക്കൂ. ഫോട്ടോകളും ബന്ധങ്ങളും മലയാളം, ഇംഗ്ലീഷ്, ഹിന്ദി ഭാഷകളിൽ Web, Android, iOS-ൽ സൂക്ഷിക്കൂ.',
+    chooseLang: 'ആപ്പ് ഭാഷ',
+    signIn: 'സൈൻ ഇൻ',
+    heroTag: 'സ്വകാര്യ കുടുംബ ശേഖരം',
+    heroTitle: 'തലമുറകളിലൂടെ നിങ്ങളുടെ കുടുംബ ചരിത്രം സംരക്ഷിക്കൂ.',
+    heroDesc: 'മാതാപിതാക്കൾ, പങ്കാളി, സഹോദരങ്ങൾ, മക്കൾ തുടങ്ങി എല്ലാ ബന്ധങ്ങളും പ്രൊഫൈൽ ഫോട്ടോകളോടെ മനോഹരമായി രേഖപ്പെടുത്തൂ.',
+    createAccount: 'നിങ്ങളുടെ കുടുംബ വൃക്ഷം സൃഷ്ടിക്കുക',
+    exploreSample: 'മാതൃകാ കുടുംബം കാണുക',
+    featRelTitle: 'എല്ലാ ബന്ധങ്ങളും',
+    featRelDesc: 'ഭർത്താവ്, ഭാര്യ, മകൻ, മകൾ, പിതാവ്, മാതാവ്, സഹോദരൻ, സഹോദരി.'
+  },
+  hi: {
+    lang: 'hi',
+    ogLocale: 'hi_IN',
+    canonical: seoOrigin + '/hi',
+    title: 'Aalayam — निःशुल्क निजी वंश वृक्ष और परिवार संग्रह',
+    description: 'Aalayam के साथ अपना निजी वंश वृक्ष मुफ़्त बनाएं। माता-पिता, जीवनसाथी और बच्चों के रिश्ते व फ़ोटो हिंदी, अंग्रेज़ी और मलयालम में सहेजें।',
+    chooseLang: 'ऐप की भाषा',
+    signIn: 'साइन इन',
+    heroTag: 'निजी पारिवारिक संग्रह',
+    heroTitle: 'पीढ़ियों तक अपने परिवार की कहानी को संजोकर रखें।',
+    heroDesc: 'माता-पिता, जीवनसाथी, भाई-बहन और बच्चों सहित हर रिश्ते को प्रोफ़ाइल फ़ोटो और यादों के साथ खूबसूरती से जोड़ें।',
+    createAccount: 'अपना वंश वृक्ष बनाएं',
+    exploreSample: 'नमूना परिवार देखें',
+    featRelTitle: 'सभी रिश्ते',
+    featRelDesc: 'पति, पत्नी, बेटा, बेटी, पिता, माता, भाई और बहन।'
+  }
+};
+function localizeIndexHtml(html, lang) {
+  const loc = ssrLocales[lang];
+  if (!loc) return html;
+  return html
+    .replace('<html lang="en">', '<html lang="' + loc.lang + '">')
+    .replace(/<meta name="description" content="[^"]*">/, '<meta name="description" content="' + loc.description + '">')
+    .replace(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + loc.canonical + '">')
+    .replace(/<meta property="og:title" content="[^"]*">/, '<meta property="og:title" content="' + loc.title + '">')
+    .replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="' + loc.description + '">')
+    .replace(/<meta property="og:url" content="[^"]*">/, '<meta property="og:url" content="' + loc.canonical + '">')
+    .replace('<meta property="og:locale" content="en_US">', '<meta property="og:locale" content="' + loc.ogLocale + '">')
+    .replace(/<meta name="twitter:title" content="[^"]*">/, '<meta name="twitter:title" content="' + loc.title + '">')
+    .replace(/<meta name="twitter:description" content="[^"]*">/, '<meta name="twitter:description" content="' + loc.description + '">')
+    .replace(/<title>[^<]*<\/title>/, '<title>' + loc.title + '</title>')
+    .replace('data-ssr-lang="en"', 'data-ssr-lang="' + loc.lang + '"')
+    .replace('aria-label="App language"', 'aria-label="' + loc.chooseLang + '"')
+    .replace('<button type="button" class="lang-option active" data-action="set-lang" data-id="en" aria-pressed="true">EN</button>',
+      '<button type="button" class="lang-option" data-action="set-lang" data-id="en" aria-pressed="false">EN</button>')
+    .replace('<button type="button" class="lang-option" data-action="set-lang" data-id="' + loc.lang + '" aria-pressed="false">',
+      '<button type="button" class="lang-option active" data-action="set-lang" data-id="' + loc.lang + '" aria-pressed="true">')
+    .replace('data-action="login"><span>Sign in</span>', 'data-action="login"><span>' + loc.signIn + '</span>')
+    .replace('<div class="section-label"><span></span>PRIVATE FAMILY ARCHIVE</div>',
+      '<div class="section-label"><span></span>' + loc.heroTag + '</div>')
+    .replace('<h1>Preserve your family’s living story across generations.</h1>',
+      '<h1>' + loc.heroTitle + '</h1>')
+    .replace('<p class="landing-desc">Map every relationship — parents, spouses, siblings, and children — with profile photos, memories, and instant sync across browser, Android, and iOS.</p>',
+      '<p class="landing-desc">' + loc.heroDesc + '</p>')
+    .replace('data-action="register"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>Create your family tree</span>',
+      'data-action="register"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>' + loc.createAccount + '</span>')
+    .replace('<span>Explore sample family</span>', '<span>' + loc.exploreSample + '</span>')
+    .replace('<h3>All Relationships</h3><p>Husband, Wife, Son, Daughter, Father, Mother, Brother &amp; Sister.</p>',
+      '<h3>' + loc.featRelTitle + '</h3><p>' + loc.featRelDesc + '</p>');
+}
 const server = createServer(async (req, res) => {
+  res._acceptGzip = acceptsGzip(req);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -512,14 +601,32 @@ const server = createServer(async (req, res) => {
     const [, api, resource, id, subresource] = url.pathname.split('/');
     if (api !== 'api') {
       if (method !== 'GET' && method !== 'HEAD') fail(405, 'Method not allowed.');
-      const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-      const type = types[name.split('.').at(-1)];
+      if (url.pathname === '/ml/' || url.pathname === '/hi/') {
+        res.writeHead(301, { Location: url.pathname.slice(0, -1) });
+        return res.end();
+      }
+      const routeLang = url.pathname === '/ml' || url.pathname === '/hi'
+        ? url.pathname.slice(1)
+        : (url.pathname === '/' && ssrLocales[url.searchParams.get('lang')] ? url.searchParams.get('lang') : null);
+      const name = (url.pathname === '/' || routeLang) ? 'index.html' : url.pathname.slice(1);
+      const ext = name.split('.').at(-1);
+      const type = types[ext];
       if (name !== basename(name) || !/^[\w.-]+$/.test(name) || !type) fail(404, 'Page not found.');
       const path = join(publicDir, name);
       const info = await stat(path).catch(() => null);
       if (!info?.isFile()) fail(404, 'Page not found.');
-      res.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size, 'Cache-Control': 'no-cache' });
-      return res.end(method === 'HEAD' ? undefined : await readFile(path));
+      let content = await readFile(path);
+      if (routeLang) content = Buffer.from(localizeIndexHtml(content.toString('utf8'), routeLang), 'utf8');
+      const useGzip = res._acceptGzip && compressibleExt.has(ext) && content.length >= 512;
+      const bodyBuf = useGzip ? await compressGzip(content) : content;
+      const headers = { 'Content-Type': type, 'Content-Length': bodyBuf.length, 'Cache-Control': 'no-cache' };
+      if (useGzip) {
+        headers['Content-Encoding'] = 'gzip';
+        const prevVary = res.getHeader('Vary');
+        headers.Vary = prevVary ? prevVary + ', Accept-Encoding' : 'Accept-Encoding';
+      }
+      res.writeHead(200, headers);
+      return res.end(method === 'HEAD' ? undefined : bodyBuf);
     }
     if (resource === 'health' && method === 'GET') return send(res, await db.healthCheck());
     if (resource === 'stripe-webhook' && method === 'POST') return await stripeWebhook(req, res);

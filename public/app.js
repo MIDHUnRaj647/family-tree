@@ -203,12 +203,27 @@ const i18n = {
     featPlatTitle: 'हर डिवाइस पर', featPlatDesc: 'ब्राउज़र, एंड्रॉइड और iOS पर आसानी से उपलब्ध।'
   }
 };
-const getLang = () => i18n[localStorage.getItem('kinfolk_lang')] ? localStorage.getItem('kinfolk_lang') : 'en';
+function urlLang() {
+  const pathCode = location.pathname.replace(/^\/+|\/+$/g, '');
+  if (i18n[pathCode]) return pathCode;
+  const paramCode = new URLSearchParams(location.search).get('lang');
+  return i18n[paramCode] ? paramCode : null;
+}
+const getLang = () => {
+  const fromUrl = urlLang();
+  if (fromUrl) return fromUrl;
+  const saved = localStorage.getItem('kinfolk_lang');
+  return i18n[saved] ? saved : 'en';
+};
 const t = key => (i18n[getLang()] || i18n.en)[key] || i18n.en[key] || key;
 function setLang(code) {
   if (!i18n[code]) return;
   localStorage.setItem('kinfolk_lang', code);
   document.documentElement.lang = code;
+  if (!isNativeApp() && /^\/(?:ml|hi)?\/?$/.test(location.pathname)) {
+    const nextPath = code === 'en' ? '/' : '/' + code;
+    if (location.pathname !== nextPath || location.search) history.replaceState(null, '', nextPath);
+  }
   layout();
 }
 const app = document.querySelector('#app');
@@ -312,8 +327,8 @@ function showSplash(name = '') {
     setTimeout(() => splash.remove(), 360);
   }, 1350);
 }
-async function api(url, method = 'GET', data) {
-  const skipLoader = url.startsWith('/api/auth/');
+async function api(url, method = 'GET', data, opts = {}) {
+  const skipLoader = Boolean(opts.silent) || url.startsWith('/api/auth/');
   if (!skipLoader) showLoader();
   try {
     const options = { method, credentials: 'include' };
@@ -637,10 +652,72 @@ function contactDialog() {
     '<section class="settings-card"><h3>Website</h3><p><strong>https://aalayam.midhunmoorthiyedam.in</strong></p></section>' +
     '</div>');
 }
+function startLandingAnimations(animateHero = true) {
+  if (!(window.gsap && !reducedMotion())) return;
+  startLandingParticles();
+  if (animateHero) {
+    window.gsap.fromTo('.landing-hero, .feature-card', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
+  }
+  const allBranches = [...document.querySelectorAll('.tree-branch')];
+  const allLens = allBranches.map(b => b.getTotalLength?.() || 140);
+  allBranches.forEach((b, i) => window.gsap.set(b, { strokeDasharray: allLens[i], strokeDashoffset: allLens[i], opacity: 0.2 }));
+  window.gsap.set('.twig-bud', { opacity: 0, scale: 0 });
+  window.gsap.set('.twig-name', { opacity: 0, y: 4 });
+
+  landingLoop = window.gsap.timeline({ repeat: -1, repeatDelay: 2.0 });
+  for (let d = 1; d <= 6; d++) {
+    const levelBranches = document.querySelectorAll('.tree-branch[data-depth="' + d + '"]');
+    const levelBuds = document.querySelectorAll('.twig-bud[data-depth="' + d + '"]');
+    const levelNames = document.querySelectorAll('.twig-name[data-depth="' + d + '"]');
+    if (levelBranches.length) {
+      landingLoop.to(levelBranches, {
+        strokeDashoffset: 0,
+        opacity: 1,
+        duration: 1.25,
+        stagger: { amount: d <= 2 ? 0.9 : 1.8, from: 'random' },
+        ease: 'power1.inOut'
+      }, d === 1 ? 0 : '>-0.45');
+    }
+    if (levelBuds.length) {
+      landingLoop.to(levelBuds, {
+        opacity: 0.75,
+        scale: 1,
+        duration: 0.7,
+        stagger: { amount: 1.2, from: 'random' },
+        ease: 'back.out(1.4)'
+      }, '>-0.5');
+    }
+    if (levelNames.length) {
+      landingLoop.to(levelNames, {
+        opacity: 0.52,
+        y: 0,
+        duration: 0.9,
+        stagger: { amount: 1.5, from: 'random' },
+        ease: 'power2.out'
+      }, '>-0.4');
+    }
+  }
+  landingLoop
+    .to({}, { duration: 4.0 })
+    .to('.twig-name, .twig-bud', { opacity: 0, duration: 1.4, ease: 'power1.inOut' })
+    .to('.tree-branch', { opacity: 0.08, duration: 1.6, ease: 'power1.inOut' }, '<0.3');
+}
 function landingView() {
   if (landingLoop) { landingLoop.kill(); landingLoop = null; }
   if (landingRaf) { cancelAnimationFrame(landingRaf); landingRaf = null; }
   const code = getLang();
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  const existing = app.querySelector('.landing');
+  if (existing && app.dataset.ssrLang === code) {
+    const cover = existing.querySelector('.landing-cover');
+    if (cover && !cover.querySelector('svg')) cover.innerHTML = buildHeroTreeSvg();
+    const themeBtn = existing.querySelector('[data-action="theme"]');
+    if (themeBtn) themeBtn.innerHTML = icon(isDark ? 'sun' : 'moon', 18);
+    startLandingAnimations(false);
+    syncAds();
+    return;
+  }
+  delete app.dataset.ssrLang;
   app.innerHTML = '<div class="landing">' +
     '<div class="landing-bg" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>' +
     '<canvas class="landing-particles"></canvas>' +
@@ -653,9 +730,9 @@ function landingView() {
     act('plans', 'Pricing', '', 'text-button') +
     '</nav>' +
     '<div class="top-actions">' + langToggleMarkup(code) +
-    tool('theme', 'Switch theme', document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon') +
+    tool('theme', 'Switch theme', isDark ? 'sun' : 'moon') +
     act('login', t('signIn'), '', 'outline') + '</div></header>' +
-    '<main class="landing-main">' +
+    '<main id="main" class="landing-main">' +
     '<section class="landing-hero">' +
     '<div class="section-label"><span></span>' + t('heroTag') + '</div>' +
     '<h1>' + t('heroTitle') + '</h1>' +
@@ -685,53 +762,7 @@ function landingView() {
     '<a class="text-button" href="/shipping.html">Shipping</a>' +
     act('plans', 'Pricing', '', 'text-button') +
     '</div></footer></div>';
-  if (window.gsap && !reducedMotion()) {
-    startLandingParticles();
-    window.gsap.fromTo('.landing-hero, .feature-card', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
-    const allBranches = [...document.querySelectorAll('.tree-branch')];
-    const allLens = allBranches.map(b => b.getTotalLength?.() || 140);
-    allBranches.forEach((b, i) => window.gsap.set(b, { strokeDasharray: allLens[i], strokeDashoffset: allLens[i], opacity: 0.2 }));
-    window.gsap.set('.twig-bud', { opacity: 0, scale: 0 });
-    window.gsap.set('.twig-name', { opacity: 0, y: 4 });
-
-    landingLoop = window.gsap.timeline({ repeat: -1, repeatDelay: 2.0 });
-    for (let d = 1; d <= 6; d++) {
-      const levelBranches = document.querySelectorAll('.tree-branch[data-depth="' + d + '"]');
-      const levelBuds = document.querySelectorAll('.twig-bud[data-depth="' + d + '"]');
-      const levelNames = document.querySelectorAll('.twig-name[data-depth="' + d + '"]');
-      if (levelBranches.length) {
-        landingLoop.to(levelBranches, {
-          strokeDashoffset: 0,
-          opacity: 1,
-          duration: 1.25,
-          stagger: { amount: d <= 2 ? 0.9 : 1.8, from: 'random' },
-          ease: 'power1.inOut'
-        }, d === 1 ? 0 : '>-0.45');
-      }
-      if (levelBuds.length) {
-        landingLoop.to(levelBuds, {
-          opacity: 0.75,
-          scale: 1,
-          duration: 0.7,
-          stagger: { amount: 1.2, from: 'random' },
-          ease: 'back.out(1.4)'
-        }, '>-0.5');
-      }
-      if (levelNames.length) {
-        landingLoop.to(levelNames, {
-          opacity: 0.52,
-          y: 0,
-          duration: 0.9,
-          stagger: { amount: 1.5, from: 'random' },
-          ease: 'power2.out'
-        }, '>-0.4');
-      }
-    }
-    landingLoop
-      .to({}, { duration: 4.0 })
-      .to('.twig-name, .twig-bud', { opacity: 0, duration: 1.4, ease: 'power1.inOut' })
-      .to('.tree-branch', { opacity: 0.08, duration: 1.6, ease: 'power1.inOut' }, '<0.3');
-  }
+  startLandingAnimations(true);
   syncAds();
 }
 function layout() {
@@ -740,6 +771,7 @@ function layout() {
   const code = getLang();
   document.documentElement.lang = code;
   if (!state.user && !state.previewDemo && !state.sharedMode) return landingView();
+  delete app.dataset.ssrLang;
   const langShort = code === 'ml' ? 'മല' : code === 'hi' ? 'हि' : 'EN';
   const title = state.tree?.name || 'My family';
   const memberCount = state.tree?.members.length || 0;
@@ -1146,8 +1178,8 @@ function authDialog(mode, token = '') {
       (state.emailEnabled ? act('forgot', 'Forgot password?', '', 'text-button') + act('resend', 'Resend verification', '', 'text-button') : '') :
       act('login', 'Back to sign in', '', 'text-button')) + '</div>', { focus: 'input' });
 }
-async function loadAccount(preferredId = '') {
-  Object.assign(state, await api('/api/session'));
+async function loadAccount(preferredId = '', opts = {}) {
+  Object.assign(state, await api('/api/session', 'GET', undefined, opts));
   state.view = 'tree';
   state.open.clear();
   state.zoom = 1;
@@ -1155,10 +1187,10 @@ async function loadAccount(preferredId = '') {
     state.trees = [];
     state.tree = demo;
   } else {
-    const { trees } = await api('/api/trees');
+    const { trees } = await api('/api/trees', 'GET', undefined, opts);
     state.trees = trees;
     const id = trees.find(tree => tree.id === preferredId)?.id || trees[0]?.id;
-    state.tree = id ? await api('/api/trees/' + id) : null;
+    state.tree = id ? await api('/api/trees/' + id, 'GET', undefined, opts) : null;
   }
   layout();
 }
@@ -2272,8 +2304,9 @@ window.addEventListener('offline', () => { layout(); toast('You’re offline. Co
 
 async function routeLink() {
   const value = location.hash.slice(1);
-  if (value === 'google-unavailable') { history.replaceState(null, '', '/'); toast('Google sign-in is not configured in .env yet.'); return; }
-  if (value === 'google-error') { history.replaceState(null, '', '/'); toast('Google sign-in could not be completed. Please try again.'); return; }
+  const cleanUrl = () => location.pathname + location.search;
+  if (value === 'google-unavailable') { history.replaceState(null, '', cleanUrl()); toast('Google sign-in is not configured in .env yet.'); return; }
+  if (value === 'google-error') { history.replaceState(null, '', cleanUrl()); toast('Google sign-in could not be completed. Please try again.'); return; }
   if (value.startsWith('share=')) {
     const shareToken = value.slice(6);
     if (!shareToken) return;
@@ -2292,7 +2325,7 @@ async function routeLink() {
     return;
   }
   if (!/^(verify=|reset=|plans$|billing-success$)/.test(value)) return;
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', cleanUrl());
   if (value.startsWith('verify=')) {
     try {
       await api('/api/auth/verify', 'POST', { token: value.slice(7) });
@@ -2320,7 +2353,7 @@ async function routeLink() {
 }
 async function start() {
   try {
-    await loadAccount();
+    await loadAccount('', { silent: true });
   } catch {
     layout();
     toast('Aalayam could not connect. You can explore the sample tree.');
