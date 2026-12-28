@@ -676,8 +676,11 @@ function landingView() {
     '<span>© 2026 Aalayam - The family tree</span>' +
     '<div class="landing-footer-links">' +
     act('about', 'About', '', 'text-button') +
-    act('contact', 'Contact', '', 'text-button') +
+    '<a class="text-button" href="/contact.html">Contact Us</a>' +
+    '<a class="text-button" href="/terms.html">Terms</a>' +
     '<a class="text-button" href="/privacy.html">Privacy Policy</a>' +
+    '<a class="text-button" href="/refund.html">Refunds</a>' +
+    '<a class="text-button" href="/shipping.html">Shipping</a>' +
     act('plans', 'Pricing', '', 'text-button') +
     '</div></footer></div>';
   if (window.gsap && !reducedMotion()) {
@@ -1616,6 +1619,9 @@ async function startCheckout(tier) {
       ...(data.orderId ? { order_id: data.orderId, amount: data.amount, currency: data.currency } : { subscription_id: data.subscriptionId }),
       prefill: data.prefill || {},
       theme: { color: '#326148' },
+      modal: {
+        ondismiss: () => toast('Payment cancelled.')
+      },
       handler: async response => {
         try {
           await api('/api/razorpay/verify', 'POST', { tier, ...response });
