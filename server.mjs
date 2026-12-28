@@ -400,7 +400,7 @@ function syncBilling(customer) {
   return synced.finally(() => { if (billingSyncs.get(customer) === synced) billingSyncs.delete(customer); });
 }
 
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', txt: 'text/plain',
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', txt: 'text/plain', xml: 'application/xml',
   webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2' };
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');

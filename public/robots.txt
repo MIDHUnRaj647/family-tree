@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://aalayam.midhunmoorthiyedam.in/sitemap.xml
