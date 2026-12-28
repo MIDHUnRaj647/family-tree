@@ -9,15 +9,19 @@ import { createDatabase } from './db.mjs';
 
 const env = process.env;
 const port = Number(env.PORT || 3000);
-const origin = new URL(env.APP_ORIGIN || 'http://localhost:' + port).origin;
+const host = env.HOST || (env.RENDER ? '0.0.0.0' : '127.0.0.1');
+const origin = new URL(env.APP_ORIGIN || env.RENDER_EXTERNAL_URL || 'http://localhost:' + port).origin;
 const production = env.NODE_ENV === 'production';
 const trustedProxy = env.TRUSTED_PROXY_IP || '';
 if (trustedProxy && !isIP(trustedProxy)) throw new Error('TRUSTED_PROXY_IP must be a single IP address.');
 const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
 const billingEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
 const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-if (production && (!origin.startsWith('https:') || !emailEnabled)) {
-  throw new Error('Production requires an HTTPS APP_ORIGIN, RESEND_API_KEY and MAIL_FROM.');
+if (production && !origin.startsWith('https:')) {
+  throw new Error('Production requires an HTTPS APP_ORIGIN (or RENDER_EXTERNAL_URL).');
+}
+if (production && !emailEnabled) {
+  console.warn('Notice: RESEND_API_KEY / MAIL_FROM not set; email verification is disabled until configured.');
 }
 const limits = { members: Number(env.FREE_MEMBER_LIMIT || 50), photos: Number(env.FREE_PHOTO_LIMIT || 10) };
 if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new Error('Invalid plan limits.');
@@ -396,7 +400,7 @@ function syncBilling(customer) {
   return synced.finally(() => { if (billingSyncs.get(customer) === synced) billingSyncs.delete(customer); });
 }
 
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json',
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', txt: 'text/plain',
   webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2' };
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -575,7 +579,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 30_000;
-server.listen(port, env.HOST || '127.0.0.1', () => {
+server.listen(port, host, () => {
   console.log(`Aalayam listening at ${origin} (db: ${db.client})`);
 });
 

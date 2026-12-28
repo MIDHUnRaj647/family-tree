@@ -1,0 +1,62 @@
+services:
+  - type: web
+    name: aalayam-family-tree
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DB_CLIENT
+        value: postgres
+      - key: DB_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aalayam-db
+          property: connectionString
+      - key: FREE_MEMBER_LIMIT
+        value: "50"
+      - key: FREE_PHOTO_LIMIT
+        value: "10"
+      - key: ADS_ENABLED
+        value: "true"
+      - key: CORS_ORIGINS
+        value: https://localhost,http://localhost,capacitor://localhost
+      # Set these in the Render Dashboard after deployment:
+      - key: APP_ORIGIN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PRICE_ID
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ADSENSE_CLIENT
+        sync: false
+      - key: ADSENSE_SLOT
+        sync: false
+      - key: ADMOB_BANNER_ID
+        sync: false
+      - key: ADMOB_INTERSTITIAL_ID
+        sync: false
+      - key: ADMOB_TESTING
+        value: "false"
+
+databases:
+  - name: aalayam-db
+    plan: free
+    databaseName: aalayam
+    user: aalayam
