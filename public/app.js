@@ -45,7 +45,7 @@ const i18n = {
     statMembers: 'Family members', statGenerations: 'Generations', statPhotos: 'Family photos',
     privateWs: 'Private workspace', sampleWs: 'Sample workspace', yourWs: 'YOUR FAMILY WORKSPACE', sampleTree: 'SAMPLE FAMILY TREE',
     expandAll: 'Expand all', collapseAll: 'Collapse all', treeOptions: 'Tree options', openBranch: 'Open a branch to explore the next generation.',
-    findMember: 'Find a member', signIn: 'Sign in', signOut: 'Sign out', createAccount: 'Create account', guestAccess: 'Guest access',
+    findMember: 'Find a member', signIn: 'Sign in', signOut: 'Sign out', createAccount: 'Create your family tree', guestAccess: 'Guest access',
     signInSub: 'Sign in to your account', premiumPlan: 'Premium plan', freePlan: 'Free plan',
     husband: 'Husband', wife: 'Wife', spouse: 'Spouse / Partner', father: 'Father', mother: 'Mother', parent: 'Parent',
     son: 'Son', daughter: 'Daughter', child: 'Child', brother: 'Brother', sister: 'Sister', sibling: 'Sibling',
@@ -100,7 +100,7 @@ const i18n = {
     statMembers: 'കുടുംബാംഗങ്ങൾ', statGenerations: 'തലമുറകൾ', statPhotos: 'ഫോട്ടോകൾ',
     privateWs: 'സ്വകാര്യ വർക്ക്സ്പേസ്', sampleWs: 'മാതൃകാ വർക്ക്സ്പേസ്', yourWs: 'നിങ്ങളുടെ കുടുംബ വർക്ക്സ്പേസ്', sampleTree: 'മാതൃകാ കുടുംബ വൃക്ഷം',
     expandAll: 'എല്ലാം തുറക്കുക', collapseAll: 'എല്ലാം ചുരുക്കുക', treeOptions: 'വൃക്ഷ ക്രമീകരണങ്ങൾ', openBranch: 'അടുത്ത തലമുറ കാണാൻ ഒരു ശാഖ തുറക്കുക.',
-    findMember: 'അംഗത്തെ തിരയുക', signIn: 'സൈൻ ഇൻ', signOut: 'സൈൻ ഔട്ട്', createAccount: 'അക്കൗണ്ട് തുടങ്ങുക', guestAccess: 'അതിഥി പ്രവേശനം',
+    findMember: 'അംഗത്തെ തിരയുക', signIn: 'സൈൻ ഇൻ', signOut: 'സൈൻ ഔട്ട്', createAccount: 'നിങ്ങളുടെ കുടുംബ വൃക്ഷം സൃഷ്ടിക്കുക', guestAccess: 'അതിഥി പ്രവേശനം',
     signInSub: 'അക്കൗണ്ടിലേക്ക് സൈൻ ഇൻ ചെയ്യുക', premiumPlan: 'പ്രീമിയം പ്ലാൻ', freePlan: 'സൗജന്യ പ്ലാൻ',
     husband: 'ഭർത്താവ്', wife: 'ഭാര്യ', spouse: 'പങ്കാളി', father: 'പിതാവ്', mother: 'മാതാവ്', parent: 'രക്ഷിതാവ്',
     son: 'മകൻ', daughter: 'മകൾ', child: 'കുട്ടി', brother: 'സഹോദരൻ', sister: 'സഹോദരി', sibling: 'സഹോദരങ്ങൾ',
@@ -155,7 +155,7 @@ const i18n = {
     statMembers: 'परिवार के सदस्य', statGenerations: 'पीढ़ियाँ', statPhotos: 'फ़ोटो',
     privateWs: 'निजी कार्यक्षेत्र', sampleWs: 'नमूना कार्यक्षेत्र', yourWs: 'आपका परिवार कार्यक्षेत्र', sampleTree: 'नमूना वंश वृक्ष',
     expandAll: 'सभी खोलें', collapseAll: 'सभी समेटें', treeOptions: 'वृक्ष विकल्प', openBranch: 'अगली पीढ़ी देखने के लिए शाखा खोलें।',
-    findMember: 'सदस्य खोजें', signIn: 'साइन इन', signOut: 'साइन आउट', createAccount: 'खाता बनाएं', guestAccess: 'अतिथि प्रवेश',
+    findMember: 'सदस्य खोजें', signIn: 'साइन इन', signOut: 'साइन आउट', createAccount: 'अपना वंश वृक्ष बनाएं', guestAccess: 'अतिथि प्रवेश',
     signInSub: 'अपने खाते में साइन इन करें', premiumPlan: 'प्रीमियम प्लान', freePlan: 'निःशुल्क प्लान',
     husband: 'पति', wife: 'पत्नी', spouse: 'जीवनसाथी', father: 'पिता', mother: 'माता', parent: 'अभिभावक',
     son: 'बेटा', daughter: 'बेटी', child: 'संतान', brother: 'भाई', sister: 'बहन', sibling: 'भाई / बहन',
@@ -449,37 +449,282 @@ function googleButton() {
   const gIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.6 7.3l3.2 2.4C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 8.2 2.5 5 4.6 3.6 7.3Z"/><path fill="#FBBC05" d="M12 21.5c2.6 0 4.8-.9 6.4-2.4l-3-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.4 8.8 5.4Z"/><path fill="#4285F4" d="M21.1 12.3c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.3-2.1 3l3 2.4c1.8-1.6 2.7-4 2.7-7.7Z"/></svg>';
   return '<button type="button" class="button google-btn" data-action="google-login">' + gIcon + '<span>' + t('continueGoogle') + '</span></button>';
 }
+function androidAppDialog() {
+  modal('Aalayam for Android', '<div class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('phone', 22) + '</span>' +
+    '<div><h3>Coming Soon</h3><p>The native Android app is currently in final preparation for Google Play.</p></div></div>' +
+    '<p class="modal-intro">In the meantime, you can use all features on the web or install Aalayam directly to your home screen from Chrome.</p>' +
+    '<div class="form-actions">' + act('login', t('signIn'), 'arrow', 'primary') + act('install', 'Install Web App', 'phone', 'outline') + '</div></div>');
+}
+function aboutDialog() {
+  modal('About Aalayam', '<div class="settings-grid">' +
+    '<section class="settings-card"><h3>Our Purpose</h3><p>Aalayam - The family tree helps families preserve their roots, connect generations, and share memories privately across English, Malayalam, and Hindi.</p></section>' +
+    '<section class="settings-card"><h3>Key Features</h3><p>Support for all family relationships (Husband, Wife, Son, Daughter, Father, Mother, Brother, Sister), private profile photos, and seamless sync across Web, Android, and iOS.</p></section>' +
+    '<section class="settings-card"><h3>Contact</h3><p>Questions or feedback? Email <strong>accounts@midhunmoorthiyedam.in</strong>.</p></section>' +
+    '</div>');
+}
+let landingLoop = null;
+let landingRaf = null;
+function startLandingParticles() {
+  if (landingRaf) { cancelAnimationFrame(landingRaf); landingRaf = null; }
+  if (reducedMotion()) return;
+  const canvas = document.querySelector('.landing-particles');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let w = 0, h = 0;
+  const resize = () => {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  };
+  resize();
+  const leaves = Array.from({ length: 10 }, (_, i) => ({
+    x: Math.random() * (w || 1200),
+    y: Math.random() * (h || 800),
+    size: 10 + Math.random() * 11,
+    vy: 0.25 + Math.random() * 0.35,
+    vx: -0.15 + Math.random() * 0.3,
+    rot: Math.random() * Math.PI * 2,
+    vrot: (Math.random() - 0.5) * 0.012,
+    phase: i * 0.9,
+    gold: i % 3 === 0
+  }));
+  const motes = Array.from({ length: 22 }, (_, i) => ({
+    x: Math.random() * (w || 1200),
+    y: Math.random() * (h || 800),
+    r: 1.5 + Math.random() * 2.5,
+    vy: -(0.15 + Math.random() * 0.25),
+    phase: i * 0.7,
+    gold: i % 2 === 0
+  }));
+
+  function drawPeepalLeaf(l) {
+    ctx.save();
+    ctx.translate(l.x, l.y);
+    ctx.rotate(l.rot);
+    ctx.globalAlpha = l.gold ? 0.22 : 0.24;
+    ctx.fillStyle = l.gold ? '#d97706' : '#326148';
+    ctx.beginPath();
+    ctx.moveTo(0, -l.size);
+    ctx.bezierCurveTo(l.size * 0.85, -l.size * 0.25, l.size * 0.75, l.size * 0.65, 0, l.size * 1.15);
+    ctx.bezierCurveTo(-l.size * 0.75, l.size * 0.65, -l.size * 0.85, -l.size * 0.25, 0, -l.size);
+    ctx.fill();
+    ctx.strokeStyle = l.gold ? 'rgba(255,235,180,0.45)' : 'rgba(231,239,229,0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -l.size * 0.75);
+    ctx.lineTo(0, l.size * 0.85);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  let tick = 0;
+  function frame() {
+    if (!canvas.isConnected) { landingRaf = null; return; }
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) resize();
+    tick += 0.016;
+    ctx.clearRect(0, 0, w, h);
+    for (const m of motes) {
+      m.y += m.vy;
+      m.x += Math.sin(tick + m.phase) * 0.18;
+      if (m.y < -10) { m.y = h + 10; m.x = Math.random() * w; }
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fillStyle = m.gold ? 'rgba(245, 158, 11, 0.28)' : 'rgba(50, 97, 72, 0.22)';
+      ctx.fill();
+    }
+    for (const l of leaves) {
+      l.y += l.vy;
+      l.x += l.vx + Math.sin(tick * 0.9 + l.phase) * 0.35;
+      l.rot += l.vrot;
+      if (l.y > h + 30) { l.y = -30; l.x = Math.random() * w; }
+      if (l.x > w + 30) l.x = -30;
+      if (l.x < -30) l.x = w + 30;
+      drawPeepalLeaf(l);
+    }
+    landingRaf = requestAnimationFrame(frame);
+  }
+  landingRaf = requestAnimationFrame(frame);
+}
+function animatePulseAlong(path, dot, duration, tl, pos) {
+  if (!path || !dot || !path.getTotalLength) return;
+  const len = path.getTotalLength();
+  const proxy = { t: 0 };
+  tl.fromTo(proxy, { t: 0 }, {
+    t: 1, duration, ease: 'power1.inOut',
+    onStart: () => { dot.style.opacity = '1'; },
+    onUpdate: () => {
+      const pt = path.getPointAtLength(proxy.t * len);
+      dot.setAttribute('cx', pt.x.toFixed(1));
+      dot.setAttribute('cy', pt.y.toFixed(1));
+    },
+    onComplete: () => { dot.style.opacity = '0'; }
+  }, pos);
+}
+function buildHeroTreeSvg() {
+  const paths = [];
+  const dots = [];
+  const labels = [];
+  const indianNames = [
+    'Aarav', 'Meera', 'Karthik', 'Lakshmi', 'Arjun', 'Ananya', 'Rohan', 'Kavya',
+    'Vikram', 'Nandini', 'Dev', 'Diya', 'Surya', 'Devika', 'Siddharth', 'Aditi',
+    'Pranav', 'Sneha', 'Rahul', 'Pooja', 'Kiran', 'Gauri', 'Harish', 'Revathi',
+    'Nikhil', 'Shreya', 'Madhav', 'Parvathy', 'Varun', 'Deepa', 'Akhil', 'Aiswarya'
+  ];
+  let branchCount = 0;
+
+  const wave = (seed, amp) => Math.sin(seed * 2.37) * amp;
+
+  function grow(x1, y1, angle, len, depth, maxDepth) {
+    if (depth > maxDepth) return;
+    const x2 = x1 + Math.cos(angle) * len;
+    const y2 = y1 + Math.sin(angle) * len;
+    const cx1 = x1 + Math.cos(angle - 0.24) * (len * 0.5) + wave(branchCount + 1, 16);
+    const cy1 = y1 + Math.sin(angle - 0.24) * (len * 0.5);
+    const cx2 = x1 + Math.cos(angle + 0.2) * (len * 0.78) - wave(branchCount + 3, 14);
+    const cy2 = y1 + Math.sin(angle + 0.2) * (len * 0.78);
+
+    const isGold = depth >= 4 && branchCount % 3 === 0;
+    const stroke = isGold ? 'var(--gold)' : depth <= 1 ? 'var(--green)' : 'var(--tree-line)';
+    const width = Math.max(1.0, 4.6 - depth * 0.65).toFixed(2);
+    const opacity = Math.max(0.32, 0.88 - depth * 0.09).toFixed(2);
+
+    paths.push('<path class="tree-branch" data-depth="' + depth + '" d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+      ' C' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ', ' + cx2.toFixed(1) + ' ' + cy2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) +
+      '" stroke="' + stroke + '" stroke-width="' + width + '" stroke-opacity="' + opacity + '" stroke-linecap="round"/>');
+    branchCount++;
+
+    if (depth >= 3) {
+      dots.push('<circle class="twig-bud" data-depth="' + depth + '" cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="' + (depth === maxDepth ? '2.8' : '3.6') +
+        '" fill="' + (isGold ? 'var(--gold)' : 'var(--green-bright)') + '"/>');
+      if (depth >= 4 && branchCount % 2 === 0) {
+        const name = indianNames[branchCount % indianNames.length];
+        const anchor = Math.cos(angle) < -0.15 ? 'end' : 'start';
+        const dx = anchor === 'end' ? -7 : 7;
+        labels.push('<text class="twig-name" data-depth="' + depth + '" text-anchor="' + anchor + '" x="' + (x2 + dx).toFixed(1) + '" y="' + (y2 + 3).toFixed(1) + '">' + name + '</text>');
+      }
+    }
+
+    if (depth < maxDepth) {
+      const spread = 0.46 - depth * 0.03;
+      const nextLen = len * (0.76 + (depth === 1 ? 0.05 : 0));
+      grow(x2, y2, angle - spread + wave(branchCount, 0.06), nextLen, depth + 1, maxDepth);
+      grow(x2, y2, angle + spread + wave(branchCount + 5, 0.06), nextLen, depth + 1, maxDepth);
+      if (depth === 1 || depth === 2) {
+        grow(x2, y2, angle + wave(branchCount + 9, 0.14), nextLen * 0.84, depth + 2, maxDepth);
+      }
+    }
+  }
+
+  // Spread widely across the entire 1600x900 screen (130+ branches edge-to-edge)
+  grow(800, 890, -Math.PI / 2, 195, 1, 6);
+  grow(800, 890, -Math.PI / 2 - 0.52, 215, 1, 5);
+  grow(800, 890, -Math.PI / 2 + 0.52, 215, 1, 5);
+  grow(800, 890, -Math.PI / 2 - 0.96, 235, 1, 5);
+  grow(800, 890, -Math.PI / 2 + 0.96, 235, 1, 5);
+
+  return '<svg class="family-constellation-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" fill="none">' +
+    paths.join('') + dots.join('') + labels.join('') +
+    '</svg>';
+}
+function contactDialog() {
+  modal('Contact Aalayam', '<div class="settings-grid">' +
+    '<section class="settings-card"><h3>Support &amp; Inquiries</h3><p>Have questions about your family tree, account, or Premium plan? Reach us directly at <strong>accounts@midhunmoorthiyedam.in</strong>.</p></section>' +
+    '<section class="settings-card"><h3>Website</h3><p><strong>https://aalayam.midhunmoorthiyedam.in</strong></p></section>' +
+    '</div>');
+}
 function landingView() {
+  if (landingLoop) { landingLoop.kill(); landingLoop = null; }
+  if (landingRaf) { cancelAnimationFrame(landingRaf); landingRaf = null; }
   const code = getLang();
-  const isReg = state.authTab === 'register';
-  const fields = (isReg ? input(t('yourName'), 'name', '', { max: 100, auto: 'name', required: true }) : '') +
-    input(t('emailAddr'), 'email', '', { type: 'email', max: 254, auto: 'email', required: true }) +
-    input(t('passwordLabel'), 'password', '', { type: 'password', min: isReg ? 12 : 0, max: 128, auto: isReg ? 'new-password' : 'current-password', required: true });
-  app.innerHTML = '<div class="landing"><header class="landing-head">' +
+  app.innerHTML = '<div class="landing">' +
+    '<div class="landing-bg" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>' +
+    '<canvas class="landing-particles"></canvas>' +
+    '<div class="landing-cover">' + buildHeroTreeSvg() + '</div></div>' +
+    '<header class="landing-head">' +
     '<a class="brand" href="/" aria-label="Aalayam home"><span class="brand-mark">' + icon('brand', 24) + '</span><span>Aalayam<span class="brand-dot">.</span></span></a>' +
+    '<nav class="landing-nav" aria-label="Primary">' +
+    act('about', 'About', '', 'text-button') +
+    act('contact', 'Contact', '', 'text-button') +
+    act('plans', 'Pricing', '', 'text-button') +
+    '</nav>' +
+    '<div class="top-actions">' + langToggleMarkup(code) +
     tool('theme', 'Switch theme', document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon') +
-    '</header>' +
+    act('login', t('signIn'), '', 'outline') + '</div></header>' +
     '<main class="landing-main">' +
-    '<div class="landing-intro"><div class="section-label"><span></span>' + t('heroTag') + '</div>' +
-    '<h1>' + t('welcomeBack') + '</h1></div>' +
-    '<section class="landing-card" aria-label="Sign in">' +
-    '<div class="landing-lang"><small>' + t('chooseLangLogin') + '</small>' + langToggleMarkup(code) + '</div>' +
-    '<div class="auth-tabs" role="tablist">' +
-    '<button type="button" class="auth-tab' + (!isReg ? ' active' : '') + '" data-action="auth-tab" data-id="login">' + t('signIn') + '</button>' +
-    '<button type="button" class="auth-tab' + (isReg ? ' active' : '') + '" data-action="auth-tab" data-id="register">' + t('createAccount') + '</button></div>' +
-    googleButton() +
-    '<div class="auth-divider"><span>' + t('orEmail') + '</span></div>' +
-    form('auth-' + (isReg ? 'register' : 'login'), '', fields, isReg ? t('createAccount') : t('signIn')) +
-    '<div class="landing-foot">' +
-    (!isReg && state.emailEnabled ? '<div class="auth-links">' + act('forgot', 'Forgot password?', '', 'text-button') + act('resend', 'Resend verification', '', 'text-button') + '</div>' : '<span></span>') +
-    act('preview-demo', t('exploreSample'), 'arrow', 'text-button') + '</div>' +
-    '</section></main></div>';
+    '<section class="landing-hero">' +
+    '<div class="section-label"><span></span>' + t('heroTag') + '</div>' +
+    '<h1>' + t('heroTitle') + '</h1>' +
+    '<p class="landing-desc">' + t('heroDesc') + '</p>' +
+    '<div class="landing-actions">' +
+    act('register', t('createAccount'), 'arrow', 'primary') +
+    act('android-app', 'Download Android App', 'phone', 'outline') +
+    act('preview-demo', t('exploreSample'), 'tree', 'text-button') +
+    '</div></section>' +
+    '<section class="feature-grid" aria-label="Features">' +
+    '<div class="feature-card"><span class="stat-icon green">' + icon('users', 22) + '</span><h3>' + t('featRelTitle') + '</h3><p>' + t('featRelDesc') + '</p></div>' +
+    '<div class="feature-card"><span class="stat-icon sand">' + icon('crown', 22) + '</span><h3>' + t('featFreeTitle') + '</h3><p>' + t('featFreeDesc') + '</p></div>' +
+    '<div class="feature-card"><span class="stat-icon rose">' + icon('phone', 22) + '</span><h3>' + t('featPlatTitle') + '</h3><p>' + t('featPlatDesc') + '</p></div>' +
+    '</section>' +
+    '</main>' +
+    '<footer class="landing-footer">' +
+    '<span>© 2026 Aalayam - The family tree</span>' +
+    '<div class="landing-footer-links">' +
+    act('about', 'About', '', 'text-button') +
+    act('contact', 'Contact', '', 'text-button') +
+    '<a class="text-button" href="/privacy.html">Privacy Policy</a>' +
+    act('plans', 'Pricing', '', 'text-button') +
+    '</div></footer></div>';
   if (window.gsap && !reducedMotion()) {
-    window.gsap.fromTo('.landing-intro, .landing-card', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.28, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
+    startLandingParticles();
+    window.gsap.fromTo('.landing-hero, .feature-card', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
+    const allBranches = [...document.querySelectorAll('.tree-branch')];
+    const allLens = allBranches.map(b => b.getTotalLength?.() || 140);
+    allBranches.forEach((b, i) => window.gsap.set(b, { strokeDasharray: allLens[i], strokeDashoffset: allLens[i], opacity: 0.2 }));
+    window.gsap.set('.twig-bud', { opacity: 0, scale: 0 });
+    window.gsap.set('.twig-name', { opacity: 0, y: 4 });
+
+    landingLoop = window.gsap.timeline({ repeat: -1, repeatDelay: 2.0 });
+    for (let d = 1; d <= 6; d++) {
+      const levelBranches = document.querySelectorAll('.tree-branch[data-depth="' + d + '"]');
+      const levelBuds = document.querySelectorAll('.twig-bud[data-depth="' + d + '"]');
+      const levelNames = document.querySelectorAll('.twig-name[data-depth="' + d + '"]');
+      if (levelBranches.length) {
+        landingLoop.to(levelBranches, {
+          strokeDashoffset: 0,
+          opacity: 1,
+          duration: 1.25,
+          stagger: { amount: d <= 2 ? 0.9 : 1.8, from: 'random' },
+          ease: 'power1.inOut'
+        }, d === 1 ? 0 : '>-0.45');
+      }
+      if (levelBuds.length) {
+        landingLoop.to(levelBuds, {
+          opacity: 0.75,
+          scale: 1,
+          duration: 0.7,
+          stagger: { amount: 1.2, from: 'random' },
+          ease: 'back.out(1.4)'
+        }, '>-0.5');
+      }
+      if (levelNames.length) {
+        landingLoop.to(levelNames, {
+          opacity: 0.52,
+          y: 0,
+          duration: 0.9,
+          stagger: { amount: 1.5, from: 'random' },
+          ease: 'power2.out'
+        }, '>-0.4');
+      }
+    }
+    landingLoop
+      .to({}, { duration: 4.0 })
+      .to('.twig-name, .twig-bud', { opacity: 0, duration: 1.4, ease: 'power1.inOut' })
+      .to('.tree-branch', { opacity: 0.08, duration: 1.6, ease: 'power1.inOut' }, '<0.3');
   }
   syncAds();
 }
 function layout() {
+  if (landingLoop) { landingLoop.kill(); landingLoop = null; }
+  if (landingRaf) { cancelAnimationFrame(landingRaf); landingRaf = null; }
   const code = getLang();
   document.documentElement.lang = code;
   if (!state.user && !state.previewDemo) return landingView();
@@ -519,8 +764,9 @@ function layout() {
     '<section class="stats" aria-label="Family tree overview">' + statCard('users', memberCount, t('statMembers'), 'green') +
     statCard('layers', generations, t('statGenerations'), 'sand') + '</section>' +
     '<div id="content"></div>' + renderWebAd() + '<footer class="page-footer"><span>' + icon('lock', 14) + ' ' + (state.user ? t('privateNote') : t('sampleNote')) + '</span>' +
+    '<div class="landing-footer-links">' + act('about', 'About', '', 'text-button') + '<a class="text-button" href="/privacy.html">Privacy Policy</a>' +
     '<button type="button" class="text-button" data-action="' + (state.user ? 'install' : 'register') + '">' +
-    (state.user ? t('installKinfolk') : t('startOwnTree')) + icon('arrow', 14) + '</button></footer></main>' +
+    (state.user ? t('installKinfolk') : t('startOwnTree')) + icon('arrow', 14) + '</button></div></footer></main>' +
     '<nav class="mobile-bottom-nav" aria-label="Mobile navigation">' +
     '<button type="button" class="mobile-tab ' + (state.view === 'tree' ? 'active' : '') + '" data-action="view" data-id="tree"' + (state.view === 'tree' ? ' aria-current="page"' : '') + '>' + icon('tree', 19) + '<span>' + t('treeTab') + '</span></button>' +
     '<button type="button" class="mobile-tab ' + (state.view === 'members' ? 'active' : '') + '" data-action="view" data-id="members"' + (state.view === 'members' ? ' aria-current="page"' : '') + '>' + icon('users', 19) + '<span>' + t('members') + '</span></button>' +
@@ -1006,6 +1252,9 @@ const actions = {
   },
   'auth-tab'(button) { state.authTab = button.dataset.id; layout(); },
   'preview-demo'() { state.previewDemo = true; layout(); },
+  'android-app': androidAppDialog,
+  about: aboutDialog,
+  contact: contactDialog,
   'google-login'() {
     if (!state.googleEnabled) {
       toast('Configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env to enable Google sign-in.');
@@ -1314,6 +1563,13 @@ async function start() {
 window.addEventListener('hashchange', () => routeLink().catch(error => toast(error.message)));
 document.documentElement.dataset.theme = localStorage.getItem('kinfolk_theme') || 'light';
 document.addEventListener('pointermove', event => {
+  const cover = document.querySelector('.landing-cover');
+  if (cover && !reducedMotion()) {
+    const px = ((event.clientX / window.innerWidth) - 0.5) * 24;
+    const py = ((event.clientY / window.innerHeight) - 0.5) * 16;
+    cover.style.setProperty('--px', (-px).toFixed(1) + 'px');
+    cover.style.setProperty('--py', (-py).toFixed(1) + 'px');
+  }
   const card = event.target?.closest?.('.stat, .person-card, .person-row');
   if (!card) return;
   const rect = card.getBoundingClientRect();
