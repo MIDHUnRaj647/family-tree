@@ -520,9 +520,6 @@ img.sheet { position: absolute; width: 300%; height: 300%; max-width: none; obje
   background: var(--surface); backdrop-filter: blur(12px); color: var(--muted); font-size: 10.5px;
 }
 
-.page-footer { padding: 14px 2px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11.5px; }
-.page-footer > span { display: flex; align-items: center; gap: 6px; }
-
 /* Directory & Photos */
 .directory { padding: 20px; }
 .directory h2 { font: 500 24px var(--serif); margin-bottom: 14px; }
@@ -712,7 +709,7 @@ dialog.pricing-modal { width: min(820px, calc(100% - 24px)); }
 @media print {
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { background: #fff !important; color: #202e26 !important; }
-  .sidebar, .topbar, .mobile-bottom-nav, .canvas-controls, .canvas-note, .ad-banner, .page-footer, .stats, .page-heading, .panel-head, dialog {
+  .sidebar, .topbar, .mobile-bottom-nav, .canvas-controls, .canvas-note, .ad-banner, .stats, .page-heading, .panel-head, dialog {
     display: none !important;
   }
   .app-layout, .workspace, .main, .tree-panel, .canvas, .tree-viewport {
@@ -1016,8 +1013,6 @@ body.keyboard-open .mobile-bottom-nav { display: none !important; }
   .person-text small { font-size: 9px; }
   .partner-line { width: 18px; }
   .partner-line::after { left: 5px; }
-  .page-footer { align-items: flex-start; }
-  .page-footer .text-button { font-size: 10px; white-space: nowrap; padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

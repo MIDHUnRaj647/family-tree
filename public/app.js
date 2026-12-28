@@ -71,7 +71,7 @@ const i18n = {
     noSpouse: 'No spouse / partner', parentInTree: 'Parent in tree', noParent: 'No parent (root member)',
     secondParent: 'Second parent', noSecondParent: 'No second parent',
     addressLabel: 'Address or location', notesLabel: 'Notes', saveChanges: 'Save changes',
-    adFree: 'Premium (Ad-free)', adSupported: 'Free (Ad-supported)',
+    adFree: 'Ad-free', adSupported: 'Free (Ad-supported)',
     adBannerCopy: 'Aalayam Free is supported by ads. Upgrade to Premium for an ad-free family archive.',
     removeAds: 'Remove ads', cancel: 'Cancel', renameTree: 'Rename tree', deleteTree: 'Delete tree',
     yourTrees: 'Your family trees', noMembersYet: 'No family members yet',
@@ -126,7 +126,7 @@ const i18n = {
     noSpouse: 'പങ്കാളി ഇല്ല', parentInTree: 'വൃക്ഷത്തിലെ രക്ഷിതാവ്', noParent: 'രക്ഷിതാവ് ഇല്ല (ആദ്യ അംഗം)',
     secondParent: 'രണ്ടാമത്തെ രക്ഷിതാവ്', noSecondParent: 'രണ്ടാമത്തെ രക്ഷിതാവ് ഇല്ല',
     addressLabel: 'വിലാസം അല്ലെങ്കിൽ സ്ഥലം', notesLabel: 'കുറിപ്പുകൾ', saveChanges: 'മാറ്റങ്ങൾ സൂക്ഷിക്കുക',
-    adFree: 'പ്രീമിയം (പരസ്യങ്ങളില്ല)', adSupported: 'സൗജന്യം (പരസ്യങ്ങളോടെ)',
+    adFree: 'പരസ്യങ്ങളില്ല', adSupported: 'സൗജന്യം (പരസ്യങ്ങളോടെ)',
     adBannerCopy: 'Aalayam സൗജന്യ പതിപ്പിൽ പരസ്യങ്ങൾ ഉൾപ്പെടുന്നു. പരസ്യരഹിത അനുഭവത്തിന് പ്രീമിയത്തിലേക്ക് അപ്‌ഗ്രേഡ് ചെയ്യുക.',
     removeAds: 'പരസ്യങ്ങൾ നീക്കുക', cancel: 'റദ്ദാക്കുക', renameTree: 'പേര് മാറ്റുക', deleteTree: 'വൃക്ഷം നീക്കം ചെയ്യുക',
     yourTrees: 'നിങ്ങളുടെ കുടുംബ വൃക്ഷങ്ങൾ', noMembersYet: 'കുടുംബാംഗങ്ങൾ ആരുമില്ല',
@@ -181,7 +181,7 @@ const i18n = {
     noSpouse: 'कोई जीवनसाथी नहीं', parentInTree: 'वृक्ष में अभिभावक', noParent: 'कोई अभिभावक नहीं (मूल सदस्य)',
     secondParent: 'दूसरा अभिभावक', noSecondParent: 'कोई दूसरा अभिभावक नहीं',
     addressLabel: 'पता या स्थान', notesLabel: 'टिप्पणी', saveChanges: 'बदलाव सहेजें',
-    adFree: 'प्रीमियम (विज्ञापन-मुक्त)', adSupported: 'निःशुल्क (विज्ञापन सहित)',
+    adFree: 'विज्ञापन-मुक्त', adSupported: 'निःशुल्क (विज्ञापन सहित)',
     adBannerCopy: 'Aalayam निःशुल्क प्लान विज्ञापनों द्वारा समर्थित है। विज्ञापन-मुक्त अनुभव के लिए प्रीमियम चुनें।',
     removeAds: 'विज्ञापन हटाएं', cancel: 'रद्द करें', renameTree: 'नाम बदलें', deleteTree: 'वृक्ष हटाएं',
     yourTrees: 'आपके वंश वृक्ष', noMembersYet: 'अभी कोई सदस्य नहीं',
@@ -807,10 +807,7 @@ function layout() {
     (state.sharedMode ? act('register', t('startOwnTree'), 'plus', 'primary') : act(state.tree ? 'add' : 'new-tree', state.tree ? t('addMember') : t('createTree'), 'plus', 'primary')) + '</section>' +
     '<section class="stats" aria-label="Family tree overview">' + statCard('users', memberCount, t('statMembers'), 'green') +
     statCard('layers', generations, t('statGenerations'), 'sand') + '</section>' +
-    '<div id="content"></div>' + renderWebAd() + '<footer class="page-footer"><span>' + icon('lock', 14) + ' ' + (state.user ? t('privateNote') : t('sampleNote')) + '</span>' +
-    '<div class="landing-footer-links">' + act('about', 'About', '', 'text-button') + '<a class="text-button" href="/privacy.html">Privacy Policy</a>' +
-    '<button type="button" class="text-button" data-action="' + (state.user ? 'install' : 'register') + '">' +
-    (state.user ? t('installKinfolk') : t('startOwnTree')) + icon('arrow', 14) + '</button></div></footer></main>' +
+    '<div id="content"></div>' + renderWebAd() + '</main>' +
     '<nav class="mobile-bottom-nav" aria-label="Mobile navigation">' +
     '<button type="button" class="mobile-tab ' + (state.view === 'tree' ? 'active' : '') + '" data-action="view" data-id="tree"' + (state.view === 'tree' ? ' aria-current="page"' : '') + '>' + icon('tree', 19) + '<span>' + t('treeTab') + '</span></button>' +
     '<button type="button" class="mobile-tab ' + (state.view === 'members' ? 'active' : '') + '" data-action="view" data-id="members"' + (state.view === 'members' ? ' aria-current="page"' : '') + '>' + icon('users', 19) + '<span>' + t('members') + '</span></button>' +
@@ -1374,7 +1371,7 @@ function showSettings() {
     '<div class="settings-row">' + langToggleMarkup(getLang()) + themeToggleMarkup() +
     '</div></section>' +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon rose">' + icon('crown', 20) + '</span><div><h3>' + t('plan') + '</h3><p>' +
-    (account?.plan === 'premium' ? 'Premium · ' + t('adFree') : account?.plan === 'pack' ? 'Heritage Pack · ' + t('adFree') : t('adSupported')) + '</p></div></div>' +
+    (account?.plan === 'premium' ? t('premiumTitle') + ' · ' + t('adFree') : account?.plan === 'pack' ? 'Heritage Pack · ' + t('adFree') : t('adSupported')) + '</p></div></div>' +
     '<div class="settings-card-actions">' + act('plans', t('viewPlans'), 'crown', 'outline') + '</div></section>' +
     (isNativeApp() ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('tree', 20) + '</span><div><h3>Server connection</h3><p>Backend API URL</p></div></div>' +
       '<form data-form="server-url" data-id=""><input name="apiBase" type="url" placeholder="https://family.example.com" value="' + esc(apiBase()) + '"><p class="form-message" role="status"></p><button type="submit" class="button outline">Save server URL</button></form></section>' : '') +
