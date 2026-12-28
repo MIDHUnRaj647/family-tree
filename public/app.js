@@ -226,8 +226,8 @@ const sample = [
   photos: [{ id, url: '/portraits.png', tile: index }]
 }));
 const demo = { id: 'demo', name: 'The Bennett Family', members: sample };
-const state = { user: null, limits: { members: 50, photos: 10 }, trees: [], tree: demo, view: 'tree',
-  open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, googleEnabled: false,
+const state = { user: null, limits: { members: 50, photos: 10, packMembers: 100, packPhotos: 50 }, trees: [], tree: demo, view: 'tree',
+  open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, packBillingEnabled: false, googleEnabled: false,
   previewDemo: false, authTab: 'login',
   ads: { enabled: true, admobBannerId: 'ca-app-pub-3940256099942544/6300978111', admobInterstitialId: 'ca-app-pub-3940256099942544/1033173712', admobTesting: true, adsenseClient: '', adsenseSlot: '' } };
 let installPrompt;
@@ -241,6 +241,7 @@ let adActionCount = 0;
 
 const isNativeApp = () => Boolean(window.Capacitor?.isNativePlatform?.());
 const isPremium = () => state.user?.plan === 'premium';
+const isAdFree = () => ['pack', 'premium'].includes(state.user?.plan);
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function apiBase() {
   const configured = localStorage.getItem('kinfolk_api_base') || window.KINFOLK_API_BASE || '';
@@ -327,7 +328,7 @@ async function api(url, method = 'GET', data) {
 async function syncAds() {
   const AdMob = window.Capacitor?.Plugins?.AdMob;
   if (!AdMob || !isNativeApp()) return;
-  const shouldShow = state.ads?.enabled !== false && !isPremium();
+  const shouldShow = state.ads?.enabled !== false && !isAdFree();
   try {
     if (!shouldShow) {
       document.body.classList.remove('native-ads-active');
@@ -357,7 +358,7 @@ async function syncAds() {
   }
 }
 async function maybeShowInterstitial() {
-  if (state.ads?.enabled === false || isPremium() || !isNativeApp()) return;
+  if (state.ads?.enabled === false || isAdFree() || !isNativeApp()) return;
   const AdMob = window.Capacitor?.Plugins?.AdMob;
   if (!AdMob) return;
   adActionCount++;
@@ -377,7 +378,7 @@ async function maybeShowInterstitial() {
   }
 }
 function renderWebAd() {
-  if (isNativeApp() || state.ads?.enabled === false || isPremium()) return '';
+  if (isNativeApp() || state.ads?.enabled === false || isAdFree()) return '';
   if (state.ads?.adsenseClient && state.ads?.adsenseSlot) {
     if (!document.querySelector('script[data-kinfolk-adsense]')) {
       const s = document.createElement('script');
@@ -777,7 +778,7 @@ function layout() {
     window.gsap.fromTo('.stat', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
   }
   syncAds();
-  if (state.ads?.adsenseClient && !isNativeApp() && !isPremium()) {
+  if (state.ads?.adsenseClient && !isNativeApp() && !isAdFree()) {
     try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
   }
 }
@@ -1138,7 +1139,7 @@ function memberDialog(id) {
       '<input class="sr-only" name="photos" type="file" accept="image/*" required>' +
       '<span class="dropzone-icon">' + icon('photos', 20) + '</span>' +
       '<span class="dropzone-text"><strong>' + t('chooseDropPhotos') + '</strong><small>' + t('photoHint') + '</small></span></label>' +
-      '<small class="field-note">' + (state.user.plan === 'premium' ? t('unlimitedPhotos') : membersWithPhoto + ' / ' + state.limits.photos + ' ' + t('statMembers')) +
+      '<small class="field-note">' + (state.user.plan === 'premium' ? t('unlimitedPhotos') : membersWithPhoto + ' / ' + (state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) + ' ' + t('statMembers')) +
       '</small><p class="form-message" role="status"></p><button type="submit" class="button outline">' + icon('plus', 17) + t('uploadPhotosBtn') + '</button></form></section>' : '') +
     (state.user ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger', id) + '</div>' : ''),
   { className: 'profile-modal' });
@@ -1182,7 +1183,7 @@ function showSettings() {
     '<div class="settings-row">' + langToggleMarkup(getLang()) + themeToggleMarkup() +
     '</div></section>' +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon rose">' + icon('crown', 20) + '</span><div><h3>' + t('plan') + '</h3><p>' +
-    (account?.plan === 'premium' ? t('adFree') : t('adSupported')) + '</p></div></div>' +
+    (account?.plan === 'premium' ? 'Premium · ' + t('adFree') : account?.plan === 'pack' ? 'Heritage Pack · ' + t('adFree') : t('adSupported')) + '</p></div></div>' +
     '<div class="settings-card-actions">' + act('plans', t('viewPlans'), 'crown', 'outline') + '</div></section>' +
     (isNativeApp() ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('tree', 20) + '</span><div><h3>Server connection</h3><p>Backend API URL</p></div></div>' +
       '<form data-form="server-url" data-id=""><input name="apiBase" type="url" placeholder="https://family.example.com" value="' + esc(apiBase()) + '"><p class="form-message" role="status"></p><button type="submit" class="button outline">Save server URL</button></form></section>' : '') +
@@ -1191,12 +1192,50 @@ function showSettings() {
     '</div>');
 }
 function plans() {
-  const premium = state.user?.plan === 'premium';
-  modal('Aalayam plans', '<div class="plan-grid"><section><h3>' + t('freeTitle') + '</h3><p>Up to ' + state.limits.members + ' family members per account.</p><p>Profile photos for up to ' +
-    state.limits.photos + ' members per tree.</p><p>' + t('includesAds') + '</p></section><section class="plan-featured"><h3>' + icon('crown', 18) + ' ' + t('premiumTitle') + '</h3><p>Unlimited family members.</p><p>Unlimited member profile photos.</p><p>' + t('noAdsExp') + '</p></section></div>' +
-    '<div class="form-actions">' + (!state.user ? act('register', 'Create account', 'plus', 'primary') :
-      state.billingEnabled ? (premium ? '' : act('checkout', 'Upgrade to Premium', 'crown', 'primary')) +
-      (state.user.canManageBilling ? act('portal', 'Manage billing', '', 'outline') : '') : '<p class="modal-intro">Online billing is unavailable in this environment.</p>') + '</div>');
+  const plan = state.user?.plan || 'free';
+  const packMembers = state.limits.packMembers || 100;
+  const packPhotos = state.limits.packPhotos || 50;
+  const freeCard = '<section class="plan-card' + (state.user && plan === 'free' ? ' plan-current' : '') + '">' +
+    '<div class="plan-head"><span class="plan-tier">' + esc(t('freeTitle')) + '</span>' +
+    (state.user && plan === 'free' ? '<span class="plan-badge">Current</span>' : '') + '</div>' +
+    '<div class="plan-price"><strong>₹0</strong><span>forever</span></div>' +
+    '<ul class="plan-list">' +
+      '<li>Up to ' + state.limits.members + ' family members</li>' +
+      '<li>Profile photos for ' + state.limits.photos + ' members / tree</li>' +
+      '<li>' + esc(t('includesAds')) + '</li>' +
+    '</ul>' +
+    (!state.user ? '<div class="plan-cta">' + act('register', t('createTree'), 'plus', 'outline') + '</div>' : '') +
+    '</section>';
+  const packCard = '<section class="plan-card plan-pack' + (plan === 'pack' ? ' plan-current' : '') + '">' +
+    '<div class="plan-head"><span class="plan-tier">Heritage Pack</span>' +
+    '<span class="plan-badge">' + (plan === 'pack' ? 'Current' : 'One-time') + '</span></div>' +
+    '<div class="plan-price"><strong>₹99</strong><span>one-time purchase</span></div>' +
+    '<ul class="plan-list">' +
+      '<li>Up to ' + packMembers + ' family members</li>' +
+      '<li>Profile photos for ' + packPhotos + ' members / tree</li>' +
+      '<li>Ad-free experience</li>' +
+    '</ul>' +
+    '<div class="plan-cta">' + (!state.user ? act('register', t('createTree'), 'plus', 'outline') :
+      plan === 'free' && state.packBillingEnabled ? act('checkout-pack', 'Get Heritage Pack · ₹99', 'plus', 'outline') :
+      plan === 'pack' ? '<span class="plan-active-note">Active on your account</span>' : '') + '</div>' +
+    '</section>';
+  const premiumCard = '<section class="plan-card plan-featured' + (plan === 'premium' ? ' plan-current' : '') + '">' +
+    '<div class="plan-head"><span class="plan-tier">' + icon('crown', 16) + ' ' + esc(t('premiumTitle')) + '</span>' +
+    '<span class="plan-badge plan-badge-gold">' + (plan === 'premium' ? 'Current' : 'Unlimited') + '</span></div>' +
+    '<div class="plan-price"><strong>₹99</strong><span>/ month</span></div>' +
+    '<ul class="plan-list">' +
+      '<li>Unlimited family members</li>' +
+      '<li>Unlimited member profile photos</li>' +
+      '<li>' + esc(t('noAdsExp')) + '</li>' +
+    '</ul>' +
+    '<div class="plan-cta">' + (!state.user ? act('register', t('createTree'), 'crown', 'primary') :
+      plan !== 'premium' && state.billingEnabled ? act('checkout', 'Go Premium · ₹99/mo', 'crown', 'primary') :
+      plan === 'premium' ? '<span class="plan-active-note">Active subscription</span>' : '') + '</div>' +
+    '</section>';
+  const footer = (state.user && !state.billingEnabled && !state.packBillingEnabled ?
+    '<p class="modal-intro">Online checkout is being configured for this environment.</p>' : '') +
+    (state.user?.canManageBilling ? '<div class="form-actions">' + act('portal', 'Manage billing', '', 'outline') + '</div>' : '');
+  modal('Aalayam plans', '<div class="plan-grid">' + freeCard + packCard + premiumCard + '</div>' + footer, { className: 'pricing-modal' });
 }
 function reveal(id) {
   const members = memberMap();
@@ -1361,7 +1400,8 @@ const actions = {
   'zoom-out'() { state.zoom = Math.max(.1, Math.round((state.zoom - .1) * 100) / 100); drawTree(); document.querySelector('[data-action="zoom-out"]')?.focus({ preventScroll: true }); },
   fit() { fitTree(); document.querySelector('[data-action="fit"]')?.focus({ preventScroll: true }); },
   async logout() { await api('/api/auth/logout', 'POST'); dialog.close(); await loadAccount(); toast('Signed out.'); },
-  async checkout() { location.assign((await api('/api/billing/checkout', 'POST')).url); },
+  async 'checkout-pack'() { location.assign((await api('/api/billing/checkout', 'POST', { tier: 'pack' })).url); },
+  async checkout() { location.assign((await api('/api/billing/checkout', 'POST', { tier: 'premium' })).url); },
   async portal() { location.assign((await api('/api/billing/portal', 'POST')).url); }
 };
 document.addEventListener('click', async event => {
@@ -1461,9 +1501,10 @@ async function submit(type, id, input, message) {
     if (!file) return;
     const member = memberMap().get(id);
     const membersWithPhoto = (state.tree?.members || []).filter(m => m.photos?.length && m.id !== id).length;
-    if (state.user.plan !== 'premium' && membersWithPhoto >= state.limits.photos) {
+    const photoCap = state.user.plan === 'premium' ? Infinity : state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos;
+    if (membersWithPhoto >= photoCap) {
       plans();
-      throw new Error('Your free plan allows profile photos for up to ' + state.limits.photos + ' members per tree. Upgrade to Premium to add more.');
+      throw new Error('Your ' + (state.user.plan === 'pack' ? 'Heritage Pack' : 'Free plan') + ' allows profile photos for up to ' + photoCap + ' members per tree. Upgrade your plan to add more.');
     }
     message.textContent = 'Uploading profile photo…';
     await api('/api/members/' + id + '/photos', 'POST', await jpeg(file));

@@ -16,6 +16,7 @@ const trustedProxy = env.TRUSTED_PROXY_IP || '';
 if (trustedProxy && !isIP(trustedProxy)) throw new Error('TRUSTED_PROXY_IP must be a single IP address.');
 const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
 const billingEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
+const packBillingEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PACK_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
 const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 if (production && !origin.startsWith('https:')) {
   throw new Error('Production requires an HTTPS APP_ORIGIN (or RENDER_EXTERNAL_URL).');
@@ -23,7 +24,12 @@ if (production && !origin.startsWith('https:')) {
 if (production && !emailEnabled) {
   console.warn('Notice: RESEND_API_KEY / MAIL_FROM not set; email verification is disabled until configured.');
 }
-const limits = { members: Number(env.FREE_MEMBER_LIMIT || 50), photos: Number(env.FREE_PHOTO_LIMIT || 10) };
+const limits = {
+  members: Number(env.FREE_MEMBER_LIMIT || 50),
+  photos: Number(env.FREE_PHOTO_LIMIT || 10),
+  packMembers: Number(env.PACK_MEMBER_LIMIT || 100),
+  packPhotos: Number(env.PACK_PHOTO_LIMIT || 50)
+};
 if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new Error('Invalid plan limits.');
 const allowedOrigins = new Set([
   origin,
@@ -379,7 +385,11 @@ async function stripeWebhook(req, res) {
     fail(400, 'Invalid webhook.');
   }
   const event = JSON.parse(bytes);
-  const customer = event.data?.object?.customer;
+  const obj = event.data?.object;
+  const customer = obj?.customer;
+  if (event.type === 'checkout.session.completed' && obj?.mode === 'payment' && obj?.payment_status === 'paid' && /^cus_\w+$/.test(customer || '')) {
+    await run("UPDATE users SET plan = 'pack' WHERE stripe_customer = ? AND plan != 'premium'", customer);
+  }
   if (/^customer\.subscription\.(created|updated|deleted|paused|resumed)$/.test(event.type) && /^cus_\w+$/.test(customer || '')) {
     await syncBilling(customer);
   }
@@ -388,9 +398,10 @@ async function stripeWebhook(req, res) {
 const billingSyncs = new Map();
 function syncBilling(customer) {
   const synced = (billingSyncs.get(customer) || Promise.resolve()).catch(() => {}).then(async () => {
-    if (!(await get('SELECT id FROM users WHERE stripe_customer = ?', customer))) return;
+    const row = await get('SELECT id, plan FROM users WHERE stripe_customer = ?', customer);
+    if (!row) return;
     const params = new URLSearchParams({ customer, price: env.STRIPE_PRICE_ID, status: 'all', limit: '100' });
-    let plan = 'free';
+    let plan = row.plan === 'pack' ? 'pack' : 'free';
     while (true) {
       const result = await stripe('subscriptions?' + params);
       if (result.data.some(item => ['active', 'trialing'].includes(item.status))) { plan = 'premium'; break; }
@@ -445,12 +456,12 @@ const server = createServer(async (req, res) => {
     const token = cookies(req)[cookieName];
     const sessionHash = token ? hash(token) : null;
     const user = sessionHash && await get('SELECT u.* FROM users u JOIN sessions s ON s.user_id = u.id WHERE s.token = ? AND s.expires >= ?', sessionHash, Date.now());
-    if (resource === 'session' && method === 'GET') return send(res, { user: user ? profile(user) : null, limits, billingEnabled, emailEnabled, googleEnabled, ads });
+    if (resource === 'session' && method === 'GET') return send(res, { user: user ? profile(user) : null, limits, billingEnabled, packBillingEnabled, emailEnabled, googleEnabled, ads });
     if (resource === 'auth' && id === 'google' && method === 'GET') return await googleAuth(req, res, url, subresource);
     if (resource === 'auth') return await auth(req, res, id, user, sessionHash);
     if (!user) fail(401, 'Sign in to access your family.');
     if (resource === 'billing' && method === 'POST' && ['checkout', 'portal'].includes(id)) {
-      if (!billingEnabled) fail(503, 'Online billing has not been configured.');
+      if (!billingEnabled && !packBillingEnabled) fail(503, 'Online billing has not been configured.');
       await throttle('billing:' + user.id, 15, 10);
       let customer = user.stripe_customer;
       if (id === 'portal') {
@@ -458,17 +469,26 @@ const server = createServer(async (req, res) => {
         const session = await stripe('billing_portal/sessions', { customer, return_url: origin });
         return send(res, { url: session.url });
       }
+      const reqBody = await body(req).catch(() => ({}));
+      const tier = reqBody.tier === 'pack' ? 'pack' : 'premium';
+      if (tier === 'pack' && !packBillingEnabled) fail(503, 'One-time pack billing has not been configured.');
+      if (tier === 'premium' && !billingEnabled) fail(503, 'Subscription billing has not been configured.');
       if (!customer) {
         const result = await stripe('customers', { email: user.email, 'metadata[user_id]': user.id }, 'kinfolk-customer-' + user.id);
         await run('UPDATE users SET stripe_customer = ? WHERE id = ?', result.id, user.id);
         customer = result.id;
       }
-      await syncBilling(customer);
-      if ((await get('SELECT plan FROM users WHERE id = ?', user.id))?.plan === 'premium') fail(409, 'Your Premium subscription is already active. Refresh to see your plan.');
-      const session = await stripe('checkout/sessions', { customer, mode: 'subscription',
-        'line_items[0][price]': env.STRIPE_PRICE_ID, 'line_items[0][quantity]': '1',
+      if (tier === 'premium' && billingEnabled) await syncBilling(customer);
+      const currentPlan = (await get('SELECT plan FROM users WHERE id = ?', user.id))?.plan;
+      if (currentPlan === 'premium') fail(409, 'Your Premium subscription is already active.');
+      if (tier === 'pack' && currentPlan === 'pack') fail(409, 'Your ₹99 Heritage Pack is already active.');
+      const priceId = tier === 'pack' ? env.STRIPE_PACK_PRICE_ID : env.STRIPE_PRICE_ID;
+      const mode = tier === 'pack' ? 'payment' : 'subscription';
+      const session = await stripe('checkout/sessions', { customer, mode,
+        'line_items[0][price]': priceId, 'line_items[0][quantity]': '1',
+        'metadata[tier]': tier,
         success_url: origin + '/#billing-success', cancel_url: origin + '/#plans' },
-      'kinfolk-checkout-' + user.id + '-' + Math.floor(Date.now() / 3_600_000));
+      'kinfolk-checkout-' + tier + '-' + user.id + '-' + Math.floor(Date.now() / 3_600_000));
       return send(res, { url: session.url });
     }
     if (resource === 'trees' && !id) {
@@ -497,9 +517,11 @@ const server = createServer(async (req, res) => {
         const memberId = randomUUID();
         const linkChildId = field(input.linkChildId, 36) || null;
         await transaction(async tx => {
-          if ((await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan !== 'premium') {
+          const userPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan || 'free';
+          if (userPlan !== 'premium') {
+            const cap = userPlan === 'pack' ? limits.packMembers : limits.members;
             const { count } = await tx.get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', user.id);
-            if (Number(count) >= limits.members) fail(409, 'Your free plan allows ' + limits.members + ' members. Upgrade to add more.');
+            if (Number(count) >= cap) fail(409, 'Your ' + userPlan + ' plan allows ' + cap + ' members. Upgrade to add more.');
           }
           const fields = await memberFields(input, tree, memberId, tx);
           const spouseId = fields[7];
@@ -547,13 +569,15 @@ const server = createServer(async (req, res) => {
         const photoId = randomUUID();
         await transaction(async tx => {
           if (!(await tx.get('SELECT id FROM members WHERE id = ?', id))) fail(404, 'Member not found.');
-          if ((await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan !== 'premium') {
+          const userPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan || 'free';
+          if (userPlan !== 'premium') {
+            const cap = userPlan === 'pack' ? limits.packPhotos : limits.photos;
             const { count } = await tx.get(
               'SELECT COUNT(DISTINCT p.member_id) AS count FROM photos p JOIN members m ON m.id = p.member_id WHERE m.tree_id = ? AND p.member_id != ?',
               tree.id, id
             );
-            if (Number(count) >= limits.photos) {
-              fail(409, 'Your free plan allows profile photos for up to ' + limits.photos + ' members per tree. Upgrade to Premium to add more.');
+            if (Number(count) >= cap) {
+              fail(409, 'Your ' + userPlan + ' plan allows profile photos for up to ' + cap + ' members per tree. Upgrade to add more.');
             }
           }
           await tx.run('DELETE FROM photos WHERE member_id = ?', id);

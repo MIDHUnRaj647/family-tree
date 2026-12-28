@@ -595,15 +595,52 @@ dialog::backdrop { background: rgba(4, 8, 6, 0.72); backdrop-filter: blur(6px); 
 .settings-card-head h3 { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
 .settings-card-head p { font-size: 13px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
 .settings-card-actions, .settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.plan-grid section { padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-elevated); }
-.plan-grid .plan-featured {
-  position: relative; overflow: hidden;
-  background: linear-gradient(145deg, rgba(16, 185, 129, 0.16), rgba(245, 158, 11, 0.08));
-  border-color: rgba(52, 211, 153, 0.4);
+dialog.pricing-modal { width: min(820px, calc(100% - 24px)); }
+.plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.plan-card {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface-elevated);
 }
-.plan-grid h3 { margin-bottom: 4px; }
-.plan-grid p { color: var(--muted); font-size: 12px; margin-top: 5px; }
+.plan-card.plan-pack {
+  background: linear-gradient(155deg, rgba(50, 97, 72, 0.08), rgba(231, 239, 229, 0.45));
+  border-color: var(--control-outline);
+}
+.plan-card.plan-featured {
+  position: relative; overflow: hidden;
+  background: linear-gradient(145deg, rgba(244, 235, 220, 0.72), rgba(50, 97, 72, 0.1));
+  border-color: rgba(122, 86, 37, 0.45);
+}
+[data-theme="dark"] .plan-card.plan-pack {
+  background: linear-gradient(155deg, rgba(52, 211, 153, 0.1), rgba(16, 185, 129, 0.04));
+}
+[data-theme="dark"] .plan-card.plan-featured {
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.18), rgba(245, 158, 11, 0.1));
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.plan-card.plan-current { box-shadow: 0 0 0 2px var(--deep); }
+.plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-tier { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; color: var(--ink); }
+.plan-badge {
+  font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+  background: var(--sage); color: var(--deep); white-space: nowrap;
+}
+.plan-badge-gold { background: var(--gold-bg); color: var(--gold); }
+.plan-price { display: flex; align-items: baseline; gap: 6px; }
+.plan-price strong { font: 600 28px/1 var(--serif); color: var(--ink); }
+.plan-price span { font-size: 12.5px; color: var(--muted); }
+.plan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13px; color: var(--muted); flex: 1; }
+.plan-list li { position: relative; padding-left: 16px; line-height: 1.4; }
+.plan-list li::before {
+  content: '✓'; position: absolute; left: 0; top: 0;
+  color: var(--deep); font-weight: 700;
+}
+.plan-cta { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.plan-cta .button { width: 100%; justify-content: center; }
+.plan-active-note { font-size: 12.5px; font-weight: 600; color: var(--deep); text-align: center; padding: 8px 0; }
+@media (max-width: 720px) {
+  .plan-grid { grid-template-columns: 1fr; }
+}
 
 /* Ad Banner */
 .ad-banner {
