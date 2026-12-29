@@ -51,7 +51,8 @@ const limits = {
   photos: Number(env.FREE_PHOTO_LIMIT || 10),
   packTrees: Number(env.PACK_TREE_LIMIT || 5),
   packMembers: Number(env.PACK_MEMBER_LIMIT || 100),
-  packPhotos: Number(env.PACK_PHOTO_LIMIT || 50)
+  packPhotos: Number(env.PACK_PHOTO_LIMIT || 50),
+  packMemories: Number(env.PACK_MEMORY_LIMIT || 50)
 };
 if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new Error('Invalid plan limits.');
 const allowedOrigins = new Set([
@@ -76,7 +77,7 @@ const run = (sql, ...params) => db.run(sql, ...params);
 const transaction = callback => db.transaction(callback);
 const clean = async () => {
   try {
-    for (const table of ['sessions', 'tokens', 'rate_limits', 'email_otps']) {
+    for (const table of ['sessions', 'tokens', 'rate_limits', 'email_otps', 'tree_invites', 'claim_links']) {
       await run('DELETE FROM ' + table + ' WHERE expires < ?', Date.now());
     }
   } catch (error) {
@@ -467,31 +468,109 @@ async function auth(req, res, action, user, sessionHash) {
   fail(404, 'Page not found.');
 }
 
-async function treePayload(tree, { readOnly = false } = {}) {
+async function getTreeAccess(treeId, userId) {
+  const tree = await get('SELECT * FROM trees WHERE id = ?', treeId);
+  if (!tree) return null;
+  if (tree.user_id === userId) return { tree, role: 'owner', meMemberId: tree.me_member_id || null };
+  const collab = await get('SELECT role, me_member_id FROM tree_collaborators WHERE tree_id = ? AND user_id = ?', treeId, userId);
+  if (!collab) return null;
+  return { tree, role: collab.role === 'editor' ? 'editor' : 'viewer', meMemberId: collab.me_member_id || null };
+}
+async function getMemberAccess(memberId, userId) {
+  const member = await get('SELECT * FROM members WHERE id = ?', memberId);
+  if (!member) return null;
+  const access = await getTreeAccess(member.tree_id, userId);
+  if (!access) return null;
+  return { ...access, member };
+}
+async function treePayload(tree, { readOnly = false, role = 'owner', meMemberId = null } = {}) {
   const members = await all('SELECT * FROM members WHERE tree_id = ? ORDER BY created_at, id', tree.id);
   const photos = await all(`SELECT p.id, p.member_id FROM photos p JOIN members m ON m.id = p.member_id
     WHERE m.tree_id = ? ORDER BY p.created_at, p.id`, tree.id);
+  const memories = await all('SELECT id, member_id, caption, year, created_at FROM memories WHERE tree_id = ? ORDER BY created_at DESC, id', tree.id);
+  const voices = await all('SELECT id, member_id, title, duration_sec, created_at FROM voice_stories WHERE tree_id = ? ORDER BY created_at DESC, id', tree.id);
+  const tributes = await all('SELECT id, member_id, author_name, author_id, message, created_at FROM tributes WHERE tree_id = ? ORDER BY created_at DESC, id', tree.id);
   const galleries = new Map(members.map(m => [m.id, []]));
+  const memoryMap = new Map(members.map(m => [m.id, []]));
+  const voiceMap = new Map(members.map(m => [m.id, []]));
+  const tributeMap = new Map(members.map(m => [m.id, []]));
   for (const photo of photos) {
     const url = readOnly
       ? '/api/share-photo/' + photo.id + '?token=' + encodeURIComponent(tree.share_token)
       : '/api/photos/' + photo.id;
     galleries.get(photo.member_id).push({ id: photo.id, url });
   }
-  return { id: tree.id, name: tree.name, shareToken: readOnly ? null : (tree.share_token || null), readOnly,
-    members: members.map(m => ({ id: m.id, name: m.name, birth: m.birth,
-      death: m.death, address: readOnly ? '' : m.address, note: readOnly ? '' : m.note,
-      parentId: m.parent_id, otherParentId: m.other_parent_id,
-      spouseId: m.spouse_id || null, gender: m.gender || '', photos: galleries.get(m.id) })) };
+  for (const mem of memories) {
+    memoryMap.get(mem.member_id)?.push({
+      id: mem.id,
+      url: readOnly ? '/api/share-memory/' + mem.id + '?token=' + encodeURIComponent(tree.share_token) : '/api/memories/' + mem.id,
+      caption: mem.caption || '',
+      year: mem.year || ''
+    });
+  }
+  for (const v of voices) {
+    voiceMap.get(v.member_id)?.push({
+      id: v.id,
+      url: readOnly ? '/api/share-voice/' + v.id + '?token=' + encodeURIComponent(tree.share_token) : '/api/voices/' + v.id,
+      title: v.title || 'Voice story',
+      durationSec: Number(v.duration_sec || 0)
+    });
+  }
+  for (const tr of tributes) {
+    tributeMap.get(tr.member_id)?.push({
+      id: tr.id,
+      authorName: tr.author_name,
+      authorId: tr.author_id || null,
+      message: tr.message,
+      createdAt: Number(tr.created_at || 0)
+    });
+  }
+  let pendingClaimsCount = 0;
+  if (role === 'owner' && !readOnly) {
+    const row = await get("SELECT COUNT(*) AS count FROM profile_claims WHERE tree_id = ? AND status = 'pending'", tree.id);
+    pendingClaimsCount = Number(row?.count || 0);
+  }
+  return {
+    id: tree.id,
+    name: tree.name,
+    role: readOnly ? 'viewer' : role,
+    meMemberId: readOnly ? null : (meMemberId ?? tree.me_member_id ?? null),
+    pendingClaimsCount,
+    shareToken: (readOnly || role !== 'owner') ? null : (tree.share_token || null),
+    readOnly: readOnly || role === 'viewer',
+    members: members.map(m => ({
+      id: m.id,
+      name: m.name,
+      birth: m.birth,
+      death: m.death,
+      address: readOnly ? '' : m.address,
+      note: readOnly ? '' : m.note,
+      houseName: readOnly ? '' : (m.house_name || ''),
+      anniversary: readOnly ? '' : (m.anniversary || ''),
+      nakshatra: readOnly ? '' : (m.nakshatra || ''),
+      occupation: readOnly ? '' : (m.occupation || ''),
+      phone: readOnly ? '' : (m.phone || ''),
+      parentId: m.parent_id,
+      otherParentId: m.other_parent_id,
+      spouseId: m.spouse_id || null,
+      gender: m.gender || '',
+      photos: galleries.get(m.id),
+      memories: memoryMap.get(m.id),
+      voices: voiceMap.get(m.id),
+      tributes: tributeMap.get(m.id)
+    }))
+  };
+}
+function validIsoDate(date) {
+  return !date || (/^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date);
 }
 async function memberFields(input, tree, id, runner = db) {
   const name = field(input.name, 120, true);
   const birth = field(input.birth, 10);
   const death = field(input.death, 10);
-  for (const date of [birth, death]) {
-    if (date && (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) {
-      fail(400, 'Enter a valid date.');
-    }
+  const anniversary = field(input.anniversary, 10);
+  for (const date of [birth, death, anniversary]) {
+    if (!validIsoDate(date)) fail(400, 'Enter a valid date.');
   }
   if (birth && death && birth > death) fail(400, 'The death date must come after the birth date.');
   const gender = field(input.gender, 20).toLowerCase();
@@ -518,7 +597,12 @@ async function memberFields(input, tree, id, runner = db) {
       if (member?.other_parent_id) pending.push(member.other_parent_id);
     }
   }
-  return [name, birth, death, field(input.address, 500), field(input.note, 3000), parentId, otherParentId, spouseId, gender];
+  return [
+    name, birth, death, field(input.address, 500), field(input.note, 3000),
+    parentId, otherParentId, spouseId, gender,
+    field(input.houseName, 120), anniversary, field(input.nakshatra, 60),
+    field(input.occupation, 100), field(input.phone, 40)
+  ];
 }
 async function syncSpouse(tx, memberId, spouseId) {
   await tx.run('UPDATE members SET spouse_id = NULL WHERE spouse_id = ? AND id != ?', memberId, memberId);
@@ -740,7 +824,7 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, origin);
     const method = req.method;
-    const [, api, resource, id, subresource] = url.pathname.split('/');
+    const [, api, resource, id, subresource, subid] = url.pathname.split('/');
     if (api !== 'api') {
       if (method !== 'GET' && method !== 'HEAD') fail(405, 'Method not allowed.');
       if (url.pathname === '/ml/' || url.pathname === '/hi/') {
@@ -811,6 +895,90 @@ const server = createServer(async (req, res) => {
       if (!photo) fail(404, 'Photo not found.');
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300' });
       return res.end(photo.bytes);
+    }
+    if (resource === 'share-memory' && id && method === 'GET') {
+      const shareToken = field(url.searchParams.get('token'), 64, true);
+      const mem = await get(`SELECT mm.bytes FROM memories mm JOIN trees t ON t.id = mm.tree_id JOIN users u ON u.id = t.user_id
+        WHERE mm.id = ? AND t.share_token = ? AND u.plan = 'premium'`, id, shareToken);
+      if (!mem) fail(404, 'Memory not found.');
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300' });
+      return res.end(mem.bytes);
+    }
+    if (resource === 'share-voice' && id && method === 'GET') {
+      const shareToken = field(url.searchParams.get('token'), 64, true);
+      const voice = await get(`SELECT v.bytes, v.mime FROM voice_stories v JOIN trees t ON t.id = v.tree_id JOIN users u ON u.id = t.user_id
+        WHERE v.id = ? AND t.share_token = ? AND u.plan = 'premium'`, id, shareToken);
+      if (!voice) fail(404, 'Voice story not found.');
+      res.writeHead(200, { 'Content-Type': voice.mime || 'audio/webm', 'Cache-Control': 'private, max-age=300' });
+      return res.end(voice.bytes);
+    }
+    if (resource === 'invite' && id && method === 'GET' && !subresource) {
+      const invite = await get(`SELECT i.role, i.label, i.expires, t.name AS tree_name, u.name AS owner_name
+        FROM tree_invites i JOIN trees t ON t.id = i.tree_id JOIN users u ON u.id = t.user_id
+        WHERE i.token = ?`, id);
+      if (!invite || Number(invite.expires) < Date.now()) fail(404, 'Invite link not found or has expired.');
+      return send(res, { treeName: invite.tree_name, ownerName: invite.owner_name, role: invite.role, label: invite.label });
+    }
+    if (resource === 'claim' && id) {
+      if (method === 'GET') {
+        const link = await get(`SELECT c.expires, m.*, t.name AS tree_name
+          FROM claim_links c JOIN members m ON m.id = c.member_id JOIN trees t ON t.id = c.tree_id
+          WHERE c.token = ?`, id);
+        if (!link || Number(link.expires) < Date.now()) fail(404, 'This profile update link has expired or was already used.');
+        return send(res, {
+          treeName: link.tree_name,
+          member: {
+            id: link.id, name: link.name, birth: link.birth, gender: link.gender,
+            houseName: link.house_name || '', anniversary: link.anniversary || '',
+            nakshatra: link.nakshatra || '', occupation: link.occupation || '',
+            phone: link.phone || '', address: link.address || '', note: link.note || ''
+          }
+        });
+      }
+      if (method === 'POST') {
+        await throttle('claim:' + clientIp(req), 20, 15);
+        const input = await raw(req, 2 * 1024 * 1024).then(buf => {
+          try { return JSON.parse(buf.toString('utf8')); } catch { fail(400, 'Invalid request.'); }
+        });
+        const link = await get('SELECT * FROM claim_links WHERE token = ?', id);
+        if (!link || Number(link.expires) < Date.now()) fail(404, 'This profile update link has expired or was already used.');
+        const birth = field(input.birth, 10);
+        const anniversary = field(input.anniversary, 10);
+        if (!validIsoDate(birth) || !validIsoDate(anniversary)) fail(400, 'Enter a valid date.');
+        const gender = field(input.gender, 20).toLowerCase();
+        if (gender && !['male', 'female', 'other'].includes(gender)) fail(400, 'Choose a valid gender option.');
+        const payload = JSON.stringify({
+          name: field(input.name, 120),
+          birth,
+          gender,
+          houseName: field(input.houseName, 120),
+          anniversary,
+          nakshatra: field(input.nakshatra, 60),
+          occupation: field(input.occupation, 100),
+          phone: field(input.phone, 40),
+          address: field(input.address, 500),
+          note: field(input.note, 3000)
+        });
+        let photoBytes = null;
+        if (typeof input.photoBase64 === 'string' && input.photoBase64) {
+          const b64 = input.photoBase64.replace(/^data:image\/jpeg;base64,/, '');
+          photoBytes = Buffer.from(b64, 'base64');
+          if (photoBytes.length > 1_800_000) fail(413, 'Photo must be under 1.8 MB.');
+          if (photoBytes.length < 4 || photoBytes[0] !== 255 || photoBytes[1] !== 216 || photoBytes.at(-2) !== 255 || photoBytes.at(-1) !== 217) {
+            fail(400, 'Invalid JPEG photo.');
+          }
+        }
+        const submittedBy = field(input.submittedBy, 100) || field(input.name, 100) || 'Relative';
+        await transaction(async tx => {
+          const deleted = (await tx.run('DELETE FROM claim_links WHERE token = ?', id)).changes;
+          if (!deleted) fail(404, 'This profile update link was already used.');
+          await tx.run(
+            'INSERT INTO profile_claims (id, tree_id, member_id, submitted_by, payload, photo_bytes, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            randomUUID(), link.tree_id, link.member_id, submittedBy, payload, photoBytes, 'pending', Date.now()
+          );
+        });
+        return send(res, { ok: true, message: 'Submitted! The family tree owner will review and publish your update.' }, 201);
+      }
     }
     if (resource === 'auth' && id === 'google' && method === 'GET') return await googleAuth(req, res, url, subresource);
     if (resource === 'auth') return await auth(req, res, id, user, sessionHash);
@@ -936,8 +1104,69 @@ const server = createServer(async (req, res) => {
       'kinfolk-checkout-' + tier + '-' + user.id + '-' + Math.floor(Date.now() / 3_600_000));
       return send(res, { url: session.url });
     }
+    if (resource === 'invite' && id && subresource === 'accept' && method === 'POST') {
+      const invite = await get('SELECT * FROM tree_invites WHERE token = ?', id);
+      if (!invite || Number(invite.expires) < Date.now()) fail(404, 'Invite link not found or has expired.');
+      const tree = await get('SELECT * FROM trees WHERE id = ?', invite.tree_id);
+      if (!tree) fail(404, 'Family tree no longer exists.');
+      if (tree.user_id === user.id) return send(res, { treeId: tree.id, role: 'owner' });
+      const role = invite.role === 'editor' ? 'editor' : 'viewer';
+      await run(
+        `INSERT INTO tree_collaborators (tree_id, user_id, role, created_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (tree_id, user_id) DO UPDATE SET role = excluded.role`,
+        tree.id, user.id, role, Date.now()
+      );
+      return send(res, { treeId: tree.id, role });
+    }
+    if (resource === 'claims' && id && subresource === 'resolve' && method === 'POST') {
+      const claim = await get('SELECT * FROM profile_claims WHERE id = ?', id);
+      if (!claim) fail(404, 'Submission not found.');
+      const access = await getTreeAccess(claim.tree_id, user.id);
+      if (!access || access.role !== 'owner') fail(403, 'Only the tree owner can approve updates.');
+      const actionInput = field((await body(req)).action, 20, true);
+      if (!['approve', 'reject'].includes(actionInput)) fail(400, 'Choose approve or reject.');
+      if (actionInput === 'reject') {
+        await run("UPDATE profile_claims SET status = 'rejected' WHERE id = ?", id);
+        return send(res, { status: 'rejected' });
+      }
+      const data = JSON.parse(claim.payload || '{}');
+      await transaction(async tx => {
+        const m = await tx.get('SELECT * FROM members WHERE id = ? AND tree_id = ?', claim.member_id, claim.tree_id);
+        if (!m) fail(404, 'Member no longer exists.');
+        await tx.run(
+          `UPDATE members SET name = ?, birth = ?, gender = ?, house_name = ?, anniversary = ?, nakshatra = ?, occupation = ?, phone = ?, address = ?, note = ?
+           WHERE id = ?`,
+          data.name || m.name,
+          data.birth || m.birth,
+          data.gender || m.gender,
+          data.houseName !== undefined ? data.houseName : m.house_name,
+          data.anniversary !== undefined ? data.anniversary : m.anniversary,
+          data.nakshatra !== undefined ? data.nakshatra : m.nakshatra,
+          data.occupation !== undefined ? data.occupation : m.occupation,
+          data.phone !== undefined ? data.phone : m.phone,
+          data.address !== undefined ? data.address : m.address,
+          data.note !== undefined ? data.note : m.note,
+          m.id
+        );
+        if (claim.photo_bytes) {
+          await tx.run('DELETE FROM photos WHERE member_id = ?', m.id);
+          await tx.run('INSERT INTO photos (id, member_id, created_at, bytes) VALUES (?, ?, ?, ?)', randomUUID(), m.id, Date.now(), claim.photo_bytes);
+        }
+        await tx.run("UPDATE profile_claims SET status = 'approved' WHERE id = ?", id);
+      });
+      return send(res, { status: 'approved' });
+    }
     if (resource === 'trees' && !id) {
-      if (method === 'GET') return send(res, { trees: await all('SELECT id, name FROM trees WHERE user_id = ? ORDER BY created_at, id', user.id) });
+      if (method === 'GET') {
+        const owned = (await all('SELECT id, name, created_at FROM trees WHERE user_id = ? ORDER BY created_at, id', user.id))
+          .map(t => ({ id: t.id, name: t.name, role: 'owner' }));
+        const shared = (await all(
+          `SELECT t.id, t.name, c.role FROM tree_collaborators c JOIN trees t ON t.id = c.tree_id
+           WHERE c.user_id = ? ORDER BY c.created_at, t.id`,
+          user.id
+        )).map(t => ({ id: t.id, name: t.name, role: t.role }));
+        return send(res, { trees: [...owned, ...shared] });
+      }
       if (method === 'POST') {
         const name = field((await body(req)).name, 100, true);
         const treeId = randomUUID();
@@ -953,46 +1182,185 @@ const server = createServer(async (req, res) => {
           }
           await tx.run('INSERT INTO trees (id, user_id, name, created_at) VALUES (?, ?, ?, ?)', treeId, user.id, name, Date.now());
         });
-        return send(res, { id: treeId, name }, 201);
+        return send(res, { id: treeId, name, role: 'owner' }, 201);
       }
     } else if (resource === 'trees') {
-      const tree = await get('SELECT * FROM trees WHERE id = ? AND user_id = ?', id, user.id);
-      if (!tree) fail(404, 'Tree not found.');
-      if (method === 'GET' && !subresource) return send(res, await treePayload(tree));
+      const access = await getTreeAccess(id, user.id);
+      if (!access) fail(404, 'Tree not found.');
+      const { tree, role, meMemberId } = access;
+      if (method === 'GET' && !subresource) return send(res, await treePayload(tree, { role, meMemberId }));
       if (method === 'PATCH' && !subresource) {
+        if (role !== 'owner') fail(403, 'Only the tree owner can rename this tree.');
         const name = field((await body(req)).name, 100, true);
         await run('UPDATE trees SET name = ? WHERE id = ?', name, id);
         return send(res, { id, name });
       }
       if (method === 'DELETE' && !subresource) {
+        if (role !== 'owner') fail(403, 'Only the tree owner can delete this tree.');
         await run('DELETE FROM trees WHERE id = ?', id);
         return send(res, {});
       }
+      if (method === 'PATCH' && subresource === 'me') {
+        const memberId = field((await body(req)).memberId, 36) || null;
+        if (memberId) {
+          const exists = await get('SELECT id FROM members WHERE id = ? AND tree_id = ?', memberId, id);
+          if (!exists) fail(400, 'Choose a member from this tree.');
+        }
+        if (role === 'owner') await run('UPDATE trees SET me_member_id = ? WHERE id = ?', memberId, id);
+        else await run('UPDATE tree_collaborators SET me_member_id = ? WHERE tree_id = ? AND user_id = ?', memberId, id, user.id);
+        return send(res, { meMemberId: memberId });
+      }
+      if (subresource === 'collaborators') {
+        if (method === 'GET') {
+          if (role !== 'owner') fail(403, 'Only the tree owner can manage collaborators.');
+          const collaborators = await all(
+            `SELECT c.user_id AS id, c.role, u.name, u.email FROM tree_collaborators c
+             JOIN users u ON u.id = c.user_id WHERE c.tree_id = ? ORDER BY c.created_at`,
+            id
+          );
+          const invites = await all(
+            'SELECT token, role, label, expires FROM tree_invites WHERE tree_id = ? AND expires >= ? ORDER BY created_at DESC',
+            id, Date.now()
+          );
+          return send(res, { collaborators, invites });
+        }
+        if (method === 'DELETE' && subid) {
+          if (role !== 'owner' && subid !== user.id) fail(403, 'Not allowed.');
+          await run('DELETE FROM tree_collaborators WHERE tree_id = ? AND user_id = ?', id, subid);
+          return send(res, {});
+        }
+      }
+      if (subresource === 'invites') {
+        if (role !== 'owner') fail(403, 'Only the tree owner can manage invite links.');
+        if (method === 'POST') {
+          if ((user.plan || 'free') !== 'premium') fail(403, 'Co-Editor & Viewer collaboration invites require Premium.');
+          const input = await body(req);
+          const invRole = input.role === 'editor' ? 'editor' : 'viewer';
+          const label = field(input.label, 80);
+          const tokenStr = randomBytes(16).toString('base64url');
+          await run(
+            'INSERT INTO tree_invites (token, tree_id, role, label, created_by, created_at, expires) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            tokenStr, id, invRole, label, user.id, Date.now(), Date.now() + 7 * 86_400_000
+          );
+          return send(res, { token: tokenStr, role: invRole, label }, 201);
+        }
+        if (method === 'DELETE' && subid) {
+          await run('DELETE FROM tree_invites WHERE token = ? AND tree_id = ?', subid, id);
+          return send(res, {});
+        }
+      }
+      if (subresource === 'claims' && method === 'GET') {
+        if (role !== 'owner') fail(403, 'Only the tree owner can review submissions.');
+        const rows = await all(
+          `SELECT c.id, c.member_id, c.submitted_by, c.payload, c.created_at, (c.photo_bytes IS NOT NULL) AS has_photo, m.name AS current_name
+           FROM profile_claims c JOIN members m ON m.id = c.member_id
+           WHERE c.tree_id = ? AND c.status = 'pending' ORDER BY c.created_at DESC`,
+          id
+        );
+        return send(res, {
+          claims: rows.map(r => ({
+            id: r.id,
+            memberId: r.member_id,
+            currentName: r.current_name,
+            submittedBy: r.submitted_by,
+            hasPhoto: Boolean(r.has_photo),
+            createdAt: Number(r.created_at || 0),
+            fields: JSON.parse(r.payload || '{}')
+          }))
+        });
+      }
+      if (subresource === 'merge' && method === 'POST') {
+        if (role === 'viewer') fail(403, 'Viewers cannot merge trees.');
+        const ownerPlan = (await get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
+        if (ownerPlan !== 'premium') fail(403, 'Tree Merging requires Premium.');
+        const input = await body(req);
+        const sourceTreeId = field(input.sourceTreeId, 36, true);
+        if (sourceTreeId === id) fail(400, 'Choose a different tree to merge from.');
+        const sourceAccess = await getTreeAccess(sourceTreeId, user.id);
+        if (!sourceAccess) fail(404, 'Source tree not found.');
+        const bridgeSourceMemberId = field(input.bridgeSourceMemberId, 36) || null;
+        const bridgeTargetMemberId = field(input.bridgeTargetMemberId, 36) || null;
+        const relation = field(input.relation, 20);
+        await transaction(async tx => {
+          const sourceMembers = await tx.all('SELECT * FROM members WHERE tree_id = ? ORDER BY created_at, id', sourceTreeId);
+          if (!sourceMembers.length) fail(400, 'The selected source tree has no members.');
+          const ownerPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
+          if (ownerPlan !== 'premium') {
+            const cap = ownerPlan === 'pack' ? limits.packMembers : limits.members;
+            const { count } = await tx.get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', tree.user_id);
+            if (Number(count) + sourceMembers.length > cap) {
+              fail(409, 'Merging adds ' + sourceMembers.length + ' members, exceeding the ' + cap + '-member plan limit.');
+            }
+          }
+          const idMap = new Map();
+          const now = Date.now();
+          for (const sm of sourceMembers) {
+            const newId = randomUUID();
+            idMap.set(sm.id, newId);
+            await tx.run(
+              `INSERT INTO members (id, tree_id, name, birth, death, address, note, parent_id, other_parent_id, spouse_id, gender, house_name, anniversary, nakshatra, occupation, phone, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+              newId, id, sm.name, sm.birth, sm.death, sm.address, sm.note, sm.gender || '',
+              sm.house_name || '', sm.anniversary || '', sm.nakshatra || '', sm.occupation || '', sm.phone || '', now
+            );
+          }
+          for (const sm of sourceMembers) {
+            const newId = idMap.get(sm.id);
+            const p1 = sm.parent_id ? (idMap.get(sm.parent_id) || null) : null;
+            const p2 = sm.other_parent_id ? (idMap.get(sm.other_parent_id) || null) : null;
+            const sp = sm.spouse_id ? (idMap.get(sm.spouse_id) || null) : null;
+            if (p1 || p2 || sp) {
+              await tx.run('UPDATE members SET parent_id = ?, other_parent_id = ?, spouse_id = ? WHERE id = ?', p1, p2, sp, newId);
+            }
+          }
+          if (bridgeSourceMemberId && bridgeTargetMemberId && idMap.has(bridgeSourceMemberId)) {
+            const targetRow = await tx.get('SELECT id, parent_id, other_parent_id FROM members WHERE id = ? AND tree_id = ?', bridgeTargetMemberId, id);
+            const copiedBridgeId = idMap.get(bridgeSourceMemberId);
+            if (targetRow && copiedBridgeId) {
+              if (relation === 'spouse') {
+                await syncSpouse(tx, copiedBridgeId, targetRow.id);
+              } else if (relation === 'parent') {
+                if (!targetRow.parent_id) await tx.run('UPDATE members SET parent_id = ? WHERE id = ?', copiedBridgeId, targetRow.id);
+                else if (!targetRow.other_parent_id) await tx.run('UPDATE members SET other_parent_id = ? WHERE id = ?', copiedBridgeId, targetRow.id);
+              } else if (relation === 'child') {
+                const copiedRow = await tx.get('SELECT id, parent_id, other_parent_id FROM members WHERE id = ?', copiedBridgeId);
+                if (copiedRow && !copiedRow.parent_id) await tx.run('UPDATE members SET parent_id = ? WHERE id = ?', targetRow.id, copiedBridgeId);
+                else if (copiedRow && !copiedRow.other_parent_id) await tx.run('UPDATE members SET other_parent_id = ? WHERE id = ?', targetRow.id, copiedBridgeId);
+              }
+            }
+          }
+        });
+        return send(res, { merged: true });
+      }
       if (method === 'POST' && subresource === 'share') {
+        if (role !== 'owner') fail(403, 'Only the tree owner can share this tree.');
         if ((user.plan || 'free') !== 'premium') fail(403, 'Read-only family share links require Premium.');
         const shareToken = tree.share_token || randomBytes(16).toString('base64url');
         if (!tree.share_token) await run('UPDATE trees SET share_token = ? WHERE id = ?', shareToken, id);
         return send(res, { shareToken });
       }
       if (method === 'DELETE' && subresource === 'share') {
+        if (role !== 'owner') fail(403, 'Only the tree owner can revoke share links.');
         await run('UPDATE trees SET share_token = NULL WHERE id = ?', id);
         return send(res, { shareToken: null });
       }
       if (method === 'POST' && subresource === 'members') {
+        if (role === 'viewer') fail(403, 'Viewers cannot add members.');
         const input = await body(req);
         const memberId = randomUUID();
         const linkChildId = field(input.linkChildId, 36) || null;
         await transaction(async tx => {
-          const userPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan || 'free';
-          if (userPlan !== 'premium') {
-            const cap = userPlan === 'pack' ? limits.packMembers : limits.members;
-            const { count } = await tx.get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', user.id);
-            if (Number(count) >= cap) fail(409, 'Your ' + userPlan + ' plan allows ' + cap + ' members. Upgrade to add more.');
+          const ownerPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
+          if (ownerPlan !== 'premium') {
+            const cap = ownerPlan === 'pack' ? limits.packMembers : limits.members;
+            const { count } = await tx.get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', tree.user_id);
+            if (Number(count) >= cap) fail(409, 'This ' + ownerPlan + ' tree allows ' + cap + ' members. Upgrade to add more.');
           }
           const fields = await memberFields(input, tree, memberId, tx);
           const spouseId = fields[7];
           await tx.run(
-            'INSERT INTO members (id, tree_id, name, birth, death, address, note, parent_id, other_parent_id, spouse_id, gender, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            `INSERT INTO members (id, tree_id, name, birth, death, address, note, parent_id, other_parent_id, spouse_id, gender, house_name, anniversary, nakshatra, occupation, phone, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             memberId, id, ...fields, Date.now()
           );
           await syncSpouse(tx, memberId, spouseId);
@@ -1007,20 +1375,27 @@ const server = createServer(async (req, res) => {
         return send(res, { id: memberId }, 201);
       }
     } else if (resource === 'members' && id) {
-      const tree = await get('SELECT t.* FROM trees t JOIN members m ON m.tree_id = t.id WHERE m.id = ? AND t.user_id = ?', id, user.id);
-      if (!tree) fail(404, 'Member not found.');
+      const access = await getMemberAccess(id, user.id);
+      if (!access) fail(404, 'Member not found.');
+      const { tree, role } = access;
       if (method === 'PATCH' && !subresource) {
+        if (role === 'viewer') fail(403, 'Viewers cannot edit profiles.');
         const input = await body(req);
         await transaction(async tx => {
           if (!(await tx.get('SELECT id FROM members WHERE id = ?', id))) fail(404, 'Member not found.');
           const fields = await memberFields(input, tree, id, tx);
           const spouseId = fields[7];
-          await tx.run('UPDATE members SET name = ?, birth = ?, death = ?, address = ?, note = ?, parent_id = ?, other_parent_id = ?, spouse_id = ?, gender = ? WHERE id = ?', ...fields, id);
+          await tx.run(
+            `UPDATE members SET name = ?, birth = ?, death = ?, address = ?, note = ?, parent_id = ?, other_parent_id = ?, spouse_id = ?, gender = ?,
+             house_name = ?, anniversary = ?, nakshatra = ?, occupation = ?, phone = ? WHERE id = ?`,
+            ...fields, id
+          );
           await syncSpouse(tx, id, spouseId);
         });
         return send(res, {});
       }
       if (method === 'DELETE' && !subresource) {
+        if (role === 'viewer') fail(403, 'Viewers cannot delete members.');
         await transaction(async tx => {
           await tx.run('UPDATE members SET spouse_id = NULL WHERE spouse_id = ?', id);
           await tx.run('UPDATE members SET parent_id = other_parent_id, other_parent_id = NULL WHERE parent_id = ?', id);
@@ -1028,22 +1403,33 @@ const server = createServer(async (req, res) => {
         });
         return send(res, {});
       }
+      if (method === 'POST' && subresource === 'claim-link') {
+        if (role !== 'owner') fail(403, 'Only the tree owner can generate profile claim links.');
+        if (!['pack', 'premium'].includes(user.plan || 'free')) fail(403, 'Claim & Update profile links require Heritage Pack or Premium.');
+        const tokenStr = randomBytes(16).toString('base64url');
+        await run(
+          'INSERT INTO claim_links (token, tree_id, member_id, created_by, created_at, expires) VALUES (?, ?, ?, ?, ?, ?)',
+          tokenStr, tree.id, id, user.id, Date.now(), Date.now() + 14 * 86_400_000
+        );
+        return send(res, { token: tokenStr }, 201);
+      }
       if (method === 'POST' && subresource === 'photos') {
+        if (role === 'viewer') fail(403, 'Viewers cannot upload photos.');
         if (req.headers['content-type'] !== 'image/jpeg') fail(415, 'Upload a JPEG photo.');
         const bytes = await raw(req, 2 * 1024 * 1024);
         if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) fail(400, 'Invalid JPEG photo.');
         const photoId = randomUUID();
         await transaction(async tx => {
           if (!(await tx.get('SELECT id FROM members WHERE id = ?', id))) fail(404, 'Member not found.');
-          const userPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', user.id))?.plan || 'free';
-          if (userPlan !== 'premium') {
-            const cap = userPlan === 'pack' ? limits.packPhotos : limits.photos;
+          const ownerPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
+          if (ownerPlan !== 'premium') {
+            const cap = ownerPlan === 'pack' ? limits.packPhotos : limits.photos;
             const { count } = await tx.get(
               'SELECT COUNT(DISTINCT p.member_id) AS count FROM photos p JOIN members m ON m.id = p.member_id WHERE m.tree_id = ? AND p.member_id != ?',
               tree.id, id
             );
             if (Number(count) >= cap) {
-              fail(409, 'Your ' + userPlan + ' plan allows profile photos for up to ' + cap + ' members per tree. Upgrade to add more.');
+              fail(409, 'This ' + ownerPlan + ' tree allows profile photos for up to ' + cap + ' members. Upgrade to add more.');
             }
           }
           await tx.run('DELETE FROM photos WHERE member_id = ?', id);
@@ -1051,21 +1437,112 @@ const server = createServer(async (req, res) => {
         });
         return send(res, { id: photoId }, 201);
       }
+      if (method === 'POST' && subresource === 'memories') {
+        if (role === 'viewer') fail(403, 'Viewers cannot upload memory photos.');
+        const ownerPlan = (await get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
+        if (!['pack', 'premium'].includes(ownerPlan)) fail(403, 'Multi-photo Memory Albums require Heritage Pack or Premium.');
+        if (ownerPlan === 'pack') {
+          const { count } = await get('SELECT COUNT(*) AS count FROM memories WHERE tree_id = ?', tree.id);
+          if (Number(count) >= limits.packMemories) fail(409, 'Heritage Pack allows up to ' + limits.packMemories + ' memory photos per tree. Upgrade to Premium for unlimited albums.');
+        }
+        if (req.headers['content-type'] !== 'image/jpeg') fail(415, 'Upload a JPEG photo.');
+        const bytes = await raw(req, 2 * 1024 * 1024);
+        if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) fail(400, 'Invalid JPEG photo.');
+        const caption = field(url.searchParams.get('caption') || '', 200);
+        const year = field(url.searchParams.get('year') || '', 12);
+        const memoryId = randomUUID();
+        await run(
+          'INSERT INTO memories (id, tree_id, member_id, caption, year, created_at, bytes) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          memoryId, tree.id, id, caption, year, Date.now(), bytes
+        );
+        return send(res, { id: memoryId, url: '/api/memories/' + memoryId, caption, year }, 201);
+      }
+      if (method === 'POST' && subresource === 'voices') {
+        if (role === 'viewer') fail(403, 'Viewers cannot upload voice stories.');
+        const ownerPlan = (await get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
+        if (ownerPlan !== 'premium') fail(403, 'Elder Voice Stories require Premium.');
+        const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+        const allowedAudio = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav', 'audio/aac', 'video/webm'];
+        if (!allowedAudio.includes(ct)) fail(415, 'Upload an audio recording (WebM, MP4, OGG, MP3, or WAV).');
+        const bytes = await raw(req, 2 * 1024 * 1024);
+        if (bytes.length < 16) fail(400, 'Recording is empty.');
+        const title = field(url.searchParams.get('title') || '', 120) || 'Voice story';
+        const durationSec = Math.max(0, Math.min(300, Number.parseInt(url.searchParams.get('duration') || '0', 10) || 0));
+        const voiceId = randomUUID();
+        await run(
+          'INSERT INTO voice_stories (id, tree_id, member_id, title, mime, duration_sec, created_at, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          voiceId, tree.id, id, title, ct === 'video/webm' ? 'audio/webm' : ct, durationSec, Date.now(), bytes
+        );
+        return send(res, { id: voiceId, url: '/api/voices/' + voiceId, title, durationSec }, 201);
+      }
+      if (method === 'POST' && subresource === 'tributes') {
+        const input = await body(req);
+        const message = field(input.message, 1000, true);
+        const authorName = field(input.authorName, 100) || user.name || 'Family Member';
+        const tributeId = randomUUID();
+        const now = Date.now();
+        await run(
+          'INSERT INTO tributes (id, tree_id, member_id, author_name, author_id, message, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          tributeId, tree.id, id, authorName, user.id, message, now
+        );
+        return send(res, { id: tributeId, authorName, authorId: user.id, message, createdAt: now }, 201);
+      }
     } else if (resource === 'photos' && id) {
-      const photo = await get(`SELECT p.bytes FROM photos p JOIN members m ON m.id = p.member_id
-        JOIN trees t ON t.id = m.tree_id WHERE p.id = ? AND t.user_id = ?`, id, user.id);
-      if (!photo) fail(404, 'Photo not found.');
+      const photoRow = await get('SELECT p.bytes, m.tree_id FROM photos p JOIN members m ON m.id = p.member_id WHERE p.id = ?', id);
+      const access = photoRow && await getTreeAccess(photoRow.tree_id, user.id);
+      if (!access) fail(404, 'Photo not found.');
       if (method === 'GET') {
         const etag = '"' + id + '"';
         if (matchesEtag(req, etag)) {
           res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, max-age=86400, immutable' });
           return res.end();
         }
-        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': photo.bytes.length, 'Cache-Control': 'private, max-age=86400, immutable', ETag: etag });
-        return res.end(photo.bytes);
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': photoRow.bytes.length, 'Cache-Control': 'private, max-age=86400, immutable', ETag: etag });
+        return res.end(photoRow.bytes);
       }
       if (method === 'DELETE') {
+        if (access.role === 'viewer') fail(403, 'Viewers cannot delete photos.');
         await run('DELETE FROM photos WHERE id = ?', id);
+        return send(res, {});
+      }
+    } else if (resource === 'memories' && id) {
+      const mem = await get('SELECT bytes, tree_id FROM memories WHERE id = ?', id);
+      const access = mem && await getTreeAccess(mem.tree_id, user.id);
+      if (!access) fail(404, 'Memory not found.');
+      if (method === 'GET') {
+        const etag = '"mem-' + id + '"';
+        if (matchesEtag(req, etag)) {
+          res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, max-age=86400, immutable' });
+          return res.end();
+        }
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': mem.bytes.length, 'Cache-Control': 'private, max-age=86400, immutable', ETag: etag });
+        return res.end(mem.bytes);
+      }
+      if (method === 'DELETE') {
+        if (access.role === 'viewer') fail(403, 'Viewers cannot delete memories.');
+        await run('DELETE FROM memories WHERE id = ?', id);
+        return send(res, {});
+      }
+    } else if (resource === 'voices' && id) {
+      const voice = await get('SELECT bytes, mime, tree_id FROM voice_stories WHERE id = ?', id);
+      const access = voice && await getTreeAccess(voice.tree_id, user.id);
+      if (!access) fail(404, 'Voice story not found.');
+      if (method === 'GET') {
+        res.writeHead(200, { 'Content-Type': voice.mime || 'audio/webm', 'Content-Length': voice.bytes.length, 'Cache-Control': 'private, max-age=86400' });
+        return res.end(voice.bytes);
+      }
+      if (method === 'DELETE') {
+        if (access.role === 'viewer') fail(403, 'Viewers cannot delete voice stories.');
+        await run('DELETE FROM voice_stories WHERE id = ?', id);
+        return send(res, {});
+      }
+    } else if (resource === 'tributes' && id) {
+      const trib = await get('SELECT id, tree_id, author_id FROM tributes WHERE id = ?', id);
+      const access = trib && await getTreeAccess(trib.tree_id, user.id);
+      if (!access) fail(404, 'Tribute not found.');
+      if (method === 'DELETE') {
+        if (access.role === 'viewer' && trib.author_id !== user.id) fail(403, 'Not allowed to delete this tribute.');
+        await run('DELETE FROM tributes WHERE id = ?', id);
         return send(res, {});
       }
     }

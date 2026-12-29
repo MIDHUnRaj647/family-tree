@@ -32,7 +32,14 @@ const paths = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/>',
-  print: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'
+  print: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>',
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8"/>',
+  map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5ZM9 4v13.5M15 6.5V20"/>',
+  spark: '<path d="m12 3 1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8L12 3Z"/><path d="M19 3v3m1.5-1.5h-3M5 17v3m1.5-1.5h-3"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5"/>',
+  merge: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2.5c0 2 2 3 6 3m6-5.5v2.5c0 2-2 3-6 3v2"/>',
+  heart: '<path d="M12 20s-7-4.5-9-9a5.2 5.2 0 0 1 9-3.4A5.2 5.2 0 0 1 21 11c-2 4.5-9 9-9 9Z"/>',
+  flame: '<path d="M12 3c2.5 3.5 5 6 5 9.5a5 5 0 0 1-10 0c0-2.1 1-4.1 2.2-5.7.2 1.7 1.3 2.7 2.4 2.7 0-2.4.1-4.4.4-6.5Z"/>'
 };
 const icon = (name, size = 20) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -57,7 +64,7 @@ const i18n = {
     mobileApp: 'Mobile app', installKinfolk: 'Install Aalayam', allMembers: 'All members', photoCollection: 'Photo collection',
     privateNote: 'Your family tree is private to your account.', sampleNote: 'You’re viewing a fictional family.',
     startOwnTree: 'Start your own tree', rootGen: 'ROOT GENERATION',
-    kinfolkPremium: 'Aalayam Premium', premiumDesc: 'Unlimited members and photos for every branch of your family.',
+    kinfolkPremium: 'Aalayam Premium', premiumDesc: 'Unlimited trees, co-editor invites, elder voice stories, albums, share links & ad-free.',
     managePlan: 'Manage plan', explorePremium: 'Explore Premium', sampleTreeNote: 'Sample tree',
     collapseBranch: 'Collapse branch', childOne: 'child', childMany: 'children',
     born: 'Born', died: 'Died', viewProfile: 'View profile', familyMember: 'Family member',
@@ -121,6 +128,15 @@ const i18n = {
     continueBtn: 'Continue',
     backBtn: 'Back',
     alreadyAccountSignIn: 'Already have an account? Sign in',
+    houseNameLabel: 'Ancestral house / Tharavadu / Village',
+    anniversaryLabel: 'Wedding anniversary',
+    nakshatraLabel: 'Birth star / Nakshatra',
+    occupationLabel: 'Occupation',
+    phoneLabel: 'Phone / WhatsApp',
+    setAsMe: 'Set as me',
+    youBadge: 'You',
+    inMemory: 'In loving memory',
+    whatsNew: 'What’s new',
     yourName: 'Your name', emailAddr: 'Email address', passwordLabel: 'Password',
     featRelTitle: 'All Relationships', featRelDesc: 'Husband, Wife, Son, Daughter, Father, Mother, Brother & Sister.',
     featFreeTitle: 'Generous Free Plan', featFreeDesc: 'Up to 50 members and 10 member profile photos per tree free.',
@@ -146,7 +162,7 @@ const i18n = {
     mobileApp: 'മൊബൈൽ ആപ്പ്', installKinfolk: 'Aalayam ഇൻസ്റ്റാൾ ചെയ്യുക', allMembers: 'എല്ലാ അംഗങ്ങളും', photoCollection: 'ഫോട്ടോ ശേഖരം',
     privateNote: 'നിങ്ങളുടെ കുടുംബ വൃക്ഷം നിങ്ങളുടെ അക്കൗണ്ടിൽ സുരക്ഷിതമാണ്.', sampleNote: 'നിങ്ങൾ ഒരു മാതൃകാ കുടുംബമാണ് കാണുന്നത്.',
     startOwnTree: 'സ്വന്തം വൃക്ഷം തുടങ്ങുക', rootGen: 'ആദ്യ തലമുറ',
-    kinfolkPremium: 'Aalayam പ്രീമിയം', premiumDesc: 'നിങ്ങളുടെ കുടുംബത്തിലെ എല്ലാ ശാഖകൾക്കും പരിധിയില്ലാത്ത അംഗങ്ങളും ഫോട്ടോകളും.',
+    kinfolkPremium: 'Aalayam പ്രീമിയം', premiumDesc: 'പരിധിയില്ലാത്ത വൃക്ഷങ്ങൾ, ശബ്ദ കഥകൾ, ആൽബങ്ങൾ, സഹകരണവും പരസ്യരഹിത അനുഭവവും.',
     managePlan: 'പ്ലാൻ നിയന്ത്രിക്കുക', explorePremium: 'പ്രീമിയം കാണുക', sampleTreeNote: 'മാതൃകാ വൃക്ഷം',
     collapseBranch: 'ശാഖ ചുരുക്കുക', childOne: 'കുട്ടി', childMany: 'മക്കൾ',
     born: 'ജനനം', died: 'മരണം', viewProfile: 'പ്രൊഫൈൽ കാണുക', familyMember: 'കുടുംബാംഗം',
@@ -210,6 +226,15 @@ const i18n = {
     continueBtn: 'തുടരുക',
     backBtn: 'തിരികെ',
     alreadyAccountSignIn: 'അക്കൗണ്ട് ഉണ്ടോ? സൈൻ ഇൻ ചെയ്യുക',
+    houseNameLabel: 'തറവാട് / വീട്ടുപേര് / ഗ്രാമം',
+    anniversaryLabel: 'വിവാഹ വാർഷികം',
+    nakshatraLabel: 'നക്ഷത്രം',
+    occupationLabel: 'തൊഴിൽ',
+    phoneLabel: 'ഫോൺ / വാട്സ്ആപ്പ്',
+    setAsMe: 'ഇത് ഞാനാണ്',
+    youBadge: 'നിങ്ങൾ',
+    inMemory: 'സ്നേഹസ്മരണ',
+    whatsNew: 'പുതിയ മാറ്റങ്ങൾ',
     yourName: 'നിങ്ങളുടെ പേര്', emailAddr: 'ഇമെയിൽ വിലാസം', passwordLabel: 'പാസ്‌വേഡ്',
     featRelTitle: 'എല്ലാ ബന്ധങ്ങളും', featRelDesc: 'ഭർത്താവ്, ഭാര്യ, മകൻ, മകൾ, പിതാവ്, മാതാവ്, സഹോദരൻ, സഹോദരി.',
     featFreeTitle: 'സൗജന്യ പ്ലാൻ', featFreeDesc: '50 അംഗങ്ങൾ വരെയും 10 പ്രൊഫൈൽ ഫോട്ടോകളും സൗജന്യം.',
@@ -235,7 +260,7 @@ const i18n = {
     mobileApp: 'मोबाइल ऐप', installKinfolk: 'Aalayam इंस्टॉल करें', allMembers: 'सभी सदस्य', photoCollection: 'फ़ोटो संग्रह',
     privateNote: 'आपका वंश वृक्ष आपके खाते में निजी और सुरक्षित है।', sampleNote: 'आप एक नमूना परिवार देख रहे हैं।',
     startOwnTree: 'अपना वृक्ष शुरू करें', rootGen: 'प्रथम पीढ़ी',
-    kinfolkPremium: 'Aalayam प्रीमियम', premiumDesc: 'आपके परिवार की हर शाखा के लिए असीमित सदस्य और फ़ोटो।',
+    kinfolkPremium: 'Aalayam प्रीमियम', premiumDesc: 'असीमित वृक्ष, सह-संपादक आमंत्रण, ऑडियो कहानियाँ, एल्बम और विज्ञापन-मुक्त अनुभव।',
     managePlan: 'प्लान प्रबंधित करें', explorePremium: 'प्रीमियम देखें', sampleTreeNote: 'नमूना वृक्ष',
     collapseBranch: 'शाखा समेटें', childOne: 'संतान', childMany: 'संतानें',
     born: 'जन्म', died: 'निधन', viewProfile: 'प्रोफ़ाइल देखें', familyMember: 'परिवार का सदस्य',
@@ -299,6 +324,15 @@ const i18n = {
     continueBtn: 'आगे बढ़ें',
     backBtn: 'पीछे',
     alreadyAccountSignIn: 'पहले से खाता है? साइन इन करें',
+    houseNameLabel: 'पैतृक घर / गांव / कुल',
+    anniversaryLabel: 'विवाह वर्षगांठ',
+    nakshatraLabel: 'जन्म नक्षत्र',
+    occupationLabel: 'व्यवसाय',
+    phoneLabel: 'फ़ोन / व्हाट्सऐप',
+    setAsMe: 'इसे मैं मानें',
+    youBadge: 'आप',
+    inMemory: 'श्रद्धांजलि',
+    whatsNew: 'नए अपडेट',
     yourName: 'आपका नाम', emailAddr: 'ईमेल पता', passwordLabel: 'पासवर्ड',
     featRelTitle: 'सभी रिश्ते', featRelDesc: 'पति, पत्नी, बेटा, बेटी, पिता, माता, भाई और बहन।',
     featFreeTitle: 'निःशुल्क प्लान', featFreeDesc: '50 सदस्यों और 10 प्रोफ़ाइल फ़ोटो तक बिल्कुल मुफ़्त।',
@@ -342,12 +376,13 @@ const sample = [
   ['maya', 'Maya Chen', '1992', 'laura', null, null, 'female', 'Bend, Oregon']
 ].map(([id, name, year, parentId, otherParentId, spouseId, gender, address, note], index) => ({
   id, name, birth: year + '-01-01', parentId, otherParentId, spouseId, gender, address, note,
-  photos: [{ id, url: '/portraits.png', tile: index }]
+  houseName: '', anniversary: '', nakshatra: '', occupation: '', phone: '',
+  photos: [{ id, url: '/portraits.png', tile: index }], memories: [], voices: [], tributes: []
 }));
 const demo = { id: 'demo', name: 'The Bennett Family', members: sample };
-const state = { user: null, limits: { trees: 1, members: 50, photos: 10, packTrees: 5, packMembers: 100, packPhotos: 50 }, trees: [], tree: demo, view: 'tree',
+const state = { user: null, limits: { trees: 1, members: 50, photos: 10, packTrees: 5, packMembers: 100, packPhotos: 50, packMemories: 50 }, trees: [], tree: demo, view: 'tree',
   open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, packBillingEnabled: false, googleEnabled: false,
-  previewDemo: false, sharedMode: false, draftMode: false, authTab: 'login', otpPending: null,
+  previewDemo: false, sharedMode: false, draftMode: false, authTab: 'login', otpPending: null, treeMode: 'tree', focusMemberId: null,
   ads: { enabled: true, admobBannerId: 'ca-app-pub-3940256099942544/6300978111', admobInterstitialId: 'ca-app-pub-3940256099942544/1033173712', admobTesting: true, adsenseClient: '', adsenseSlot: '' } };
 let installPrompt;
 let dialogReturn;
@@ -363,7 +398,17 @@ const DRAFT_STORAGE_KEY = 'kinfolk_draft_v1';
 const DRAFT_MEMBER_LIMIT = 5;
 
 const isDraft = () => !state.user && state.draftMode;
-const canEditTree = () => Boolean(state.user || isDraft());
+const canEditTree = () => isDraft() || (Boolean(state.user) && !state.sharedMode && state.tree?.role !== 'viewer');
+const isTreeOwner = () => isDraft() || (Boolean(state.user) && !state.sharedMode && (state.tree?.role || 'owner') === 'owner');
+const activeMeId = () => {
+  if (!state.tree) return null;
+  if (state.user) return state.tree.meMemberId || null;
+  return localStorage.getItem('kinfolk_me_' + (state.tree.id || 'demo')) || null;
+};
+let activeRecorder = null;
+let recordedAudioBlob = null;
+let recordTimer = null;
+let recordStart = 0;
 function loadDraft() {
   try {
     const raw = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) || 'null');
@@ -379,11 +424,19 @@ function loadDraft() {
           death: m.death || '',
           address: m.address || '',
           note: m.note || '',
+          houseName: m.houseName || '',
+          anniversary: m.anniversary || '',
+          nakshatra: m.nakshatra || '',
+          occupation: m.occupation || '',
+          phone: m.phone || '',
           parentId: m.parentId || null,
           otherParentId: m.otherParentId || null,
           spouseId: m.spouseId || null,
           gender: m.gender || '',
-          photos: []
+          photos: [],
+          memories: [],
+          voices: [],
+          tributes: []
         }))
       };
     }
@@ -493,7 +546,12 @@ async function importDraftIfNeeded() {
         death: m.death || '',
         gender: m.gender || '',
         address: m.address || '',
-        note: m.note || ''
+        note: m.note || '',
+        houseName: m.houseName || '',
+        anniversary: m.anniversary || '',
+        nakshatra: m.nakshatra || '',
+        occupation: m.occupation || '',
+        phone: m.phone || ''
       }, { silent: true });
       idMap.set(m.id, created.id);
     }
@@ -513,6 +571,11 @@ async function importDraftIfNeeded() {
           gender: m.gender || '',
           address: m.address || '',
           note: m.note || '',
+          houseName: m.houseName || '',
+          anniversary: m.anniversary || '',
+          nakshatra: m.nakshatra || '',
+          occupation: m.occupation || '',
+          phone: m.phone || '',
           parentId,
           otherParentId,
           spouseId
@@ -1006,6 +1069,7 @@ function landingView() {
     act('about', 'About', '', 'text-button') +
     act('contact', 'Contact', '', 'text-button') +
     act('plans', 'Pricing', '', 'text-button') +
+    '<a class="button text-button" href="/updates.html"><span>' + t('whatsNew') + '</span></a>' +
     '</nav>' +
     '<div class="top-actions">' + langToggleMarkup(code) +
     tool('theme', 'Switch theme', isDark ? 'sun' : 'moon') +
@@ -1024,9 +1088,9 @@ function landingView() {
     '<button type="button" class="feature-card" data-action="feature-info" data-id="relationships"><span class="stat-icon green">' + icon('users', 22) + '</span><h3>' + t('featRelTitle') + '</h3><p>' + t('featRelDesc') + '</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="finder"><span class="stat-icon sand">' + icon('search', 22) + '</span><h3>Relationship Finder</h3><p>Pick any two members to trace how they are connected across generations.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="poster"><span class="stat-icon rose">' + icon('print', 22) + '</span><h3>Printable Tree Poster</h3><p>Print or save a crisp PDF keepsake poster of your entire family tree.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
-    '<button type="button" class="feature-card" data-action="feature-info" data-id="milestones"><span class="stat-icon green">' + icon('calendar', 22) + '</span><h3>Birthdays &amp; Milestones</h3><p>Track upcoming family birthdays and remembrance anniversaries at a glance.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
-    '<button type="button" class="feature-card" data-action="feature-info" data-id="share"><span class="stat-icon sand">' + icon('share', 22) + '</span><h3>Read-Only Share Links</h3><p>Share a private view-only link so elders and relatives can explore without signing up.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
-    '<button type="button" class="feature-card" data-action="feature-info" data-id="plans"><span class="stat-icon rose">' + icon('crown', 22) + '</span><h3>Flexible ₹99 Plans</h3><p>Start free with 50 members, unlock Heritage Pack for ₹99 once, or go Unlimited for ₹99/mo.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
+    '<button type="button" class="feature-card" data-action="feature-info" data-id="milestones"><span class="stat-icon green">' + icon('calendar', 22) + '</span><h3>Birthdays &amp; Milestones</h3><p>Track birthdays, anniversaries &amp; remembrances and share WhatsApp cards.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
+    '<button type="button" class="feature-card" data-action="feature-info" data-id="share"><span class="stat-icon sand">' + icon('share', 22) + '</span><h3>Family Sharing &amp; Invites</h3><p>Invite Co-Editors or share private view-only &amp; Claim-Profile links.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
+    '<button type="button" class="feature-card" data-action="feature-info" data-id="plans"><span class="stat-icon rose">' + icon('crown', 22) + '</span><h3>Flexible ₹99 Plans</h3><p>Free up to 50 members, Heritage Pack (₹99 once) for albums &amp; charts, or Premium (₹99/mo) unlimited.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '</section>' +
     '</main>' +
     '<footer class="landing-footer">' +
@@ -1038,6 +1102,7 @@ function landingView() {
     '<a class="text-button" href="/privacy.html">Privacy Policy</a>' +
     '<a class="text-button" href="/refund.html">Refunds</a>' +
     '<a class="text-button" href="/shipping.html">Shipping</a>' +
+    '<a class="text-button" href="/updates.html">' + t('whatsNew') + '</a>' +
     act('plans', 'Pricing', '', 'text-button') +
     '</div></footer></div>';
   startLandingAnimations(true);
@@ -1064,13 +1129,27 @@ function layout() {
       '<span>Saved on this device only. Sign in free to sync across devices, upload photos, print/share, or add more members.</span></div>' +
       act('save-account', t('saveAndSync'), 'arrow', 'primary') + '</div>'
     : '';
+  const roleTag = state.user && !state.sharedMode && state.tree?.role && state.tree.role !== 'owner'
+    ? ' · ' + (state.tree.role === 'editor' ? 'Editor' : 'Viewer')
+    : '';
+  const pendingBanner = (state.user && isTreeOwner() && state.tree?.pendingClaimsCount > 0)
+    ? '<div class="draft-banner pending-claims-banner" role="status"><div class="draft-banner-copy"><strong>' +
+      state.tree.pendingClaimsCount + (state.tree.pendingClaimsCount === 1 ? ' relative profile update waiting' : ' relative profile updates waiting') +
+      '</strong><span>Review changes submitted via your Claim &amp; Update links before publishing.</span></div>' +
+      act('review-claims', 'Review updates', 'check', 'primary') + '</div>'
+    : '';
+  const sidebarPlanCopy = state.user?.plan === 'premium'
+    ? 'Unlimited trees, albums, voice stories & collaborator invites active.'
+    : state.user?.plan === 'pack'
+      ? 'Upgrade for unlimited trees, Co-Editor invites, voice stories, merging & WhatsApp cards.'
+      : t('premiumDesc');
   app.innerHTML = '<div class="app-layout"><aside class="sidebar" id="sidebar">' +
     '<a class="brand" href="/" aria-label="Aalayam home"><span class="brand-mark">' + icon('brand', 24) + '</span><span>Aalayam<span class="brand-dot">.</span></span></a>' +
     '<button type="button" class="tree-switch" data-action="trees"><span class="tree-emblem">' + icon('leaf', 19) + '</span><span class="tree-switch-label"><strong>' +
-    esc(title) + '</strong><small>' + (state.user ? t('privateWs') : isDraft() ? t('draftWs') : t('sampleWs')) + '</small></span>' + icon('down', 15) + '</button>' +
+    esc(title) + '</strong><small>' + (state.user ? (t('privateWs') + roleTag) : isDraft() ? t('draftWs') : t('sampleWs')) + '</small></span>' + icon('down', 15) + '</button>' +
     '<nav aria-label="Workspace"><div class="nav-label">' + t('workspace') + '</div>' + nav('tree', t('familyTree'), 'tree') + nav('members', t('members'), 'users') + '</nav>' +
     '<div class="sidebar-tail"><button class="nav-item" data-action="settings">' + icon('settings') + '<span>' + t('settings') + '</span></button>' +
-    '<div class="premium-card"><span class="premium-icon">' + icon('crown', 18) + '</span><strong>' + (state.user?.plan === 'premium' ? t('premiumTitle') : state.user?.plan === 'pack' ? 'Heritage Pack' : t('kinfolkPremium')) + '</strong><p>' + t('premiumDesc') + '</p>' +
+    '<div class="premium-card"><span class="premium-icon">' + icon('crown', 18) + '</span><strong>' + (state.user?.plan === 'premium' ? t('premiumTitle') : state.user?.plan === 'pack' ? 'Heritage Pack' : t('kinfolkPremium')) + '</strong><p>' + esc(sidebarPlanCopy) + '</p>' +
     '<button type="button" class="premium-link" data-action="plans">' + (state.user?.plan === 'premium' ? t('managePlan') : state.user?.plan === 'pack' ? 'Upgrade to Premium' : t('explorePremium')) + icon('arrow', 15) + '</button></div>' +
     '<button type="button" class="sidebar-account" data-action="' + (state.user ? 'settings' : isDraft() ? 'save-account' : 'login') + '">' +
     '<span class="account-avatar ' + (state.user ? tierRingClass() : '') + '">' + (state.user ? esc(state.user.name[0].toUpperCase()) : icon('users', 17)) + '</span><span><strong>' +
@@ -1085,9 +1164,9 @@ function layout() {
     '<div class="top-actions"><button type="button" class="search-trigger" data-action="search">' + icon('search', 17) + '<span>' + t('findMember') + '</span><kbd>/</kbd></button>' +
     (state.user ? '<button type="button" class="account-avatar top-avatar ' + tierRingClass() + '" data-action="settings" aria-label="Account settings">' +
     esc(state.user.name[0].toUpperCase()) + '</button>' : (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'primary top-login') : act('login', t('signIn'), '', 'subtle top-login'))) + '</div></header>' +
-    '<main class="main" id="main">' + draftBanner + '<section class="page-heading"><div><div class="section-label"><span></span>' +
-    (state.sharedMode ? 'Shared family tree · Read-only' : state.user ? t('yourWs') : isDraft() ? t('draftBannerTag') : t('sampleTree')) + '</div><h1>' + esc(treeTitle) + '</h1><p>' + subtitle + '</p></div>' +
-    (state.sharedMode ? act('register', t('startOwnTree'), 'plus', 'primary') : act(state.tree ? 'add' : 'new-tree', state.tree ? t('addMember') : t('createTree'), 'plus', 'primary')) + '</section>' +
+    '<main class="main" id="main">' + draftBanner + pendingBanner + '<section class="page-heading"><div><div class="section-label"><span></span>' +
+    (state.sharedMode ? 'Shared family tree · Read-only' : state.user ? (t('yourWs') + roleTag.toUpperCase()) : isDraft() ? t('draftBannerTag') : t('sampleTree')) + '</div><h1>' + esc(treeTitle) + '</h1><p>' + subtitle + '</p></div>' +
+    (state.sharedMode ? act('register', t('startOwnTree'), 'plus', 'primary') : (state.tree && !canEditTree() ? '' : act(state.tree ? 'add' : 'new-tree', state.tree ? t('addMember') : t('createTree'), 'plus', 'primary'))) + '</section>' +
     '<section class="stats" aria-label="Family tree overview">' + statCard('users', memberCount, t('statMembers'), 'green') +
     statCard('layers', generations, t('statGenerations'), 'sand') + '</section>' +
     '<div id="content"></div>' + renderWebAd() + '</main>' +
@@ -1166,9 +1245,16 @@ function branch(member, data, depth) {
 }
 function node(member, depth) {
   const date = member.birth?.slice(0, 4);
-  return '<button type="button" class="person-card ' + (depth === 0 ? 'root-card' : '') + '" data-action="member" data-id="' + esc(member.id) + '">' +
-    avatar(member) + '<span class="person-text"><strong>' + esc(member.name) + '</strong><small>' +
-    esc(date ? t('born') + ' ' + date + (member.death ? ' · ' + member.death.slice(0, 4) : '') : t('viewProfile')) + '</small></span>' +
+  const meId = activeMeId();
+  const meRel = meId ? (meId === member.id ? t('youBadge') : computeRelation(meId, member.id)?.label || '') : '';
+  const isMemorial = Boolean(member.death);
+  const sub = isMemorial
+    ? '🕯 ' + (date ? date + ' – ' + member.death.slice(0, 4) : t('inMemory'))
+    : (date ? t('born') + ' ' + date : t('viewProfile'));
+  return '<button type="button" class="person-card ' + (depth === 0 ? 'root-card ' : '') + (isMemorial ? 'memorial-card ' : '') + (meId === member.id ? 'is-me-card' : '') + '" data-action="member" data-id="' + esc(member.id) + '">' +
+    avatar(member) + '<span class="person-text"><strong>' + esc(member.name) + '</strong>' +
+    (meRel && !/^(\d+-step|Not directly|Same person)/.test(meRel) ? '<span class="me-rel-badge">' + esc(meRel) + '</span>' : '') +
+    '<small>' + esc(sub) + '</small></span>' +
     icon('chevron', 13) + '</button>';
 }
 function drawConnectors() {
@@ -1237,6 +1323,123 @@ function drawConnectors() {
 }
 window.addEventListener('resize', () => requestAnimationFrame(drawConnectors));
 window.addEventListener('beforeprint', drawConnectors);
+function treeModeTabsMarkup() {
+  const modes = [
+    { id: 'tree', label: 'Tree', symbol: 'tree' },
+    { id: 'pedigree', label: 'Pedigree', symbol: 'layers' },
+    { id: 'fan', label: 'Fan Chart', symbol: 'spark' },
+    { id: 'map', label: 'Family Map', symbol: 'map' }
+  ];
+  return '<div class="tree-view-tabs" role="tablist" aria-label="Tree visualization mode">' +
+    modes.map(m => '<button type="button" role="tab" aria-selected="' + (state.treeMode === m.id) + '" class="tree-view-tab' +
+      (state.treeMode === m.id ? ' active' : '') + '" data-action="tree-mode" data-id="' + m.id + '">' +
+      icon(m.symbol, 15) + '<span>' + m.label + '</span></button>').join('') +
+    '</div>';
+}
+function pickFocusMember(members) {
+  const map = memberMap();
+  if (state.focusMemberId && map.has(state.focusMemberId)) return map.get(state.focusMemberId);
+  const meId = activeMeId();
+  if (meId && map.has(meId)) return map.get(meId);
+  return [...members].reverse().find(m => m.parentId || m.otherParentId) || members[0] || null;
+}
+function focusSelectorMarkup(members, focus) {
+  const items = members.map(m => ({ value: m.id, label: m.name }));
+  return '<div class="focus-picker"><span>Focus person:</span>' +
+    uiSelect('', items, focus?.id || '', { id: 'tree-focus-select', searchable: members.length > 6, ariaLabel: 'Focus member' }) +
+    '</div>';
+}
+function renderPedigreeMarkup(members, focus) {
+  const map = memberMap();
+  const buildAnc = (id, gen) => {
+    const m = map.get(id);
+    if (!m || gen > 3) return '';
+    const p1 = m.parentId ? map.get(m.parentId) : null;
+    const p2 = m.otherParentId ? map.get(m.otherParentId) : null;
+    const hasParents = (p1 || p2) && gen < 3;
+    return '<div class="ped-node">' +
+      '<div class="ped-card-wrap">' + node(m, gen) + '</div>' +
+      (hasParents ? '<div class="ped-parents">' +
+        (p1 ? buildAnc(p1.id, gen + 1) : '<div class="ped-empty">Unknown parent</div>') +
+        (p2 ? buildAnc(p2.id, gen + 1) : '<div class="ped-empty">Unknown parent</div>') +
+      '</div>' : '') +
+    '</div>';
+  };
+  return focusSelectorMarkup(members, focus) +
+    '<div class="pedigree-scroll"><div class="pedigree-board">' + buildAnc(focus.id, 0) + '</div></div>';
+}
+function renderFanChartMarkup(members, focus) {
+  const map = memberMap();
+  const slots = new Array(15).fill(null);
+  slots[0] = focus;
+  for (let i = 0; i < 7; i++) {
+    const cur = slots[i];
+    if (!cur) continue;
+    slots[i * 2 + 1] = cur.parentId ? (map.get(cur.parentId) || null) : null;
+    slots[i * 2 + 2] = cur.otherParentId ? (map.get(cur.otherParentId) || null) : null;
+  }
+  const cx = 360, cy = 340;
+  const ringRadii = [[0, 68], [72, 146], [150, 224], [228, 304]];
+  const arcPath = (r1, r2, a0, a1) => {
+    const rad = deg => (deg * Math.PI) / 180;
+    const x0 = cx + r2 * Math.cos(rad(a0)), y0 = cy + r2 * Math.sin(rad(a0));
+    const x1 = cx + r2 * Math.cos(rad(a1)), y1 = cy + r2 * Math.sin(rad(a1));
+    const x2 = cx + r1 * Math.cos(rad(a1)), y2 = cy + r1 * Math.sin(rad(a1));
+    const x3 = cx + r1 * Math.cos(rad(a0)), y3 = cy + r1 * Math.sin(rad(a0));
+    const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
+    if (r1 === 0) {
+      return `M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r2} ${r2} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`;
+    }
+    return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r2} ${r2} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} A ${r1} ${r1} 0 ${large} 0 ${x3.toFixed(1)} ${y3.toFixed(1)} Z`;
+  };
+  let wedges = '';
+  const ringCounts = [1, 2, 4, 8];
+  let idx = 0;
+  for (let gen = 0; gen < 4; gen++) {
+    const count = ringCounts[gen];
+    const span = 180 / count;
+    const [r1, r2] = ringRadii[gen];
+    for (let k = 0; k < count; k++) {
+      const m = slots[idx++];
+      const a0 = 180 + k * span + 0.7;
+      const a1 = 180 + (k + 1) * span - 0.7;
+      const midA = ((a0 + a1) / 2) * (Math.PI / 180);
+      const rMid = (r1 + r2) / 2;
+      const tx = cx + rMid * Math.cos(midA);
+      const ty = cy + rMid * Math.sin(midA);
+      const fill = !m ? 'var(--surface-elevated)' : gen === 0 ? 'var(--sage)' : m.gender === 'female' ? 'rgba(180, 138, 78, 0.16)' : 'rgba(78, 122, 86, 0.14)';
+      const stroke = m ? 'var(--control-outline)' : 'var(--line)';
+      const label = m ? (m.name.length > (gen === 3 ? 11 : 16) ? m.name.slice(0, gen === 3 ? 10 : 15) + '…' : m.name) : '—';
+      const clickAttr = m ? ' class="fan-wedge" data-action="member" data-id="' + esc(m.id) + '" role="button" tabindex="0"' : ' class="fan-wedge empty"';
+      wedges += '<g' + clickAttr + '><path d="' + arcPath(r1, r2, a0, a1) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.4"/>' +
+        '<text x="' + tx.toFixed(1) + '" y="' + (ty + 4).toFixed(1) + '" text-anchor="middle" font-size="' + (gen === 3 ? 10 : gen === 2 ? 11 : 12.5) + '" font-weight="' + (m ? 650 : 400) + '" fill="' + (m ? 'var(--ink)' : 'var(--muted)') + '">' + esc(label) + '</text></g>';
+    }
+  }
+  return focusSelectorMarkup(members, focus) +
+    '<div class="fan-wrap"><svg class="fan-svg" viewBox="20 15 680 345" role="img" aria-label="Ancestor fan chart">' + wedges + '</svg>' +
+    '<p class="modal-intro" style="text-align:center;margin:8px 0 0">Tap any ancestor segment to open their profile or change the focus person above.</p></div>';
+}
+function renderFamilyMapMarkup(members) {
+  const groups = new Map();
+  for (const m of members) {
+    const loc = (m.address || m.houseName || '').trim() || 'Location not added yet';
+    if (!groups.has(loc)) groups.set(loc, []);
+    groups.get(loc).push(m);
+  }
+  const sorted = [...groups.entries()].sort((a, b) => {
+    if (a[0] === 'Location not added yet') return 1;
+    if (b[0] === 'Location not added yet') return -1;
+    return b[1].length - a[1].length;
+  });
+  return '<div class="family-map-grid">' + sorted.map(([loc, list]) => {
+    const isMissing = loc === 'Location not added yet';
+    return '<section class="map-cluster' + (isMissing ? ' is-missing' : '') + '">' +
+      '<header class="map-cluster-head"><span class="stat-icon ' + (isMissing ? 'sand' : 'green') + '">' + icon('pin', 18) + '</span>' +
+      '<div><h3>' + esc(loc) + '</h3><small>' + list.length + (list.length === 1 ? ' member' : ' members') + '</small></div></header>' +
+      '<div class="map-cluster-list">' + list.map(m => personRow(m, m.houseName && m.address && m.houseName !== m.address ? m.houseName : '')).join('') + '</div>' +
+    '</section>';
+  }).join('') + '</div>';
+}
 function drawTree(cursor) {
   const data = forest();
   data.pairs = new Map();
@@ -1268,6 +1471,7 @@ function drawTree(cursor) {
     return;
   }
   const isOpen = state.open.size > 0;
+  const suggestionsCount = computeSuggestions().length;
   const printDate = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   const printHeader = '<div class="print-poster-header" aria-hidden="true">' +
     '<div class="print-brand"><span class="brand-mark">' + icon('brand', 22) + '</span><div><strong>Aalayam</strong><small>The Family Tree</small></div></div>' +
@@ -1278,20 +1482,40 @@ function drawTree(cursor) {
     '<span>AALAYAM · HERITAGE EDITION · aalayam.midhunmoorthiyedam.in</span>'.repeat(3) +
     '</div>';
   const printFooter = '<div class="print-poster-footer" aria-hidden="true">Preserved with Aalayam · https://aalayam.midhunmoorthiyedam.in</div>';
+  const focus = pickFocusMember(state.tree.members);
+  let stageMarkup = '';
+  if (state.treeMode === 'pedigree') {
+    stageMarkup = '<div class="canvas">' + renderPedigreeMarkup(state.tree.members, focus) + '</div>';
+  } else if (state.treeMode === 'fan') {
+    stageMarkup = '<div class="canvas">' + renderFanChartMarkup(state.tree.members, focus) + '</div>';
+  } else if (state.treeMode === 'map') {
+    stageMarkup = '<div class="canvas">' + renderFamilyMapMarkup(state.tree.members) + '</div>';
+  } else {
+    stageMarkup = '<div class="canvas">' + printWatermark + '<div class="tree-viewport" tabindex="0" aria-label="Scrollable tree diagram"><div class="diagram" style="zoom:' + state.zoom + '">' +
+      '<svg class="tree-connectors" aria-hidden="true"></svg>' +
+      '<div class="generation-label"><span></span> ' + t('rootGen') + ' <span></span></div><ul class="roots">' +
+      data.roots.filter(member => !paired.has(member.id)).map(member => branch(member, data, 0)).join('') + '</ul></div></div>' +
+      '<div class="canvas-controls"><div class="zoom-group">' + tool('zoom-out', 'Zoom out', 'minus') +
+      '<output aria-label="Zoom level">' + Math.round(state.zoom * 100) + '%</output>' + tool('zoom-in', 'Zoom in', 'plus') +
+      '</div>' + tool('fit', 'Fit tree to view', 'fit') + tool('roots', 'Return to roots', 'up') + '</div>' +
+      '<div class="canvas-note">' + icon('leaf', 15) + '<span>' + (state.user ? t('familyTree') : isDraft() ? t('localDraftNote') : t('sampleTreeNote')) + '</span></div></div>';
+  }
   content.innerHTML = '<section class="tree-panel" aria-label="Family tree">' + printHeader + '<header class="panel-head"><div class="panel-title">' +
     '<span class="panel-icon">' + icon('tree', 19) + '</span><div><h2>' + t('familyTree') + '</h2><p>' + t('openBranch') + '</p></div></div>' +
     '<div class="panel-actions">' +
+    (suggestionsCount ? '<button type="button" class="button outline suggestions-pill" data-action="suggestions">' + icon('spark', 15) + '<span>' + suggestionsCount + '</span></button>' : '') +
     tool('find-relation', 'Relationship finder', 'search') +
-    act(isOpen ? 'collapse' : 'expand', isOpen ? t('collapseAll') : t('expandAll'), isOpen ? 'layers' : 'expand', 'outline') +
+    (state.treeMode === 'tree' ? act(isOpen ? 'collapse' : 'expand', isOpen ? t('collapseAll') : t('expandAll'), isOpen ? 'layers' : 'expand', 'outline') : '') +
     tool('tree-options', t('treeOptions'), 'more') + '</div></header>' +
-    '<div class="canvas">' + printWatermark + '<div class="tree-viewport" tabindex="0" aria-label="Scrollable tree diagram"><div class="diagram" style="zoom:' + state.zoom + '">' +
-    '<svg class="tree-connectors" aria-hidden="true"></svg>' +
-    '<div class="generation-label"><span></span> ' + t('rootGen') + ' <span></span></div><ul class="roots">' +
-    data.roots.filter(member => !paired.has(member.id)).map(member => branch(member, data, 0)).join('') + '</ul></div></div>' +
-    '<div class="canvas-controls"><div class="zoom-group">' + tool('zoom-out', 'Zoom out', 'minus') +
-    '<output aria-label="Zoom level">' + Math.round(state.zoom * 100) + '%</output>' + tool('zoom-in', 'Zoom in', 'plus') +
-    '</div>' + tool('fit', 'Fit tree to view', 'fit') + tool('roots', 'Return to roots', 'up') + '</div>' +
-    '<div class="canvas-note">' + icon('leaf', 15) + '<span>' + (state.user ? t('familyTree') : isDraft() ? t('localDraftNote') : t('sampleTreeNote')) + '</span></div></div>' + printFooter + '</section>';
+    treeModeTabsMarkup() + stageMarkup + printFooter + '</section>';
+  const focusSel = content.querySelector('#tree-focus-select');
+  if (focusSel) {
+    focusSel.addEventListener('change', () => {
+      state.focusMemberId = focusSel.value || null;
+      drawTree();
+    });
+  }
+  if (state.treeMode !== 'tree') return;
   const viewport = content.querySelector('.tree-viewport');
   if (cursor) {
     const replacement = content.querySelector('[data-action="toggle"][data-id="' + CSS.escape(cursor.id) + '"]');
@@ -1414,7 +1638,10 @@ dialog.addEventListener('click', event => {
   if (event.target === dialog && dialog.open) closeDialog();
 });
 dialog.addEventListener('close', () => {
-  if (activeOriginCard) { activeOriginCard.style.opacity = ''; activeOriginCard = null; }
+    if (activeOriginCard) { activeOriginCard.style.opacity = ''; activeOriginCard = null; }
+  if (activeRecorder && activeRecorder.state === 'recording') { try { activeRecorder.stop(); } catch {} }
+  clearInterval(recordTimer);
+  recordTimer = null;
   if (dialogReturn?.isConnected) dialogReturn.focus({ preventScroll: true });
 });
 function uiDate(label, name, value = '') {
@@ -1576,6 +1803,14 @@ async function loadAccount(preferredId = '', opts = {}) {
     state.tree = state.draftMode ? loadDraft() : demo;
   } else {
     state.draftMode = false;
+    const pendingInvite = sessionStorage.getItem('kinfolk_pending_invite');
+    if (pendingInvite) {
+      sessionStorage.removeItem('kinfolk_pending_invite');
+      try {
+        const joined = await api('/api/invite/' + encodeURIComponent(pendingInvite) + '/accept', 'POST', undefined, { silent: true });
+        if (joined?.treeId) preferredId = joined.treeId;
+      } catch {}
+    }
     const importedId = await importDraftIfNeeded();
     if (importedId) preferredId = importedId;
     const { trees } = await api('/api/trees', 'GET', undefined, opts);
@@ -1611,11 +1846,14 @@ function treeList() {
     ? '<p class="modal-intro">' + (cap === Infinity ? state.trees.length + ' family trees · Unlimited' : state.trees.length + ' / ' + cap + (cap === 1 ? ' family tree' : ' family trees')) + '</p>'
     : (isDraft() ? '<p class="modal-intro">You are editing a local draft. Sign in to save or manage multiple trees.</p>' : '');
   const listTrees = state.user ? state.trees : isDraft() ? [state.tree] : [{ id: 'demo', name: demo.name }];
+  const treeRoleBadge = t => t.role && t.role !== 'owner' ? ' · ' + (t.role === 'editor' ? 'Editor' : 'Viewer') : '';
   modal('Your family trees', countNote + '<div class="modal-list">' +
     listTrees.map(tree =>
       '<button type="button" class="person-row" data-action="select-tree" data-id="' + esc(tree.id) + '">' + icon('tree') +
-      '<span><strong>' + esc(tree.name) + '</strong></span>' + icon(tree.id === state.tree?.id ? 'check' : 'chevron', 17) + '</button>').join('') +
-    '</div><div class="form-actions">' + act('new-tree', 'Create family tree', 'plus', 'primary') + '</div>');
+      '<span><strong>' + esc(tree.name) + '</strong>' + (treeRoleBadge(tree) ? '<small>' + esc(treeRoleBadge(tree).slice(3)) + '</small>' : '') + '</span>' +
+      icon(tree.id === state.tree?.id ? 'check' : 'chevron', 17) + '</button>').join('') +
+    '</div><div class="form-actions">' + act('new-tree', 'Create family tree', 'plus', 'primary') +
+    (state.user && state.trees.length > 1 && canEditTree() ? act('merge-tree', 'Merge another tree', 'merge', 'outline') : '') + '</div>');
 }
 function treeForm(edit) {
   if (!state.user && !(isDraft() && edit)) {
@@ -1719,7 +1957,12 @@ function memberForm(id, preset = {}) {
   const extraFields = '<div class="form-pair">' + input(t('birthDate'), 'birth', current?.birth, { type: 'date' }) +
     input(t('deathDate'), 'death', current?.death, { type: 'date' }) + '</div>' +
     (isDraft() && !current ? '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), preset.spouseId || '') + '</label>' + relPair2 : relPair1 + relPair2) +
-    input(t('addressLabel'), 'address', current?.address, { max: 500, auto: 'off' }) +
+    '<div class="form-pair">' + input(t('anniversaryLabel'), 'anniversary', current?.anniversary, { type: 'date' }) +
+    input(t('nakshatraLabel'), 'nakshatra', current?.nakshatra, { max: 60, placeholder: 'e.g. Rohini / രോഹിണി' }) + '</div>' +
+    '<div class="form-pair">' + input(t('houseNameLabel'), 'houseName', current?.houseName, { max: 120 }) +
+    input(t('occupationLabel'), 'occupation', current?.occupation, { max: 100 }) + '</div>' +
+    '<div class="form-pair">' + input(t('phoneLabel'), 'phone', current?.phone, { type: 'tel', max: 40 }) +
+    input(t('addressLabel'), 'address', current?.address, { max: 500, auto: 'off' }) + '</div>' +
     '<label>' + t('notesLabel') + '<textarea name="note" maxlength="3000" rows="3">' + esc(current?.note) + '</textarea></label>';
   const bodyFields = (isDraft() && !current)
     ? (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
@@ -1739,6 +1982,9 @@ function memberDialog(id) {
   const member = members.get(id);
   if (!member) return;
   const editable = canEditTree();
+  const owner = isTreeOwner();
+  const meId = activeMeId();
+  const isMe = meId === id;
   const spouse = member.spouseId ? members.get(member.spouseId) : [...members.values()].find(p => p.spouseId === id);
   const parents = [member.parentId, member.otherParentId].map(parent => members.get(parent)).filter(Boolean);
   const children = [...members.values()].filter(person => person.parentId === id || person.otherParentId === id);
@@ -1758,36 +2004,109 @@ function memberDialog(id) {
     : '';
   const profilePhoto = member.photos?.[0];
   const membersWithPhoto = [...members.values()].filter(m => m.photos?.length).length;
-  modal(member.name, '<div class="profile-header">' + avatar(member, 'large') + '<div>' +
-    ([birth, death].filter(Boolean).length ? '<p>' + icon('calendar', 17) + esc([birth, death].filter(Boolean).join(' · ')) + '</p>' : '') +
+  const culturalPills = [
+    member.houseName ? '🏠 ' + member.houseName : '',
+    member.nakshatra ? '✦ ' + member.nakshatra : '',
+    member.anniversary ? '💍 ' + formatDate(member.anniversary) : '',
+    member.occupation ? '💼 ' + member.occupation : '',
+    member.phone ? '📞 ' + member.phone : ''
+  ].filter(Boolean);
+  const memorialBanner = member.death
+    ? '<div class="memorial-banner">' + icon('flame', 16) + '<span>' + esc(t('inMemory')) + ' · ' + esc([birth, death].filter(Boolean).join(' · ')) + '</span></div>'
+    : '';
+  const mems = member.memories || [];
+  const memoriesSection = state.user
+    ? '<section class="profile-section"><h3>Memory album (' + mems.length + ')</h3>' +
+      (mems.length ? '<div class="memory-grid">' + mems.map(mem =>
+        '<div class="memory-tile"><button type="button" class="memory-thumb" data-action="view-memory" data-id="' + esc(id + ':' + mem.id) + '">' +
+        '<img src="' + esc(mem.url) + '" alt="' + esc(mem.caption || member.name) + '" loading="lazy">' +
+        (mem.caption || mem.year ? '<span>' + esc([mem.year, mem.caption].filter(Boolean).join(' · ')) + '</span>' : '') + '</button>' +
+        (editable ? '<button type="button" class="memory-del" data-action="delete-memory" data-id="' + esc(id + ':' + mem.id) + '" aria-label="Delete memory">×</button>' : '') +
+        '</div>').join('') + '</div>' : '<p class="modal-intro">Save weddings, old family scans, and reunion snapshots.</p>') +
+      (editable ? (isAdFree()
+        ? '<form class="compact-media-form" data-form="add-memory" data-id="' + esc(id) + '">' +
+          '<div class="form-pair"><input name="caption" type="text" maxlength="200" placeholder="Caption (e.g. Onam 1998)">' +
+          '<input name="year" type="text" maxlength="12" placeholder="Year (e.g. 1998)"></div>' +
+          '<div class="form-actions"><label class="button outline">' + icon('photos', 15) + '<span>Choose memory photo</span><input class="sr-only" name="photo" type="file" accept="image/*" required></label>' +
+          '<button type="submit" class="button primary">Add to album</button></div><p class="form-message" role="status"></p></form>'
+        : '<div class="plan-upgrade-inline"><small>Multi-photo Memory Albums are included in Heritage Pack (₹99 once) &amp; Premium.</small>' + act('plans', 'Upgrade to add memories', 'crown', 'outline') + '</div>') : '') +
+      '</section>'
+    : '';
+  const voices = member.voices || [];
+  const voiceSection = state.user
+    ? '<section class="profile-section"><h3>Elder voice stories (' + voices.length + ')</h3>' +
+      (voices.length ? '<div class="voice-list">' + voices.map(v =>
+        '<div class="voice-item"><div class="voice-head"><strong>' + esc(v.title) + '</strong>' +
+        (v.durationSec ? '<small>' + v.durationSec + 's</small>' : '') +
+        (editable ? '<button type="button" class="button text-button" data-action="delete-voice" data-id="' + esc(id + ':' + v.id) + '">Remove</button>' : '') +
+        '</div><audio controls preload="none" src="' + esc(v.url) + '"></audio></div>').join('') + '</div>'
+        : '<p class="modal-intro">Record or upload short audio stories and blessings from elders.</p>') +
+      (editable ? (isPremium()
+        ? '<div class="voice-recorder-box" data-member-id="' + esc(id) + '">' +
+          '<input id="voice-title-input" type="text" maxlength="120" placeholder="Story title (e.g. Childhood in Thrissur)">' +
+          '<div class="form-actions">' +
+            '<button type="button" class="button outline" data-action="toggle-record" data-id="' + esc(id) + '">' + icon('mic', 15) + '<span>Record (up to 60s)</span></button>' +
+            '<label class="button outline">' + icon('plus', 15) + '<span>Upload audio</span><input class="sr-only" id="voice-file-input" type="file" accept="audio/*" data-member-id="' + esc(id) + '"></label>' +
+            '<button type="button" class="button primary" id="voice-save-btn" data-action="save-recorded-voice" data-id="' + esc(id) + '" hidden>Save recording</button>' +
+          '</div><small class="field-note" id="voice-rec-status"></small><audio id="voice-preview" controls hidden></audio></div>'
+        : '<div class="plan-upgrade-inline"><small>Elder Voice Stories (60s audio recordings) are included in Aalayam Premium.</small>' + act('plans', 'Upgrade to Premium', 'crown', 'outline') + '</div>') : '') +
+      '</section>'
+    : '';
+  const tributes = member.tributes || [];
+  const tributesSection = state.user
+    ? '<section class="profile-section"><h3>' + (member.death ? 'Remembrances & tributes' : 'Family notes & tributes') + ' (' + tributes.length + ')</h3>' +
+      (tributes.length ? '<div class="tribute-list">' + tributes.map(tr =>
+        '<div class="tribute-card"><p>“' + esc(tr.message) + '”</p>' +
+        '<div class="tribute-meta"><span>— ' + esc(tr.authorName) + '</span>' +
+        ((editable || tr.authorId === state.user?.id) ? '<button type="button" class="button text-button" data-action="delete-tribute" data-id="' + esc(id + ':' + tr.id) + '">Remove</button>' : '') +
+        '</div></div>').join('') + '</div>' : '<p class="modal-intro">Share a loving memory, blessing, or tribute for ' + esc(member.name) + '.</p>') +
+      '<form class="compact-media-form" data-form="add-tribute" data-id="' + esc(id) + '">' +
+      '<textarea name="message" maxlength="1000" rows="2" required placeholder="Write a tribute or memory…"></textarea>' +
+      '<div class="form-actions"><button type="submit" class="button outline">' + icon('heart', 15) + '<span>Post tribute</span></button></div>' +
+      '<p class="form-message" role="status"></p></form></section>'
+    : '';
+  modal(member.name, memorialBanner + '<div class="profile-header' + (member.death ? ' memorial-header' : '') + '">' + avatar(member, 'large') + '<div>' +
+    (!member.death && [birth, death].filter(Boolean).length ? '<p>' + icon('calendar', 17) + esc([birth, death].filter(Boolean).join(' · ')) + '</p>' : '') +
     (member.address ? '<p>' + icon('pin', 17) + esc(member.address) + '</p>' : '') +
+    (culturalPills.length ? '<div class="cultural-pills">' + culturalPills.map(p => '<span>' + esc(p) + '</span>').join('') + '</div>' : '') +
     '<div class="form-actions">' +
     (editable ? act('edit', t('editProfile'), 'pencil', 'outline', id) : '') +
-    (state.user && profilePhoto ? act('confirm-photo', t('clear'), 'trash', 'danger', id + ':' + profilePhoto.id) : '') +
+    (state.user && editable && profilePhoto ? act('confirm-photo', t('clear'), 'trash', 'danger', id + ':' + profilePhoto.id) : '') +
     '</div></div></div>' +
     (member.note ? '<p class="profile-note">' + esc(member.note) + '</p>' : '') +
-    '<div class="profile-actions">' + act('reveal', t('showInTree'), 'tree', 'outline', id) + '</div>' +
+    '<div class="profile-actions">' +
+    act('reveal', t('showInTree'), 'tree', 'outline', id) +
+    act('set-me', isMe ? 'You (unset)' : t('setAsMe'), 'users', isMe ? 'primary' : 'outline', id) +
+    act('focus-pedigree', 'Ancestors', 'layers', 'outline', id) +
+    (state.user && owner ? act('claim-link', 'Update link', 'link', 'outline', id) : '') +
+    '</div>' +
     quickRelButtons +
     relationship(t('spouseSec'), spouse ? [spouse] : [], 'spouse') +
     relationship(t('parents'), parents, 'parent') +
     relationship(t('siblings'), siblings, 'sibling') +
     relationship(t('children'), children, 'child') +
-    (state.user ? '<section class="profile-section"><h3>Profile photo</h3><form class="upload-card" data-form="upload" data-id="' + esc(id) + '"><label class="dropzone">' +
+    (state.user && editable ? '<section class="profile-section"><h3>Profile photo</h3><form class="upload-card" data-form="upload" data-id="' + esc(id) + '"><label class="dropzone">' +
       '<input class="sr-only" name="photos" type="file" accept="image/*" required>' +
       '<span class="dropzone-icon">' + icon('photos', 22) + '</span>' +
       '<span class="dropzone-text"><strong>' + (profilePhoto ? 'Tap or drop a new photo to replace' : t('chooseDropPhotos')) + '</strong><small>' + t('photoHint') + '</small></span></label>' +
       '<div class="upload-footer"><small class="field-note">' + (state.user.plan === 'premium' ? t('unlimitedPhotos') : membersWithPhoto + ' / ' + (state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) + ' ' + t('statMembers')) +
       '</small><button type="submit" class="button primary upload-submit-btn">' + icon('plus', 17) + (profilePhoto ? 'Save new photo' : 'Upload profile photo') + '</button></div><p class="form-message" role="status"></p></form></section>'
-      : (isDraft() ? '<section class="profile-section"><h3>Profile photo</h3>' +
+      : (isDraft() ? '<section class="profile-section"><h3>Photos, albums, voice stories &amp; tributes</h3>' +
         signInGate(
-          '<div class="upload-card"><div class="dropzone">' +
-            '<span class="dropzone-icon">' + icon('photos', 22) + '</span>' +
-            '<span class="dropzone-text"><strong>' + t('chooseDropPhotos') + '</strong><small>' + t('photoHint') + '</small></span></div>' +
-            '<div class="upload-footer"><small class="field-note">10 / 10 photo slots</small><span class="button primary upload-submit-btn">' + icon('plus', 17) + 'Upload profile photo</span></div></div>',
-          'Upload profile photos',
-          'Sign in to attach photos to family profiles and keep them synced.',
-          { action: 'draft-photo-gate', btnLabel: 'Sign in to upload' }
+          '<div class="collective-gate-preview">' +
+            '<div class="upload-card"><div class="dropzone">' +
+              '<span class="dropzone-icon">' + icon('photos', 22) + '</span>' +
+              '<span class="dropzone-text"><strong>' + t('chooseDropPhotos') + '</strong><small>' + t('photoHint') + '</small></span></div></div>' +
+            '<div class="memory-grid"><div class="memory-tile"><div class="memory-placeholder"></div></div><div class="memory-tile"><div class="memory-placeholder"></div></div><div class="memory-tile"><div class="memory-placeholder"></div></div></div>' +
+            '<div class="voice-item"><strong>Elder voice story · 42s</strong><div class="voice-wave-mock"></div></div>' +
+          '</div>',
+          'Unlock photos, memory albums, voice stories & tributes',
+          'Sign in free once to upload profile photos, save multi-photo albums, record 60-second elder voice stories, and post family tributes.',
+          { btnLabel: 'Sign in to unlock all' }
         ) + '</section>' : '')) +
+    memoriesSection +
+    voiceSection +
+    tributesSection +
     (editable ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger', id) + '</div>' : ''),
   { className: 'profile-modal' });
 }
@@ -1845,34 +2164,36 @@ function showSettings() {
     '<div class="settings-card-actions">' + act('install', t('installKinfolk'), 'phone', 'outline') + '</div></section>' +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('pencil', 20) + '</span><div><h3>Support &amp; Feedback</h3><p>Send a message directly to our team</p></div></div>' +
     '<div class="settings-card-actions">' + act('support-form', 'Send feedback / Support', 'pencil', 'outline') + '</div></section>' +
+    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('spark', 20) + '</span><div><h3>' + esc(t('whatsNew')) + '</h3><p>See release notes and every feature added in each version.</p></div></div>' +
+    '<div class="settings-card-actions"><a class="button outline" href="/updates.html">' + icon('arrow', 16) + '<span>View release history</span></a></div></section>' +
     '</div>');
 }
 function featureDetailModal(id, sourceCard = null) {
   const catalog = {
     relationships: {
-      title: 'All Family Relationships',
+      title: 'All Family Relationships & Cultural Profiles',
       icon: 'users',
       tone: 'green',
       tier: 'Included in Free, Heritage & Premium',
-      lead: 'Build an accurate portrait of your family without forcing complex branches into rigid templates. Aalayam maps every bond naturally across English, Malayalam, and Hindi.',
+      lead: 'Build an accurate portrait of your family with rich cultural heritage fields and remembrance tributes—mapped naturally across English, Malayalam, and Hindi.',
       points: [
-        'Add Husband, Wife, Partner, Son, Daughter, Father, Mother, Brother, and Sister with one tap from any profile.',
-        'Supports two-parent households, multiple founding roots, and extended multi-generation families.',
-        'Upload profile portraits directly while creating a member, with private addresses and life notes visible only to your account.',
+        'Add Parents, Spouses, Siblings & Children with one tap, plus Set-as-Me perspective badges on every card.',
+        'Record Ancestral House / Tharavadu, Wedding Anniversary, Birth Star / Nakshatra, Occupation & Phone.',
+        'Includes Descendant Tree & Pedigree views, Smart Suggestions, and Remembrance & Tribute boards.',
         'Switch languages anytime between English, മലയാളം, and हिन्दी.'
       ]
     },
     finder: {
-      title: 'Relationship Finder',
+      title: 'Relationship Finder, Fan Chart & Family Map',
       icon: 'search',
       tone: 'sand',
       tier: 'Heritage Pack & Premium',
-      lead: 'Ever wondered at a family gathering how two distant relatives are connected? Select any two people in your tree and let Aalayam trace the exact lineage for you.',
+      lead: 'Trace how any two relatives are connected across paternal and maternal branches, explore radial ancestor Fan Charts, and browse relatives on the Family Map.',
       points: [
-        'Computes the shortest path between any two family members across generations and marriages.',
-        'Displays clear relationship names (Grandparent, Aunt/Uncle, Cousin, Niece/Nephew, In-law, and step counts).',
-        'Shows the full step-by-step ancestor chain from Person A to Person B so elders and children alike can follow along.',
-        'Works instantly on large trees right inside your browser or mobile app.'
+        'Computes the shortest path between any two members (including Paternal/Maternal grandparents, aunts/uncles & cousins).',
+        'Switch to 4-generation radial Fan Chart and Family Map location clusters.',
+        'Unlock Multi-Photo Memory Albums (up to 50/tree on Heritage Pack, unlimited on Premium).',
+        'Send one-time Claim & Update Profile links so relatives can fill in their own details.'
       ]
     },
     poster: {
@@ -1889,29 +2210,29 @@ function featureDetailModal(id, sourceCard = null) {
       ]
     },
     milestones: {
-      title: 'Birthdays & Family Milestones',
+      title: 'Milestones & WhatsApp Cards',
       icon: 'calendar',
       tone: 'green',
       tier: 'Premium Exclusive',
-      lead: 'Stay close to every branch of your extended family by keeping track of upcoming birthdays and remembrance anniversaries in one quiet feed.',
+      lead: 'Track upcoming birthdays, wedding anniversaries, and remembrance dates in one feed—and share 1080×1080 keepsake cards straight to family WhatsApp groups.',
       points: [
-        'Automatically scans birth and remembrance dates across your active family tree.',
-        'Highlights upcoming dates over the next 90 days with a clear "Today" or countdown badge.',
-        'Shows milestone age or years remembered so you never miss wishing elders or cousins.',
-        'Tap any milestone row to jump straight to that relative’s profile.'
+        'Automatically scans birth, wedding anniversary, and remembrance dates over the next 90 days.',
+        'Generate 1080×1080 PNG WhatsApp Milestone Cards for birthdays, anniversaries, remembrances, or your whole tree.',
+        'Pair with 60-second Elder Voice Stories to preserve grandparents’ voices and blessings.',
+        'Download PNGs or share directly via mobile Share / WhatsApp.'
       ]
     },
     share: {
-      title: 'Read-Only Family Share Links',
+      title: 'Co-Editor Invites, Claim Links & Tree Sharing',
       icon: 'share',
       tone: 'sand',
-      tier: 'Premium Exclusive',
-      lead: 'Let parents, grandparents, and relatives abroad explore your family tree effortlessly—without asking them to register or remember a password.',
+      tier: 'Heritage Pack (Claim Links) · Premium (Co-Editors & Share)',
+      lead: 'Collaborate with family safely: invite Co-Editors to help build branches, send one-time Claim links for self-updates, or share read-only tree links.',
       points: [
-        'Generate a private, unguessable share link from Tree Options whenever you want to share.',
-        'Private home addresses and personal notes stay strictly hidden on shared views for family safety.',
-        'Relatives can pan, zoom, and browse portraits in read-only mode on any phone or computer.',
-        'Revoke the link anytime with a single tap to immediately stop access.'
+        'Co-Editor & Viewer Invite Links (Premium): Build the tree together with spouse, siblings, or cousins.',
+        'Tree Merging (Premium): Merge another branch or spouse’s family tree without re-entering anyone.',
+        'Claim & Update Profile Links (Heritage Pack & Premium): Let relatives submit updates for your approval.',
+        'Read-Only Share Links (Premium): Private view-only links with addresses, phones & notes hidden.'
       ]
     },
     plans: {
@@ -1921,10 +2242,10 @@ function featureDetailModal(id, sourceCard = null) {
       tier: 'Free · ₹99 One-Time · ₹99/mo',
       lead: 'Start building your family heritage completely free, or upgrade for less than a cup of coffee—with instant UPI, GPay, PhonePe, and Card checkout.',
       points: [
-        'Free (₹0 forever): 1 family tree, up to 50 members, profile photos for 10 members per tree.',
-        'Heritage Pack (₹99 one-time): Up to 5 trees, 100 members, 50 photos/tree, Relationship Finder, Printable Poster, and Ad-free.',
-        'Premium (₹99/month): Unlimited trees, members & photos, watermark-free PDFs, Read-only Share Links, Birthdays feed, and Ad-free.',
-        'Your existing members and photos always remain safe and viewable even if a subscription ends.'
+        'Free (₹0 forever): 1 tree, 50 members, 10 photos, Pedigree view, Set-as-Me, Cultural fields, Tributes & Suggestions.',
+        'Heritage Pack (₹99 one-time): 5 trees, 100 members, 50 photos/tree, Memory Albums (50/tree), Claim Links, Fan Chart, Family Map, Relationship Finder, Printable Poster & Ad-free.',
+        'Premium (₹99/month): Unlimited trees, members, photos & albums, Co-Editor Invites, Elder Voice Stories, Tree Merging, Milestones & WhatsApp Cards, Read-Only Share Links, Watermark-free PDFs & Ad-free.',
+        'Your existing members, albums, and voice stories always remain safe and viewable even if a subscription ends.'
       ]
     }
   };
@@ -1985,14 +2306,17 @@ function plans() {
   const packTrees = state.limits.packTrees || 5;
   const packMembers = state.limits.packMembers || 100;
   const packPhotos = state.limits.packPhotos || 50;
+  const packMemories = state.limits.packMemories || 50;
   const freeCard = '<section class="plan-card' + (state.user && plan === 'free' ? ' plan-current' : '') + '">' +
     '<div class="plan-head"><span class="plan-tier">' + esc(t('freeTitle')) + '</span>' +
     (state.user && plan === 'free' ? '<span class="plan-badge">Current</span>' : '') + '</div>' +
     '<div class="plan-price"><strong>₹0</strong><span>forever</span></div>' +
     '<ul class="plan-list">' +
-      '<li>' + freeTrees + (freeTrees === 1 ? ' family tree' : ' family trees') + '</li>' +
-      '<li>Up to ' + state.limits.members + ' family members</li>' +
+      '<li>' + freeTrees + (freeTrees === 1 ? ' family tree' : ' family trees') + ' · up to ' + state.limits.members + ' members</li>' +
       '<li>Profile photos for ' + state.limits.photos + ' members / tree</li>' +
+      '<li>Descendant Tree &amp; Pedigree views</li>' +
+      '<li>Set-as-Me perspective &amp; Cultural profiles</li>' +
+      '<li>Remembrance Tributes &amp; Smart Suggestions</li>' +
       '<li>' + esc(t('includesAds')) + '</li>' +
     '</ul>' +
     (!state.user ? '<div class="plan-cta">' + act('register', t('createTree'), 'plus', 'outline') + '</div>' : '') +
@@ -2002,11 +2326,12 @@ function plans() {
     '<span class="plan-badge">' + (plan === 'pack' ? 'Current' : 'One-time') + '</span></div>' +
     '<div class="plan-price"><strong>₹99</strong><span>one-time purchase</span></div>' +
     '<ul class="plan-list">' +
-      '<li>Up to ' + packTrees + ' family trees</li>' +
-      '<li>Up to ' + packMembers + ' family members</li>' +
-      '<li>Profile photos for ' + packPhotos + ' members / tree</li>' +
+      '<li>Up to ' + packTrees + ' trees · ' + packMembers + ' family members</li>' +
+      '<li>' + packPhotos + ' profile photos + ' + packMemories + ' memory album photos / tree</li>' +
+      '<li>Fan Chart &amp; Family Map views</li>' +
+      '<li>Claim &amp; Update Profile links for relatives</li>' +
       '<li>Relationship Finder &amp; Printable Poster</li>' +
-      '<li>Ad-free experience</li>' +
+      '<li>100% Ad-free experience</li>' +
     '</ul>' +
     '<div class="plan-cta">' + (!state.user ? act('register', t('createTree'), 'plus', 'outline') :
       plan === 'free' && state.packBillingEnabled ? act('checkout-pack', 'Get Heritage Pack · ₹99', 'plus', 'outline') :
@@ -2017,11 +2342,12 @@ function plans() {
     '<span class="plan-badge plan-badge-gold">' + (plan === 'premium' ? 'Current' : 'Unlimited') + '</span></div>' +
     '<div class="plan-price"><strong>₹99</strong><span>/ month</span></div>' +
     '<ul class="plan-list">' +
-      '<li>Unlimited family trees &amp; members</li>' +
-      '<li>Unlimited member profile photos</li>' +
-      '<li>Read-only Family Share Link</li>' +
-      '<li>Birthdays &amp; Milestones feed</li>' +
-      '<li>Relationship Finder &amp; Printable Poster</li>' +
+      '<li>Unlimited trees, members, photos &amp; memory albums</li>' +
+      '<li>Co-Editor &amp; Viewer collaboration invites</li>' +
+      '<li>Elder Voice Stories (60s audio recordings)</li>' +
+      '<li>Tree Merging / Branch Linking</li>' +
+      '<li>Milestones feed &amp; WhatsApp Milestone Cards</li>' +
+      '<li>Read-only Share Links &amp; Watermark-free PDFs</li>' +
       '<li>' + esc(t('noAdsExp')) + '</li>' +
     '</ul>' +
     '<div class="plan-cta">' + (!state.user ? act('register', t('createTree'), 'crown', 'primary') :
@@ -2037,19 +2363,19 @@ function showPlanSuccess(tier) {
   const isPrem = tier === 'premium';
   const features = isPrem
     ? [
-        'Unlimited family trees & members',
-        'Unlimited member profile photos',
-        'Watermark-free printable PDF poster',
-        'Read-only Family Share Links',
-        'Birthdays & Milestones feed',
-        'Relationship Finder & Ad-free experience'
+        'Unlimited trees, members, photos & memory albums',
+        'Co-Editor & Viewer collaboration invite links',
+        'Elder Voice Stories (60-second audio memories)',
+        'Tree Merging / Branch Linking',
+        'Birthdays, Anniversaries & WhatsApp Milestone Cards',
+        'Read-only Share Links, Watermark-free PDFs & Ad-free'
       ]
     : [
-        'Up to ' + (state.limits.packTrees || 5) + ' family trees',
-        'Up to ' + (state.limits.packMembers || 100) + ' family members',
-        'Profile photos for ' + (state.limits.packPhotos || 50) + ' members / tree',
-        'Relationship Finder ("How are we related?")',
-        'Printable Family Tree Poster / PDF',
+        'Up to ' + (state.limits.packTrees || 5) + ' family trees & ' + (state.limits.packMembers || 100) + ' members',
+        (state.limits.packPhotos || 50) + ' profile photos + ' + (state.limits.packMemories || 50) + ' memory album photos / tree',
+        'Fan Chart & Family Map visualization views',
+        'Claim & Update Profile links for relatives',
+        'Relationship Finder & Printable Family Poster',
         '100% Ad-free experience'
       ];
   modal(isPrem ? 'Premium Activated' : 'Heritage Pack Activated',
@@ -2093,18 +2419,23 @@ function computeRelation(aId, bId) {
     if (cur.id === bId) {
       const target = members.get(bId);
       const sig = cur.dirs.join(',');
+      const side = (() => {
+        if (cur.dirs[0] !== 'up') return '';
+        const p = members.get(cur.path[1]);
+        return p?.gender === 'male' ? 'Paternal ' : p?.gender === 'female' ? 'Maternal ' : '';
+      })();
       let label = cur.dirs.length + '-step relative';
       if (sig === 'spouse') label = target.gender === 'male' ? 'Husband' : target.gender === 'female' ? 'Wife' : 'Spouse';
       else if (sig === 'up') label = target.gender === 'male' ? 'Father' : target.gender === 'female' ? 'Mother' : 'Parent';
       else if (sig === 'down') label = target.gender === 'male' ? 'Son' : target.gender === 'female' ? 'Daughter' : 'Child';
       else if (sig === 'up,down') label = target.gender === 'male' ? 'Brother' : target.gender === 'female' ? 'Sister' : 'Sibling';
-      else if (sig === 'up,up') label = target.gender === 'male' ? 'Grandfather' : target.gender === 'female' ? 'Grandmother' : 'Grandparent';
-      else if (sig === 'up,up,up') label = target.gender === 'male' ? 'Great-Grandfather' : target.gender === 'female' ? 'Great-Grandmother' : 'Great-Grandparent';
+      else if (sig === 'up,up') label = side + (target.gender === 'male' ? 'Grandfather' : target.gender === 'female' ? 'Grandmother' : 'Grandparent');
+      else if (sig === 'up,up,up') label = side + (target.gender === 'male' ? 'Great-Grandfather' : target.gender === 'female' ? 'Great-Grandmother' : 'Great-Grandparent');
       else if (sig === 'down,down') label = target.gender === 'male' ? 'Grandson' : target.gender === 'female' ? 'Granddaughter' : 'Grandchild';
       else if (sig === 'down,down,down') label = target.gender === 'male' ? 'Great-Grandson' : target.gender === 'female' ? 'Great-Granddaughter' : 'Great-Grandchild';
-      else if (sig === 'up,up,down' || sig === 'up,up,down,spouse') label = target.gender === 'male' ? 'Uncle' : target.gender === 'female' ? 'Aunt' : 'Aunt / Uncle';
+      else if (sig === 'up,up,down' || sig === 'up,up,down,spouse') label = side + (target.gender === 'male' ? 'Uncle' : target.gender === 'female' ? 'Aunt' : 'Aunt / Uncle');
       else if (sig === 'up,down,down' || sig === 'spouse,up,down,down') label = target.gender === 'male' ? 'Nephew' : target.gender === 'female' ? 'Niece' : 'Niece / Nephew';
-      else if (sig === 'up,up,down,down') label = 'Cousin';
+      else if (sig === 'up,up,down,down') label = side + 'Cousin';
       else if (sig === 'spouse,up') label = target.gender === 'male' ? 'Father-in-law' : target.gender === 'female' ? 'Mother-in-law' : 'Parent-in-law';
       else if (sig === 'down,spouse') label = target.gender === 'male' ? 'Son-in-law' : target.gender === 'female' ? 'Daughter-in-law' : 'Child-in-law';
       else if (sig === 'up,down,spouse' || sig === 'spouse,up,down') label = target.gender === 'male' ? 'Brother-in-law' : target.gender === 'female' ? 'Sister-in-law' : 'Sibling-in-law';
@@ -2286,6 +2617,74 @@ function printTreePoster() {
     }, 120);
   };
 }
+function computeSuggestions() {
+  const members = state.tree?.members || [];
+  if (!members.length) return [];
+  const map = memberMap();
+  const list = [];
+  const coParentPairs = new Map();
+  for (const m of members) {
+    if (m.parentId && m.otherParentId) {
+      const pair = [m.parentId, m.otherParentId].sort();
+      const key = pair.join(':');
+      if (!coParentPairs.has(key)) coParentPairs.set(key, { a: map.get(pair[0]), b: map.get(pair[1]), count: 0 });
+      coParentPairs.get(key).count++;
+    }
+  }
+  for (const entry of coParentPairs.values()) {
+    if (entry.a && entry.b && !entry.a.spouseId && !entry.b.spouseId) {
+      list.push({
+        type: 'spouse',
+        title: entry.a.name + ' & ' + entry.b.name + ' share ' + entry.count + (entry.count === 1 ? ' child' : ' children'),
+        detail: 'Link them as spouses so they appear paired together on the tree.',
+        action: 'fix-spouse',
+        id: entry.a.id + ':' + entry.b.id,
+        btn: 'Link spouses'
+      });
+    }
+  }
+  if (members.length >= 2 && !activeMeId()) {
+    list.push({
+      type: 'me',
+      title: 'Pick “This is me” on your profile',
+      detail: 'Once set, every card on the tree shows how each relative is related to you.',
+      action: 'pick-me-prompt',
+      id: '',
+      btn: 'Choose now'
+    });
+  }
+  const missingBirth = members.filter(m => !m.birth);
+  if (missingBirth.length) {
+    list.push({
+      type: 'birth',
+      title: missingBirth.length + (missingBirth.length === 1 ? ' member is missing a birth date' : ' members are missing birth dates'),
+      detail: 'Add birth dates to unlock Birthday milestones and timeline ages (' + missingBirth.slice(0, 3).map(m => m.name).join(', ') + (missingBirth.length > 3 ? '…' : '') + ').',
+      action: 'edit',
+      id: missingBirth[0].id,
+      btn: 'Edit ' + missingBirth[0].name
+    });
+  }
+  const deceasedNoTribute = members.filter(m => m.death && !(m.tributes?.length));
+  if (state.user && deceasedNoTribute.length) {
+    list.push({
+      type: 'tribute',
+      title: 'Honor ' + deceasedNoTribute[0].name + ' with a tribute',
+      detail: 'Leave a loving memory or remembrance note for future generations.',
+      action: 'member',
+      id: deceasedNoTribute[0].id,
+      btn: 'Open profile'
+    });
+  }
+  return list;
+}
+function suggestionsModal() {
+  const items = computeSuggestions();
+  modal('Smart suggestions', items.length
+    ? '<p class="modal-intro">Quick ways to enrich and connect your family tree.</p><div class="suggestions-list">' +
+      items.map(s => '<div class="suggestion-card"><div><strong>' + esc(s.title) + '</strong><p>' + esc(s.detail) + '</p></div>' +
+        act(s.action, s.btn, 'spark', 'outline', s.id) + '</div>').join('') + '</div>'
+    : '<p class="modal-intro">Everything looks great! All co-parents are linked and profiles are complete.</p>');
+}
 function milestonesModal() {
   if (state.user && !isPremium()) {
     plans();
@@ -2296,7 +2695,7 @@ function milestonesModal() {
   const todayMid = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const items = [];
   for (const m of state.tree?.members || []) {
-    for (const [kind, iso] of [['Birthday', m.birth], ['Remembrance', m.death]]) {
+    for (const [kind, iso] of [['Birthday', m.birth], ['Anniversary', m.anniversary], ['Remembrance', m.death]]) {
       if (!iso || !/^\d{4}-\d\d-\d\d$/.test(iso)) continue;
       const [y, mo, d] = iso.split('-').map(Number);
       let next = Date.UTC(now.getUTCFullYear(), mo - 1, d);
@@ -2309,12 +2708,189 @@ function milestonesModal() {
     }
   }
   items.sort((a, b) => a.days - b.days);
-  modal('Birthdays & milestones', items.length
-    ? '<p class="modal-intro">Upcoming family dates over the next 90 days.</p><div class="modal-list">' +
-      items.map(it => '<button type="button" class="person-row milestone-row" data-action="open-member" data-id="' + esc(it.id) + '">' +
+  modal('Birthdays & milestones', (items.length
+    ? '<p class="modal-intro">Upcoming birthdays, wedding anniversaries, and remembrances over the next 90 days.</p><div class="modal-list">' +
+      items.map(it => '<div class="milestone-item-row">' +
+        '<button type="button" class="person-row milestone-row" data-action="member" data-id="' + esc(it.id) + '">' +
         '<span><strong>' + esc(it.name) + '</strong><small>' + esc(it.kind) + ' · ' + it.yrs + (it.yrs === 1 ? ' yr' : ' yrs') + '</small></span>' +
-        '<span class="milestone-badge">' + (it.days === 0 ? 'Today' : 'In ' + it.days + 'd') + '</span></button>').join('') + '</div>'
-    : '<p class="modal-intro">No birthdays or anniversaries in the next 90 days. Add birth dates to member profiles to see them here.</p>');
+        '<span class="milestone-badge">' + (it.days === 0 ? 'Today' : 'In ' + it.days + 'd') + '</span></button>' +
+        '<button type="button" class="button outline milestone-share-btn" data-action="milestone-card" data-id="' + esc(it.id + '|' + it.kind + '|' + it.yrs + '|' + it.date) + '">' + icon('share', 14) + '<span>Card</span></button>' +
+        '</div>').join('') + '</div>'
+    : '<p class="modal-intro">No birthdays, anniversaries, or remembrances in the next 90 days. Add dates to member profiles to see them here.</p>') +
+    (state.tree?.members?.length ? '<div class="form-actions">' + act('milestone-card', 'Share family tree WhatsApp card', 'share', 'outline', '__tree__|Family Tree|0|') + '</div>' : ''));
+}
+let lastMilestonePngBlob = null;
+function milestoneCardModal(spec) {
+  const [memberId, kind = 'Birthday', yrsRaw = '0', date = ''] = String(spec || '').split('|');
+  const member = memberId === '__tree__' ? null : memberMap().get(memberId);
+  const titleName = member ? member.name : (state.tree?.name || 'Our Family');
+  const yrs = Number(yrsRaw || 0);
+  const subtitle = member
+    ? (kind === 'Birthday' ? (yrs > 0 ? 'Turning ' + yrs + '!' : 'Birthday Celebration') :
+       kind === 'Anniversary' ? (yrs > 0 ? yrs + ' Years Together' : 'Wedding Anniversary') :
+       (yrs > 0 ? yrs + ' Years in Loving Memory' : 'In Loving Memory'))
+    : (state.tree?.members?.length || 0) + ' Family Members Preserved';
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext('2d');
+  const isMem = kind === 'Remembrance';
+  const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
+  grad.addColorStop(0, isMem ? '#26231e' : '#1f3d28');
+  grad.addColorStop(1, isMem ? '#3b3226' : '#326148');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1080, 1080);
+  ctx.strokeStyle = 'rgba(212, 175, 114, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(46, 46, 988, 988);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(64, 64, 952, 952);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e7c98f';
+  ctx.font = '700 28px system-ui, sans-serif';
+  ctx.fillText((kind || 'FAMILY MILESTONE').toUpperCase(), 540, 180);
+  ctx.fillStyle = '#f7f8f3';
+  ctx.font = '700 72px Georgia, serif';
+  const words = titleName.split(/\s+/);
+  let line = '', y = 370;
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > 820 && line) {
+      ctx.fillText(line, 540, y);
+      line = w;
+      y += 84;
+    } else line = test;
+  }
+  ctx.fillText(line, 540, y);
+  ctx.fillStyle = '#dfeae1';
+  ctx.font = '600 40px system-ui, sans-serif';
+  ctx.fillText(subtitle, 540, y + 96);
+  if (date) {
+    ctx.fillStyle = '#e7c98f';
+    ctx.font = '500 30px system-ui, sans-serif';
+    ctx.fillText(formatDate(date), 540, y + 165);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
+  ctx.font = '500 26px system-ui, sans-serif';
+  ctx.fillText((state.tree?.name || 'Aalayam Family Archive') + ' · aalayam.midhunmoorthiyedam.in', 540, 945);
+  const dataUrl = canvas.toDataURL('image/png');
+  canvas.toBlob(b => { lastMilestonePngBlob = b; }, 'image/png');
+  modal('WhatsApp Milestone Card', '<div class="wa-card-preview"><img src="' + dataUrl + '" alt="Milestone card preview"></div>' +
+    '<p class="modal-intro">Download or share this card directly to your family WhatsApp group.</p>' +
+    '<div class="form-actions">' +
+      '<a class="button outline" href="' + dataUrl + '" download="' + esc((titleName + '-' + kind).toLowerCase().replace(/[^a-z0-9]+/g, '-')) + '.png">Download PNG</a>' +
+      act('share-wa-card', 'Share to WhatsApp', 'share', 'primary', titleName + ' — ' + subtitle) +
+    '</div>');
+}
+async function collaboratorsModal() {
+  if (!state.user || !isTreeOwner()) return;
+  if (!isPremium()) {
+    plans();
+    toast('Co-Editor & Viewer collaboration requires Premium.');
+    return;
+  }
+  const data = await api('/api/trees/' + state.tree.id + '/collaborators');
+  const collabsHtml = data.collaborators.length
+    ? data.collaborators.map(c => '<div class="person-row collab-row"><span><strong>' + esc(c.name) + '</strong><small>' + esc(c.email) + ' · ' + esc(c.role) + '</small></span>' +
+        act('remove-collab', 'Remove', 'trash', 'danger', c.id) + '</div>').join('')
+    : '<p class="modal-intro">No collaborators yet. Invite family members below so they can edit or view this tree.</p>';
+  const invitesHtml = data.invites.length
+    ? '<section class="profile-section"><h3>Active invite links</h3><div class="modal-list">' +
+      data.invites.map(inv => {
+        const url = location.origin + '/#invite=' + encodeURIComponent(inv.token);
+        return '<div class="invite-row"><div><strong>' + esc(inv.role === 'editor' ? 'Co-Editor' : 'Viewer') + (inv.label ? ' · ' + esc(inv.label) : '') + '</strong>' +
+          '<input class="share-url" type="text" readonly value="' + esc(url) + '"></div>' +
+          '<div class="form-actions">' + act('copy-text', 'Copy link', 'share', 'outline', url) + act('revoke-invite', 'Revoke', 'trash', 'danger', inv.token) + '</div></div>';
+      }).join('') + '</div></section>'
+    : '';
+  modal('Family collaborators', '<p class="modal-intro">Invite a spouse, sibling, or cousin as a <strong>Co-Editor</strong> to add relatives together, or as a <strong>Viewer</strong>.</p>' +
+    form('create-invite', state.tree.id,
+      '<div class="form-pair"><label>Role' + uiSelect('role', [{ value: 'editor', label: 'Co-Editor (can add & edit)' }, { value: 'viewer', label: 'Viewer (read-only)' }], 'editor', { searchable: false }) + '</label>' +
+      input('Label (optional)', 'label', '', { max: 80, placeholder: 'e.g. For Cousins' }) + '</div>',
+      'Create invite link') +
+    '<section class="profile-section"><h3>Current members with access</h3><div class="modal-list">' + collabsHtml + '</div></section>' +
+    invitesHtml);
+}
+async function claimsReviewModal() {
+  if (!state.user || !isTreeOwner()) return;
+  const { claims } = await api('/api/trees/' + state.tree.id + '/claims');
+  modal('Pending profile updates', claims.length
+    ? '<p class="modal-intro">Review updates submitted by relatives via Claim &amp; Update links.</p><div class="claims-list">' +
+      claims.map(c => {
+        const summary = Object.entries(c.fields || {}).filter(([, v]) => v).map(([k, v]) => k + ': ' + v).join(' · ');
+        return '<div class="claim-review-card"><strong>' + esc(c.currentName) + '</strong>' +
+          '<small>Submitted by ' + esc(c.submittedBy) + (c.hasPhoto ? ' · Includes new photo' : '') + '</small>' +
+          '<p>' + esc(summary || 'No text changes') + '</p>' +
+          '<div class="form-actions">' + act('approve-claim', 'Approve & publish', 'check', 'primary', c.id) + act('reject-claim', 'Reject', 'close', 'danger', c.id) + '</div></div>';
+      }).join('') + '</div>'
+    : '<p class="modal-intro">No pending relative updates to review.</p>');
+}
+async function mergeTreeModal() {
+  if (!state.user || !canEditTree()) return;
+  if (!isPremium()) {
+    plans();
+    toast('Tree Merging requires Premium.');
+    return;
+  }
+  const others = (state.trees || []).filter(t => t.id !== state.tree?.id);
+  if (!others.length) { toast('Create or join a second tree first to merge branches.'); return; }
+  const sourceItems = others.map(t => ({ value: t.id, label: t.name }));
+  const targetMembers = [{ value: '', label: 'None (keep as separate root branch)' }, ...(state.tree?.members || []).map(m => ({ value: m.id, label: m.name }))];
+  const relItems = [
+    { value: 'spouse', label: 'Spouse of target member' },
+    { value: 'parent', label: 'Parent of target member' },
+    { value: 'child', label: 'Child of target member' }
+  ];
+  modal('Merge another tree', '<p class="modal-intro">Copy all members and relationships from another tree into <strong>' + esc(state.tree.name) + '</strong> without re-entering anyone.</p>' +
+    form('merge-tree', state.tree.id,
+      '<label>Source tree to import from' + uiSelect('sourceTreeId', sourceItems, others[0].id, { id: 'merge-src-tree' }) + '</label>' +
+      '<label>Person in source tree to link (optional)' + uiSelect('bridgeSourceMemberId', [{ value: '', label: 'Loading members…' }], '', { id: 'merge-src-member' }) + '</label>' +
+      '<label>Connect to member in this tree' + uiSelect('bridgeTargetMemberId', targetMembers, '', { id: 'merge-dst-member' }) + '</label>' +
+      '<label>Relationship' + uiSelect('relation', relItems, 'spouse', { searchable: false }) + '</label>',
+      'Merge into this tree'));
+  const loadSourceMembers = async srcId => {
+    const src = await api('/api/trees/' + srcId, 'GET', undefined, { silent: true });
+    const wrap = dialog.querySelector('#merge-src-member')?.closest('.ui-select');
+    if (!wrap) return;
+    const opts = [{ value: '', label: 'None (keep separate)' }, ...src.members.map(m => ({ value: m.id, label: m.name }))];
+    wrap.outerHTML = uiSelect('bridgeSourceMemberId', opts, '', { id: 'merge-src-member' });
+  };
+  loadSourceMembers(others[0].id).catch(() => {});
+  dialog.querySelector('#merge-src-tree')?.addEventListener('change', e => loadSourceMembers(e.target.value).catch(() => {}));
+}
+async function inviteLandingModal(token) {
+  const info = await api('/api/invite/' + encodeURIComponent(token));
+  if (!state.user) {
+    sessionStorage.setItem('kinfolk_pending_invite', token);
+    modal('Family tree invitation', '<p class="modal-intro"><strong>' + esc(info.ownerName) + '</strong> invited you as a <strong>' +
+      esc(info.role === 'editor' ? 'Co-Editor' : 'Viewer') + '</strong> to <strong>' + esc(info.treeName) + '</strong>.</p>' +
+      '<div class="form-actions">' + act('otp-name', 'Sign up / Sign in to join', 'arrow', 'primary') + act('login', t('signIn'), '', 'outline') + '</div>');
+    return;
+  }
+  const accepted = await api('/api/invite/' + encodeURIComponent(token) + '/accept', 'POST');
+  sessionStorage.removeItem('kinfolk_pending_invite');
+  await loadAccount(accepted.treeId);
+  toast('Joined ' + info.treeName + ' as ' + accepted.role + '!');
+}
+async function claimLandingModal(token) {
+  const data = await api('/api/claim/' + encodeURIComponent(token));
+  const m = data.member;
+  const genderItems = [{ value: '', label: t('unspecified') }, { value: 'male', label: t('male') }, { value: 'female', label: t('female') }, { value: 'other', label: t('other') }];
+  modal('Update your profile · ' + data.treeName, '<p class="modal-intro">Fill in or update your own details below. The family tree owner will review and publish your update.</p>' +
+    form('claim-submit', token,
+      input(t('fullName'), 'name', m.name, { max: 120, required: true }) +
+      '<div class="form-pair">' + input(t('birthDate'), 'birth', m.birth, { type: 'date' }) +
+      '<label>' + t('gender') + uiSelect('gender', genderItems, m.gender || '') + '</label></div>' +
+      '<div class="form-pair">' + input(t('anniversaryLabel'), 'anniversary', m.anniversary, { type: 'date' }) +
+      input(t('nakshatraLabel'), 'nakshatra', m.nakshatra, { max: 60 }) + '</div>' +
+      '<div class="form-pair">' + input(t('houseNameLabel'), 'houseName', m.houseName, { max: 120 }) +
+      input(t('occupationLabel'), 'occupation', m.occupation, { max: 100 }) + '</div>' +
+      '<div class="form-pair">' + input(t('phoneLabel'), 'phone', m.phone, { type: 'tel', max: 40 }) +
+      input(t('addressLabel'), 'address', m.address, { max: 500 }) + '</div>' +
+      '<label>Profile photo (optional)<input type="file" name="photo" accept="image/*"></label>' +
+      '<label>' + t('notesLabel') + '<textarea name="note" maxlength="3000" rows="3">' + esc(m.note) + '</textarea></label>',
+      'Submit profile update'));
 }
 function shareTreeModal() {
   if (!state.user) {
@@ -2483,16 +3059,219 @@ const actions = {
   },
   'rename-tree'() { treeForm(true); },
   'tree-options'() {
+    const owner = isTreeOwner();
+    const editable = canEditTree();
     const tools = act('find-relation', 'Relationship finder', 'search', 'outline') +
+      act('suggestions', 'Smart suggestions', 'spark', 'outline') +
       act('milestones', 'Birthdays & milestones', 'calendar', 'outline') +
       act('print-tree', 'Print / Save PDF poster', 'print', 'outline') +
-      ((state.user || isDraft()) && !state.sharedMode ? act('share-tree', 'Share read-only link', 'share', 'outline') : '');
+      ((state.user || isDraft()) && !state.sharedMode && owner ? act('share-tree', 'Share read-only link', 'share', 'outline') : '') +
+      (state.user && !state.sharedMode && owner ? act('manage-collabs', 'Invite collaborators', 'users', 'outline') : '') +
+      (state.user && !state.sharedMode && owner ? act('review-claims', 'Pending updates' + (state.tree?.pendingClaimsCount ? ' (' + state.tree.pendingClaimsCount + ')' : ''), 'check', 'outline') : '') +
+      (state.user && !state.sharedMode && editable && (state.trees?.length || 0) > 1 ? act('merge-tree', 'Merge another tree', 'merge', 'outline') : '');
     modal('Tree options', '<div class="form-actions">' + tools +
       (state.user && !state.sharedMode
-        ? act('rename-tree', 'Rename tree', 'pencil', 'outline') + act('confirm-tree', 'Delete tree', 'trash', 'danger', state.tree.id)
+        ? (owner ? act('rename-tree', 'Rename tree', 'pencil', 'outline') + act('confirm-tree', 'Delete tree', 'trash', 'danger', state.tree.id) : '')
         : isDraft()
           ? act('rename-tree', 'Rename tree', 'pencil', 'outline') + act('save-account', t('saveAndSync'), 'arrow', 'primary') + act('confirm-tree', 'Clear draft', 'trash', 'danger', state.tree.id)
           : act('register', 'Start your own tree', 'plus', 'primary')) + '</div>');
+  },
+  'tree-mode'(button) {
+    const mode = button.dataset.id || 'tree';
+    if (state.user && (mode === 'fan' || mode === 'map') && !isAdFree()) {
+      plans();
+      toast('Fan Chart & Family Map views require Heritage Pack or Premium.');
+      return;
+    }
+    state.treeMode = mode;
+    drawTree();
+  },
+  suggestions: suggestionsModal,
+  'pick-me-prompt'() {
+    const members = state.tree?.members || [];
+    if (!members.length) return;
+    modal('Who are you in this tree?', '<p class="modal-intro">Choose your profile so every card shows your exact relationship.</p><div class="modal-list">' +
+      members.map(m => '<button type="button" class="person-row" data-action="set-me" data-id="' + esc(m.id) + '">' + avatar(m, 'small') +
+        '<span><strong>' + esc(m.name) + '</strong></span>' + icon('chevron', 16) + '</button>').join('') + '</div>');
+  },
+  async 'set-me'(button) {
+    const id = button.dataset.id;
+    const nextId = activeMeId() === id ? null : id;
+    if (state.user && !state.sharedMode) {
+      await api('/api/trees/' + state.tree.id + '/me', 'PATCH', { memberId: nextId || '' });
+      state.tree.meMemberId = nextId;
+    } else {
+      const key = 'kinfolk_me_' + (state.tree?.id || 'demo');
+      if (nextId) localStorage.setItem(key, nextId);
+      else localStorage.removeItem(key);
+    }
+    if (dialog.open) dialog.close();
+    layout();
+    toast(nextId ? 'Relationship perspective updated!' : 'Perspective cleared.');
+  },
+  'focus-pedigree'(button) {
+    state.focusMemberId = button.dataset.id;
+    state.treeMode = 'pedigree';
+    if (dialog.open) dialog.close();
+    layout();
+  },
+  async 'fix-spouse'(button) {
+    const [aId, bId] = String(button.dataset.id || '').split(':');
+    const a = memberMap().get(aId);
+    const b = memberMap().get(bId);
+    if (!a || !b) return;
+    if (isDraft()) {
+      const draft = loadDraft();
+      draftSyncSpouse(draft.members, aId, bId);
+      saveDraft(draft);
+      state.tree = loadDraft();
+    } else {
+      await api('/api/members/' + aId, 'PATCH', { ...a, spouseId: bId });
+      await loadTree(state.tree.id);
+    }
+    suggestionsModal();
+    toast(a.name + ' & ' + b.name + ' linked as spouses.');
+  },
+  'milestone-card'(button) { milestoneCardModal(button.dataset.id); },
+  async 'share-wa-card'(button) {
+    const text = (button.dataset.id || 'Aalayam Family Milestone') + ' — https://aalayam.midhunmoorthiyedam.in';
+    if (lastMilestonePngBlob && navigator.canShare) {
+      try {
+        const file = new File([lastMilestonePngBlob], 'aalayam-milestone.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Aalayam Family Tree', text });
+          return;
+        }
+      } catch {}
+    }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  },
+  'manage-collabs': collaboratorsModal,
+  'review-claims': claimsReviewModal,
+  'merge-tree': mergeTreeModal,
+  async 'copy-text'(button) {
+    await navigator.clipboard?.writeText(button.dataset.id || '').catch(() => {});
+    toast('Copied to clipboard.');
+  },
+  async 'revoke-invite'(button) {
+    await api('/api/trees/' + state.tree.id + '/invites/' + encodeURIComponent(button.dataset.id), 'DELETE');
+    collaboratorsModal();
+    toast('Invite link revoked.');
+  },
+  async 'remove-collab'(button) {
+    await api('/api/trees/' + state.tree.id + '/collaborators/' + encodeURIComponent(button.dataset.id), 'DELETE');
+    collaboratorsModal();
+    toast('Collaborator removed.');
+  },
+  async 'claim-link'(button) {
+    if (state.user && !isAdFree()) {
+      plans();
+      toast('Claim & Update profile links require Heritage Pack or Premium.');
+      return;
+    }
+    const member = memberMap().get(button.dataset.id);
+    const { token } = await api('/api/members/' + button.dataset.id + '/claim-link', 'POST');
+    const url = location.origin + '/#claim=' + encodeURIComponent(token);
+    modal('Profile update link', '<p class="modal-intro">Send this one-time link to <strong>' + esc(member?.name || 'your relative') +
+      '</strong> so they can update their own birthday, contact, cultural details, and photo for your approval.</p>' +
+      '<input class="share-url" type="text" readonly value="' + esc(url) + '">' +
+      '<div class="form-actions">' + act('copy-text', 'Copy link', 'share', 'primary', url) +
+      '<a class="button outline" href="https://wa.me/?text=' + encodeURIComponent('Hi! Please update your profile on our family tree here: ' + url) + '" target="_blank" rel="noopener">Send via WhatsApp</a>' +
+      act('member', 'Back to profile', 'users', 'outline', button.dataset.id) + '</div>');
+  },
+  async 'approve-claim'(button) {
+    await api('/api/claims/' + button.dataset.id + '/resolve', 'POST', { action: 'approve' });
+    await loadTree(state.tree.id);
+    claimsReviewModal();
+    toast('Profile update published.');
+  },
+  async 'reject-claim'(button) {
+    await api('/api/claims/' + button.dataset.id + '/resolve', 'POST', { action: 'reject' });
+    await loadTree(state.tree.id);
+    claimsReviewModal();
+    toast('Update dismissed.');
+  },
+  'view-memory'(button) {
+    const [memberId, memId] = button.dataset.id.split(':');
+    const member = memberMap().get(memberId);
+    const mem = member?.memories?.find(m => m.id === memId);
+    if (!mem) return;
+    modal(member.name + (mem.year ? ' · ' + mem.year : ''), '<img class="photo-large" src="' + esc(mem.url) + '" alt="' + esc(mem.caption || member.name) + '">' +
+      (mem.caption ? '<p class="modal-intro" style="margin-top:10px">' + esc(mem.caption) + '</p>' : '') +
+      '<div class="form-actions">' + act('member', 'Back to profile', 'users', 'outline', memberId) + '</div>');
+  },
+  async 'delete-memory'(button) {
+    const [memberId, memId] = button.dataset.id.split(':');
+    await api('/api/memories/' + memId, 'DELETE');
+    await loadTree(state.tree.id);
+    memberDialog(memberId);
+    toast('Memory removed.');
+  },
+  async 'delete-voice'(button) {
+    const [memberId, voiceId] = button.dataset.id.split(':');
+    await api('/api/voices/' + voiceId, 'DELETE');
+    await loadTree(state.tree.id);
+    memberDialog(memberId);
+    toast('Voice story removed.');
+  },
+  async 'delete-tribute'(button) {
+    const [memberId, tribId] = button.dataset.id.split(':');
+    await api('/api/tributes/' + tribId, 'DELETE');
+    await loadTree(state.tree.id);
+    memberDialog(memberId);
+    toast('Tribute removed.');
+  },
+  async 'toggle-record'(button) {
+    const statusEl = dialog.querySelector('#voice-rec-status');
+    const previewEl = dialog.querySelector('#voice-preview');
+    const saveBtn = dialog.querySelector('#voice-save-btn');
+    if (activeRecorder && activeRecorder.state === 'recording') {
+      activeRecorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      toast('Microphone recording is not supported in this browser — use Upload audio instead.');
+      return;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    recordedAudioBlob = null;
+    recordStart = Date.now();
+    activeRecorder = new MediaRecorder(stream);
+    activeRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    activeRecorder.onstop = () => {
+      clearInterval(recordTimer);
+      recordTimer = null;
+      stream.getTracks().forEach(t => t.stop());
+      const mime = activeRecorder?.mimeType || 'audio/webm';
+      recordedAudioBlob = new Blob(chunks, { type: mime });
+      const dur = Math.max(1, Math.round((Date.now() - recordStart) / 1000));
+      recordedAudioBlob._durationSec = dur;
+      if (previewEl) { previewEl.src = URL.createObjectURL(recordedAudioBlob); previewEl.hidden = false; }
+      if (saveBtn) saveBtn.hidden = false;
+      if (statusEl) statusEl.textContent = 'Recorded ' + dur + 's · Ready to save';
+      button.querySelector('span').textContent = 'Record again';
+    };
+    activeRecorder.start();
+    button.querySelector('span').textContent = 'Stop recording';
+    if (saveBtn) saveBtn.hidden = true;
+    recordTimer = setInterval(() => {
+      const sec = Math.floor((Date.now() - recordStart) / 1000);
+      if (statusEl) statusEl.textContent = 'Recording… ' + sec + 's / 60s';
+      if (sec >= 60 && activeRecorder?.state === 'recording') activeRecorder.stop();
+    }, 500);
+  },
+  async 'save-recorded-voice'(button) {
+    const memberId = button.dataset.id;
+    if (!recordedAudioBlob) { toast('Record or choose an audio file first.'); return; }
+    if (recordedAudioBlob.size > 2 * 1024 * 1024) { toast('Audio clip exceeds 2 MB limit.'); return; }
+    const title = (dialog.querySelector('#voice-title-input')?.value || '').trim() || 'Voice story';
+    const dur = recordedAudioBlob._durationSec || 0;
+    await api('/api/members/' + memberId + '/voices?title=' + encodeURIComponent(title) + '&duration=' + dur, 'POST', recordedAudioBlob);
+    recordedAudioBlob = null;
+    await loadTree(state.tree.id);
+    memberDialog(memberId);
+    toast('Voice story saved!');
   },
   'find-relation': findRelationModal,
   'print-tree': printTreePoster,
@@ -2802,11 +3581,19 @@ async function submit(type, id, input, message) {
         death,
         address: String(input.address || '').trim().slice(0, 500),
         note: String(input.note || '').trim().slice(0, 3000),
+        houseName: String(input.houseName || '').trim().slice(0, 120),
+        anniversary: String(input.anniversary || '').trim(),
+        nakshatra: String(input.nakshatra || '').trim().slice(0, 60),
+        occupation: String(input.occupation || '').trim().slice(0, 100),
+        phone: String(input.phone || '').trim().slice(0, 40),
         parentId,
         otherParentId,
         spouseId,
         gender: String(input.gender || '').toLowerCase(),
-        photos: []
+        photos: [],
+        memories: [],
+        voices: [],
+        tributes: []
       };
       if (id) {
         const idx = draft.members.findIndex(m => m.id === id);
@@ -2918,6 +3705,46 @@ async function submit(type, id, input, message) {
     await loadTree(state.tree.id);
     memberDialog(memberId);
     toast('Photo deleted.');
+  } else if (type === 'add-memory') {
+    const file = input.photo instanceof File && input.photo.size > 0 ? input.photo : null;
+    if (!file) throw new Error('Choose a photo to add.');
+    message.textContent = 'Uploading memory…';
+    const qs = 'caption=' + encodeURIComponent(String(input.caption || '').trim()) + '&year=' + encodeURIComponent(String(input.year || '').trim());
+    await api('/api/members/' + id + '/memories?' + qs, 'POST', await jpeg(file));
+    await loadTree(state.tree.id);
+    memberDialog(id);
+    toast('Added to memory album.');
+  } else if (type === 'add-tribute') {
+    await api('/api/members/' + id + '/tributes', 'POST', { message: input.message });
+    await loadTree(state.tree.id);
+    memberDialog(id);
+    toast('Tribute posted.');
+  } else if (type === 'create-invite') {
+    await api('/api/trees/' + id + '/invites', 'POST', input);
+    await collaboratorsModal();
+    toast('Invite link created.');
+  } else if (type === 'merge-tree') {
+    await api('/api/trees/' + id + '/merge', 'POST', input);
+    dialog.close();
+    await loadTree(id, true);
+    toast('Trees merged successfully!');
+  } else if (type === 'claim-submit') {
+    const { photo, ...rest } = input;
+    let photoBase64 = '';
+    if (photo instanceof File && photo.size > 0) {
+      message.textContent = 'Preparing photo…';
+      const blob = await jpeg(photo);
+      photoBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read photo.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+    const res = await api('/api/claim/' + encodeURIComponent(id), 'POST', { ...rest, photoBase64 });
+    modal('Profile update submitted', '<p class="modal-intro">' + esc(res.message) + '</p>' +
+      '<div class="form-actions">' + act('close', 'Done', 'check', 'primary') + '</div>');
+    toast('Submitted for owner review!');
   }
 }
 document.addEventListener('submit', async event => {
@@ -2970,6 +3797,18 @@ async function routeLink() {
     } catch (error) {
       toast(error.message);
     }
+    return;
+  }
+  if (value.startsWith('invite=')) {
+    const invToken = value.slice(7);
+    history.replaceState(null, '', cleanUrl());
+    if (invToken) await inviteLandingModal(invToken);
+    return;
+  }
+  if (value.startsWith('claim=')) {
+    const claimToken = value.slice(6);
+    history.replaceState(null, '', cleanUrl());
+    if (claimToken) await claimLandingModal(claimToken);
     return;
   }
   if (!/^(verify=|reset=|plans$|billing-success$)/.test(value)) return;
@@ -3188,6 +4027,23 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeSelects();
 });
 document.addEventListener('change', event => {
+  if (event.target.id === 'voice-file-input') {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      event.target.value = '';
+      toast('Audio file must be 2 MB or smaller.');
+      return;
+    }
+    recordedAudioBlob = file;
+    const previewEl = dialog.querySelector('#voice-preview');
+    const saveBtn = dialog.querySelector('#voice-save-btn');
+    const statusEl = dialog.querySelector('#voice-rec-status');
+    if (previewEl) { previewEl.src = URL.createObjectURL(file); previewEl.hidden = false; }
+    if (saveBtn) saveBtn.hidden = false;
+    if (statusEl) statusEl.textContent = file.name + ' · Ready to save';
+    return;
+  }
   if (event.target.type !== 'file') return;
   const file = event.target.files?.[0];
   const picker = event.target.closest('.form-photo-picker');

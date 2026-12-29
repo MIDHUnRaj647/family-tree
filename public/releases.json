@@ -1,0 +1,239 @@
+{
+  "appName": "Aalayam - The family tree",
+  "latestVersion": "1.4.2",
+  "releases": [
+    {
+      "version": "1.4.2",
+      "date": "2026-12-29",
+      "tag": "Plans & Entitlements",
+      "summary": "Expanded Heritage Pack (₹99 one-time) and Premium (₹99/mo) across all plan cards, feature modals, sidebar, and server enforcement.",
+      "sections": [
+        {
+          "title": "Heritage Pack & Premium Updates",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Heritage Pack (₹99 one-time): Now includes Multi-Photo Memory Albums (up to 50/tree), Fan Chart & Family Map views, and Claim & Update Profile links alongside 5 trees, 100 members, 50 profile photos/tree, Relationship Finder, Printable Poster, and Ad-free experience."
+            },
+            {
+              "badge": "New",
+              "text": "Premium (₹99/mo): Now includes Co-Editor & Viewer Invites, 60-second Elder Voice Stories, Tree Merging / Branch Linking, and WhatsApp-Ready Milestone Cards alongside unlimited trees, members, photos, albums, Share Links, Milestones feed, and watermark-free PDFs."
+            },
+            {
+              "badge": "Improved",
+              "text": "Synced all plan cards, landing feature grid, feature detail modals, sidebar upgrade card, plan activation screen, and backend API gates."
+            },
+            {
+              "badge": "Fix",
+              "text": "Moved What’s New page styles and script to external static assets so release notes load and style properly under the strict Content Security Policy."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.4.1",
+      "date": "2026-12-29",
+      "tag": "UX Polish",
+      "summary": "Consolidated member profile sign-in gates into a single clean collective unlock card.",
+      "sections": [
+        {
+          "title": "Profile & Gate Improvements",
+          "items": [
+            {
+              "badge": "Improved",
+              "text": "Collective Sign-In Gate on Member Profiles: Combined Profile Photos, Memory Albums, Elder Voice Stories, and Tributes under one unified blurred preview and single Sign in to unlock all action."
+            },
+            {
+              "badge": "Fix",
+              "text": "Adjusted compact sign-in overlay minimum height so badge, copy, and CTA button never clip."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-12-29",
+      "tag": "Major Feature Release",
+      "summary": "Family collaboration, claim-and-update links, cultural & rich family profiles, elder voice stories, multi-photo memory albums, remembrance tributes, smarter tree views, and WhatsApp milestone cards.",
+      "sections": [
+        {
+          "title": "Family Collaboration & Participation",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Co-Editor & Viewer Invite Links: Tree owners can generate role-based invite links (#invite=...) so spouses, siblings, or cousins can help build or view the tree together."
+            },
+            {
+              "badge": "New",
+              "text": "Claim & Update My Profile Links: Generate one-time #claim=... links for relatives to submit their own birthday, cultural details, bio, and profile photo for owner approval before publishing."
+            },
+            {
+              "badge": "New",
+              "text": "Tree Merging / Branch Linking: Import all members and relationships from another tree into the active tree and optionally bridge them via spouse, parent, or child connections."
+            }
+          ]
+        },
+        {
+          "title": "Cultural & Rich Family Profiles",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Heritage & Cultural Fields: Added Ancestral House / Tharavadu / Village, Wedding Anniversary, Birth Star / Nakshatra, Occupation, and Phone / WhatsApp (masked in public read-only shares)."
+            },
+            {
+              "badge": "New",
+              "text": "Multi-Photo Memory Albums: Upload multiple family reunion, wedding, and scanned heritage photos per member with captions and years."
+            },
+            {
+              "badge": "New",
+              "text": "Elder Voice Stories: Record up to 60-second audio stories directly from the browser microphone or upload audio clips for inline playback on member profiles."
+            },
+            {
+              "badge": "New",
+              "text": "Remembrance & Tribute Mode: Added warm memorial framing on deceased elder cards, remembrance anniversary tracking, and a Tributes & Remembrances board on profiles."
+            }
+          ]
+        },
+        {
+          "title": "Smarter Tree Views & Discovery",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Set as Me Perspective Mode: Pick yourself in the tree to see exact paternal/maternal relationship badges (e.g., Paternal Uncle, Maternal Grandmother, Cousin) on every member card."
+            },
+            {
+              "badge": "New",
+              "text": "Pedigree, Fan Chart & Family Map Views: Switch seamlessly between Descendant Tree, 4-generation horizontal Pedigree, radial SVG Fan Chart, and geographic Family Map clusters."
+            },
+            {
+              "badge": "New",
+              "text": "Smart Suggestions: Automatically detects unlinked co-parents (with 1-click spouse linking), missing birth dates, missing Set-as-Me selection, and deceased elders ready for tributes."
+            },
+            {
+              "badge": "New",
+              "text": "WhatsApp-Ready Milestone Cards: Generate 1080×1080 PNG keepsake cards for birthdays, wedding anniversaries, remembrances, and family trees with direct Download & WhatsApp Share."
+            },
+            {
+              "badge": "New",
+              "text": "Dedicated Release History Page (/updates.html): Tracks every version, feature, and modification."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-12-29",
+      "tag": "Onboarding & Auth",
+      "summary": "Smoother passwordless Email OTP onboarding, 3-step sign-up wizard, Guest Draft Mode, and blurred sign-in gates.",
+      "sections": [
+        {
+          "title": "Onboarding, Guest Draft & Auth",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Guest Draft Mode: Visitors can click Create your family tree and start adding up to 5 family members in localStorage immediately without logging in, with automatic 2-pass tree import after sign-in."
+            },
+            {
+              "badge": "New",
+              "text": "3-Step Email OTP Sign-Up: Streamlined registration into 1. Name -> 2. Email -> 3. 6-digit Email OTP Verification powered by Resend, plus 2-step OTP sign-in for returning users."
+            },
+            {
+              "badge": "Improved",
+              "text": "Simplified First-Member Form & Quick Relative Buttons: First member asks only Name + Gender, and member profiles feature direct + Parent, + Spouse, + Child, and + Sibling buttons."
+            },
+            {
+              "badge": "Improved",
+              "text": "Blurred Sign-In Gate Overlays: Sign-in-only features (profile photos, 6th member, print poster, share links, multiple trees, albums, voice stories) display a frosted blurred preview with a Sign in to unlock CTA."
+            },
+            {
+              "badge": "Improved",
+              "text": "Postgres BIGINT Cooldown Fix: Normalized timestamp arithmetic in server.mjs for Neon PostgreSQL compatibility."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-28",
+      "tag": "Plans & Discovery",
+      "summary": "Printable family tree PDF posters, Relationship Finder, Birthdays & Milestones, Read-Only Share Links, and ₹99 Heritage Pack.",
+      "sections": [
+        {
+          "title": "Discovery, Sharing & Billing",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Relationship Finder: Traces the shortest lineage path between any two members in the tree."
+            },
+            {
+              "badge": "New",
+              "text": "Printable Family Tree Poster: Vector SVG print/PDF poster layout with Heritage watermark on free plans and watermark-free output on Premium."
+            },
+            {
+              "badge": "New",
+              "text": "Read-Only Share Links (#share=...): Private view-only links for elders and relatives without requiring sign-up."
+            },
+            {
+              "badge": "New",
+              "text": "Razorpay ₹99 Heritage Pack (one-time) & ₹99/mo Premium plans alongside optional Stripe billing and mobile AdMob / web AdSense support."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-20",
+      "tag": "Multilingual & Mobile",
+      "summary": "English, Malayalam, and Hindi localization, light/dark themes, Google OAuth, and Capacitor Android/iOS support.",
+      "sections": [
+        {
+          "title": "Platform & Localization",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Multilingual UI & SSR routes (/ml, /hi) for English, മലയാളം, and हिन्दी."
+            },
+            {
+              "badge": "New",
+              "text": "PostgreSQL (Neon) and SQLite dual database adapter in db.mjs."
+            },
+            {
+              "badge": "New",
+              "text": "Capacitor native wrappers for Android & iOS, PWA manifest, and network-first Service Worker."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-15",
+      "tag": "Initial Launch",
+      "summary": "Core private family tree builder with interactive branch expansion, spouse pairing, member directory, and profile photos.",
+      "sections": [
+        {
+          "title": "Core Family Tree",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Interactive SVG-connected family tree canvas with zoom, pan, fit-to-view, and expand/collapse branches."
+            },
+            {
+              "badge": "New",
+              "text": "Member profiles with JPEG photo cropping/compression, birth/death dates, addresses, and life notes."
+            },
+            {
+              "badge": "New",
+              "text": "Interactive sample family preview (The Bennett Family) and searchable member directory."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -75,6 +75,7 @@ function buildSchema(client) {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       share_token TEXT,
+      me_member_id TEXT,
       created_at ${int64} NOT NULL
     );
     CREATE TABLE IF NOT EXISTS members (
@@ -89,6 +90,11 @@ function buildSchema(client) {
       other_parent_id TEXT REFERENCES members(id) ON DELETE SET NULL,
       spouse_id TEXT REFERENCES members(id) ON DELETE SET NULL,
       gender TEXT NOT NULL DEFAULT '',
+      house_name TEXT NOT NULL DEFAULT '',
+      anniversary TEXT NOT NULL DEFAULT '',
+      nakshatra TEXT NOT NULL DEFAULT '',
+      occupation TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
       created_at ${int64} NOT NULL
     );
     CREATE TABLE IF NOT EXISTS photos (
@@ -97,10 +103,78 @@ function buildSchema(client) {
       created_at ${int64} NOT NULL,
       bytes ${binary} NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS tree_invites (
+      token TEXT PRIMARY KEY,
+      tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'viewer',
+      label TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at ${int64} NOT NULL,
+      expires ${int64} NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS tree_collaborators (
+      tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'viewer',
+      me_member_id TEXT,
+      created_at ${int64} NOT NULL,
+      PRIMARY KEY (tree_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS claim_links (
+      token TEXT PRIMARY KEY,
+      tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+      member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at ${int64} NOT NULL,
+      expires ${int64} NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS profile_claims (
+      id TEXT PRIMARY KEY,
+      tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+      member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+      submitted_by TEXT NOT NULL DEFAULT '',
+      payload TEXT NOT NULL,
+      photo_bytes ${binary},
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at ${int64} NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS memories (
+      id TEXT PRIMARY KEY,
+      tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+      member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+      caption TEXT NOT NULL DEFAULT '',
+      year TEXT NOT NULL DEFAULT '',
+      created_at ${int64} NOT NULL,
+      bytes ${binary} NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS voice_stories (
+      id TEXT PRIMARY KEY,
+      tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+      member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+      title TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL,
+      duration_sec INTEGER NOT NULL DEFAULT 0,
+      created_at ${int64} NOT NULL,
+      bytes ${binary} NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS tributes (
+      id TEXT PRIMARY KEY,
+      tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
+      member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+      author_name TEXT NOT NULL,
+      author_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      message TEXT NOT NULL,
+      created_at ${int64} NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS tree_owner ON trees(user_id);
     CREATE INDEX IF NOT EXISTS member_tree ON members(tree_id);
     CREATE INDEX IF NOT EXISTS photo_member ON photos(member_id);
     CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS collab_user ON tree_collaborators(user_id);
+    CREATE INDEX IF NOT EXISTS claim_tree ON profile_claims(tree_id, status);
+    CREATE INDEX IF NOT EXISTS memory_member ON memories(member_id);
+    CREATE INDEX IF NOT EXISTS voice_member ON voice_stories(member_id);
+    CREATE INDEX IF NOT EXISTS tribute_member ON tributes(member_id);
     CREATE TABLE IF NOT EXISTS rate_limits (
       key TEXT PRIMARY KEY,
       hits INTEGER NOT NULL,
@@ -165,8 +239,14 @@ export async function createDatabase(env = process.env) {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS has_pack INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS razorpay_subscription_id TEXT;
       ALTER TABLE trees ADD COLUMN IF NOT EXISTS share_token TEXT UNIQUE;
+      ALTER TABLE trees ADD COLUMN IF NOT EXISTS me_member_id TEXT;
       ALTER TABLE members ADD COLUMN IF NOT EXISTS spouse_id TEXT REFERENCES members(id) ON DELETE SET NULL;
       ALTER TABLE members ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
+      ALTER TABLE members ADD COLUMN IF NOT EXISTS house_name TEXT NOT NULL DEFAULT '';
+      ALTER TABLE members ADD COLUMN IF NOT EXISTS anniversary TEXT NOT NULL DEFAULT '';
+      ALTER TABLE members ADD COLUMN IF NOT EXISTS nakshatra TEXT NOT NULL DEFAULT '';
+      ALTER TABLE members ADD COLUMN IF NOT EXISTS occupation TEXT NOT NULL DEFAULT '';
+      ALTER TABLE members ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
     `);
 
     return {
@@ -224,12 +304,20 @@ export async function createDatabase(env = process.env) {
     sqlite.exec('ALTER TABLE trees ADD COLUMN share_token TEXT');
     sqlite.exec('CREATE UNIQUE INDEX IF NOT EXISTS tree_share_token ON trees(share_token) WHERE share_token IS NOT NULL');
   }
+  if (!treeCols.has('me_member_id')) {
+    sqlite.exec('ALTER TABLE trees ADD COLUMN me_member_id TEXT');
+  }
   const memberCols = new Set(sqlite.prepare('PRAGMA table_info(members)').all().map(col => col.name));
   if (!memberCols.has('spouse_id')) {
     sqlite.exec('ALTER TABLE members ADD COLUMN spouse_id TEXT REFERENCES members(id) ON DELETE SET NULL');
   }
   if (!memberCols.has('gender')) {
     sqlite.exec("ALTER TABLE members ADD COLUMN gender TEXT NOT NULL DEFAULT ''");
+  }
+  for (const col of ['house_name', 'anniversary', 'nakshatra', 'occupation', 'phone']) {
+    if (!memberCols.has(col)) {
+      sqlite.exec(`ALTER TABLE members ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+    }
   }
 
   const ops = {
