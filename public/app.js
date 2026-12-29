@@ -113,6 +113,14 @@ const i18n = {
     saveDraftPrompt: 'Sign in or enter your email to save and sync your draft family tree across devices.',
     signInRequired: 'Sign in required',
     signInToUnlock: 'Sign in to unlock',
+    stepName: '1. Name',
+    stepEmail: '2. Email',
+    stepVerify: '3. Verify',
+    signupNamePrompt: 'Step 1: Enter your full name to get started.',
+    signupEmailPrompt: 'Enter your email address to receive a 6-digit verification code.',
+    continueBtn: 'Continue',
+    backBtn: 'Back',
+    alreadyAccountSignIn: 'Already have an account? Sign in',
     yourName: 'Your name', emailAddr: 'Email address', passwordLabel: 'Password',
     featRelTitle: 'All Relationships', featRelDesc: 'Husband, Wife, Son, Daughter, Father, Mother, Brother & Sister.',
     featFreeTitle: 'Generous Free Plan', featFreeDesc: 'Up to 50 members and 10 member profile photos per tree free.',
@@ -194,6 +202,14 @@ const i18n = {
     saveDraftPrompt: 'നിങ്ങളുടെ ഡ്രാഫ്റ്റ് കുടുംബ വൃക്ഷം സേവ് ചെയ്യാനും സിങ്ക് ചെയ്യാനും സൈൻ ഇൻ ചെയ്യുക.',
     signInRequired: 'സൈൻ ഇൻ ആവശ്യമാണ്',
     signInToUnlock: 'തുറക്കാൻ സൈൻ ഇൻ ചെയ്യുക',
+    stepName: '1. പേര്',
+    stepEmail: '2. ഇമെയിൽ',
+    stepVerify: '3. സ്ഥിരീകരണം',
+    signupNamePrompt: 'ഘട്ടം 1: തുടങ്ങാൻ നിങ്ങളുടെ മുഴുവൻ പേര് നൽകുക.',
+    signupEmailPrompt: '6-അക്ക സ്ഥിരീകരണ കോഡ് ലഭിക്കാൻ ഇമെയിൽ വിലാസം നൽകുക.',
+    continueBtn: 'തുടരുക',
+    backBtn: 'തിരികെ',
+    alreadyAccountSignIn: 'അക്കൗണ്ട് ഉണ്ടോ? സൈൻ ഇൻ ചെയ്യുക',
     yourName: 'നിങ്ങളുടെ പേര്', emailAddr: 'ഇമെയിൽ വിലാസം', passwordLabel: 'പാസ്‌വേഡ്',
     featRelTitle: 'എല്ലാ ബന്ധങ്ങളും', featRelDesc: 'ഭർത്താവ്, ഭാര്യ, മകൻ, മകൾ, പിതാവ്, മാതാവ്, സഹോദരൻ, സഹോദരി.',
     featFreeTitle: 'സൗജന്യ പ്ലാൻ', featFreeDesc: '50 അംഗങ്ങൾ വരെയും 10 പ്രൊഫൈൽ ഫോട്ടോകളും സൗജന്യം.',
@@ -275,6 +291,14 @@ const i18n = {
     saveDraftPrompt: 'अपना ड्राफ्ट वंश वृक्ष सेव और सिंक करने के लिए साइन इन करें।',
     signInRequired: 'साइन इन आवश्यक है',
     signInToUnlock: 'अनलॉक करने के लिए साइन इन करें',
+    stepName: '1. नाम',
+    stepEmail: '2. ईमेल',
+    stepVerify: '3. सत्यापन',
+    signupNamePrompt: 'चरण 1: शुरू करने के लिए अपना पूरा नाम दर्ज करें।',
+    signupEmailPrompt: '6-अंकों का सत्यापन कोड पाने के लिए अपना ईमेल पता दर्ज करें।',
+    continueBtn: 'आगे बढ़ें',
+    backBtn: 'पीछे',
+    alreadyAccountSignIn: 'पहले से खाता है? साइन इन करें',
     yourName: 'आपका नाम', emailAddr: 'ईमेल पता', passwordLabel: 'पासवर्ड',
     featRelTitle: 'सभी रिश्ते', featRelDesc: 'पति, पत्नी, बेटा, बेटी, पिता, माता, भाई और बहन।',
     featFreeTitle: 'निःशुल्क प्लान', featFreeDesc: '50 सदस्यों और 10 प्रोफ़ाइल फ़ोटो तक बिल्कुल मुफ़्त।',
@@ -381,7 +405,7 @@ function hasSavedDraft() {
   return loadDraft().members.length > 0;
 }
 function openSaveAuth(notice = '') {
-  authDialog(state.emailEnabled ? 'otp' : 'register', '', { signup: true });
+  authDialog('otp-name', '', { signup: true });
   if (notice) toast(notice);
 }
 function signInGate(previewHtml, title, description, options = {}) {
@@ -1435,18 +1459,33 @@ function startOtpCooldown() {
     otpCountdownTimer = setInterval(update, 500);
   }
 }
+function authStepsMarkup(step) {
+  const steps = [t('stepName'), t('stepEmail'), t('stepVerify')];
+  return '<div class="auth-steps" aria-label="Sign up steps">' +
+    steps.map((label, idx) => {
+      const n = idx + 1;
+      const cls = n < step ? 'done' : n === step ? 'active' : '';
+      return '<span class="auth-step ' + cls + '">' + esc(label) + '</span>';
+    }).join('') + '</div>';
+}
 function authDialog(mode, token = '', opts = {}) {
   clearInterval(otpCountdownTimer);
   otpCountdownTimer = null;
-  if (mode === 'otp-verify' && !state.otpPending?.email) mode = 'otp';
+  if (mode === 'otp-email' && !state.otpPending?.name) mode = 'otp-name';
+  if (mode === 'otp-verify' && !state.otpPending?.email) mode = state.otpPending?.signup ? 'otp-email' : 'otp';
+  const isOtpName = mode === 'otp-name';
+  const isOtpEmail = mode === 'otp-email';
   const isOtp = mode === 'otp';
   const isOtpVerify = mode === 'otp-verify';
   const isLogin = mode === 'login';
-  const signup = mode === 'register' || (isOtp && Boolean(opts.signup));
-  if (isOtp) state.otpPending = { ...(state.otpPending || {}), signup };
-  const hasEmail = ['register', 'login', 'forgot', 'resend', 'otp'].includes(mode);
+  const signup = mode === 'register' || isOtpName || isOtpEmail || (isOtp && Boolean(opts.signup)) || (isOtpVerify && Boolean(state.otpPending?.signup));
+  if (isOtp) state.otpPending = { ...(state.otpPending || {}), signup: Boolean(opts.signup) };
+  if (isOtpName || isOtpEmail) state.otpPending = { ...(state.otpPending || {}), signup: true };
+  const hasEmail = ['register', 'login', 'forgot', 'resend', 'otp', 'otp-email'].includes(mode);
   const hasPassword = ['register', 'login', 'reset'].includes(mode);
   const titles = {
+    'otp-name': t('createAccount'),
+    'otp-email': t('createAccount'),
     otp: signup ? t('createAccount') : t('emailOtpTitle'),
     'otp-verify': t('verifyCodeTitle'),
     login: t('welcomeBack'),
@@ -1456,6 +1495,8 @@ function authDialog(mode, token = '', opts = {}) {
     reset: 'Choose a new password'
   };
   const labels = {
+    'otp-name': t('continueBtn'),
+    'otp-email': t('sendCode'),
     otp: t('sendCode'),
     'otp-verify': t('verifyContinue'),
     login: t('signIn'),
@@ -1465,32 +1506,50 @@ function authDialog(mode, token = '', opts = {}) {
     reset: 'Save password'
   };
   const gBtn = googleButton();
-  const langBar = (isLogin || mode === 'register' || isOtp)
+  const langBar = (isLogin || mode === 'register' || isOtp || isOtpName)
     ? '<div class="landing-lang"><small>' + t('chooseLangLogin') + '</small>' + langToggleMarkup(getLang()) + '</div>' +
       (gBtn ? gBtn + '<div class="auth-divider"><span>' + t('orEmail') + '</span></div>' : '')
     : '';
   let fields = '';
   let formAction = 'auth-' + mode;
+  let formExtras = '';
   let links = '';
-  const draftNote = (hasSavedDraft() && (isOtp || mode === 'register'))
+  const draftNote = (hasSavedDraft() && (isOtpName || isOtp || mode === 'register'))
     ? '<p class="modal-intro draft-auth-note">' + t('saveDraftPrompt') + '</p>'
     : '';
-  if (isOtp) {
+  if (isOtpName) {
+    fields = authStepsMarkup(1) + draftNote +
+      '<p class="modal-intro">' + t('signupNamePrompt') + '</p>' +
+      input(t('yourName'), 'name', state.otpPending?.name || '', { max: 100, auto: 'name', required: true, placeholder: 'e.g. Meera Nair' });
+    formAction = 'auth-otp-name';
+    links = act('otp', t('alreadyAccountSignIn'), '', 'text-button') +
+      act('password-register', t('usePassword'), '', 'text-button');
+  } else if (isOtpEmail) {
+    fields = authStepsMarkup(2) +
+      '<p class="modal-intro">Hi <strong>' + esc(state.otpPending.name) + '</strong>, ' + t('signupEmailPrompt') + '</p>' +
+      '<input type="hidden" name="name" value="' + esc(state.otpPending.name) + '">' +
+      input(t('emailAddr'), 'email', state.otpPending?.email || '', { type: 'email', max: 254, auto: 'email', required: true });
+    formAction = 'auth-otp-send';
+    formExtras = act('otp-name', t('backBtn'), '', 'outline');
+    links = act('otp', t('alreadyAccountSignIn'), '', 'text-button') +
+      act('password-register', t('usePassword'), '', 'text-button');
+  } else if (isOtp) {
     fields = draftNote + '<p class="modal-intro">' + t('otpIntro') + '</p>';
-    if (signup) fields += input(t('yourNameOpt'), 'name', state.otpPending?.name || '', { max: 100, auto: 'name' });
     fields += input(t('emailAddr'), 'email', state.otpPending?.email || '', { type: 'email', max: 254, auto: 'email', required: true });
     formAction = 'auth-otp-send';
-    links = act(signup ? 'password-register' : 'password-login', t('usePassword'), '', 'text-button');
+    links = act('otp-name', 'Create account', '', 'text-button') +
+      act('password-login', t('usePassword'), '', 'text-button');
   } else if (isOtpVerify) {
     const pending = state.otpPending;
-    fields = '<p class="modal-intro">' + t('otpSentNote') + ' <strong class="otp-target">' + esc(pending.email) + '</strong></p>' +
+    fields = (pending.signup ? authStepsMarkup(3) : '') +
+      '<p class="modal-intro">' + t('otpSentNote') + ' <strong class="otp-target">' + esc(pending.email) + '</strong></p>' +
       '<input type="hidden" name="email" value="' + esc(pending.email) + '">' +
       '<input type="hidden" name="name" value="' + esc(pending.name || '') + '">' +
       input(t('otpCodeLabel'), 'code', '', { type: 'text', min: 6, max: 6, inputMode: 'numeric', pattern: '[0-9]{6}', auto: 'one-time-code', className: 'otp-input', placeholder: '••••••', required: true });
     formAction = 'auth-otp-verify';
     links = '<button type="button" class="button text-button" data-action="resend-otp">' + t('resendCode') + '</button>' +
       act('otp-change', t('changeEmail'), '', 'text-button') +
-      act('password-login', t('usePassword'), '', 'text-button');
+      act(pending.signup ? 'otp-name' : 'password-login', pending.signup ? 'Edit name' : t('usePassword'), '', 'text-button');
   } else {
     fields = mode === 'register'
       ? (draftNote || '<p class="modal-intro">Create an account to save your private family tree.</p>') + input(t('yourName'), 'name', '', { max: 100, auto: 'name', required: true })
@@ -1498,13 +1557,13 @@ function authDialog(mode, token = '', opts = {}) {
     if (hasEmail) fields += input(t('emailAddr'), 'email', '', { type: 'email', max: 254, auto: 'email', required: true });
     if (hasPassword) fields += input(t('passwordLabel'), 'password', '', { type: 'password', min: isLogin ? 0 : 12, max: 128,
       auto: isLogin ? 'current-password' : 'new-password', required: true }) + (isLogin ? '' : '<small class="field-note">Use at least 12 characters.</small>');
-    links = act('otp', t('useEmailOtp'), '', 'text-button') +
+    links = act(mode === 'register' ? 'otp-name' : 'otp', t('useEmailOtp'), '', 'text-button') +
       (isLogin
         ? act('password-register', 'Create account', '', 'text-button') +
           (state.emailEnabled ? act('forgot', 'Forgot password?', '', 'text-button') + act('resend', 'Resend verification', '', 'text-button') : '')
         : act('password-login', 'Back to sign in', '', 'text-button'));
   }
-  modal(titles[mode], langBar + form(formAction, token, fields, labels[mode]) + '<div class="auth-links">' + links + '</div>', { focus: 'input:not([type="hidden"])' });
+  modal(titles[mode], langBar + form(formAction, token, fields, labels[mode], formExtras) + '<div class="auth-links">' + links + '</div>', { focus: 'input:not([type="hidden"])' });
   if (isOtpVerify) startOtpCooldown();
 }
 async function loadAccount(preferredId = '', opts = {}) {
@@ -2332,7 +2391,7 @@ const actions = {
     const authForm = dialog.open && dialog.querySelector('[data-form^="auth-"]');
     if (authForm) {
       const formMode = authForm.dataset.form.slice(5);
-      if (formMode === 'otp-send') authDialog('otp', '', { signup: Boolean(state.otpPending?.signup) });
+      if (formMode === 'otp-send') authDialog(state.otpPending?.signup ? 'otp-email' : 'otp', '', { signup: Boolean(state.otpPending?.signup) });
       else authDialog(formMode);
     }
     else if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
@@ -2382,8 +2441,10 @@ const actions = {
   'draft-photo-gate'() { openSaveAuth('Sign in to upload and save family profile photos.'); },
   'password-login'() { authDialog('login'); },
   'password-register'() { authDialog('register'); },
+  'otp-name'() { authDialog('otp-name'); },
+  'otp-email'() { authDialog('otp-email'); },
   otp() { authDialog('otp', '', { signup: false }); },
-  'otp-change'() { authDialog('otp', '', { signup: Boolean(state.otpPending?.signup) }); },
+  'otp-change'() { authDialog(state.otpPending?.signup ? 'otp-email' : 'otp', '', { signup: Boolean(state.otpPending?.signup) }); },
   async 'resend-otp'(button) {
     if (!state.otpPending?.email || button.disabled) return;
     const message = dialog.querySelector('.form-message');
@@ -2627,6 +2688,13 @@ async function jpeg(file) {
   } finally { bitmap.close(); }
 }
 async function submit(type, id, input, message) {
+  if (type === 'auth-otp-name') {
+    const name = String(input.name || '').trim();
+    if (!name) throw new Error('Enter your name.');
+    state.otpPending = { ...(state.otpPending || {}), name: name.slice(0, 100), signup: true };
+    authDialog('otp-email');
+    return;
+  }
   if (type.startsWith('auth-')) {
     const mode = type.slice(5);
     const result = await api('/api/auth/' + mode, 'POST', { ...input, token: id });

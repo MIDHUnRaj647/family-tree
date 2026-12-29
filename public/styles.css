@@ -1427,6 +1427,34 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 .poster-gate-preview p { margin: 0; font-size: 12.5px; color: var(--muted); }
 .poster-gate-nodes { display: flex; justify-content: center; gap: 14px; margin-top: 4px; }
 .poster-gate-nodes span { width: 64px; height: 28px; border-radius: 8px; border: 1px solid var(--control-outline); background: var(--surface-solid); }
+.auth-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.auth-step {
+  padding: 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.auth-step.active {
+  border-color: var(--deep);
+  background: var(--sage);
+  color: var(--deep);
+}
+.auth-step.done {
+  border-color: var(--control-outline);
+  color: var(--ink);
+}
 @media (max-width: 760px) {
   .landing-head .lang-toggle, .landing-nav { display: none; }
   .landing-hero { padding: 18px 16px; }

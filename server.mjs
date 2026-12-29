@@ -348,8 +348,10 @@ async function auth(req, res, action, user, sessionHash) {
     const name = field(input.name, 100, false);
     const now = Date.now();
     const existingOtp = await get('SELECT created_at, expires FROM email_otps WHERE email = ?', email);
-    if (existingOtp && existingOtp.expires >= now && existingOtp.created_at > now - 45_000) {
-      const wait = Math.max(1, Math.ceil((existingOtp.created_at + 45_000 - now) / 1000));
+    const otpCreatedAt = Number(existingOtp?.created_at || 0);
+    const otpExpires = Number(existingOtp?.expires || 0);
+    if (existingOtp && otpExpires >= now && otpCreatedAt > now - 45_000) {
+      const wait = Math.max(1, Math.ceil((otpCreatedAt + 45_000 - now) / 1000));
       fail(429, 'Please wait ' + wait + 's before requesting another code.');
     }
     const code = String(randomInt(100000, 1000000));
@@ -377,7 +379,7 @@ async function auth(req, res, action, user, sessionHash) {
     const name = field(input.name, 100, false);
     const record = await get('SELECT * FROM email_otps WHERE email = ?', email);
     const now = Date.now();
-    if (!record || record.expires < now) {
+    if (!record || Number(record.expires) < now) {
       if (record) await run('DELETE FROM email_otps WHERE email = ?', email);
       fail(400, 'This code has expired. Request a new code.');
     }
