@@ -1333,6 +1333,100 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
   color: var(--muted); font-size: 12px;
 }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.otp-target { color: var(--ink); word-break: break-word; }
+.modal-body input.otp-input {
+  text-align: center; letter-spacing: .38em; font-size: 24px; font-weight: 700;
+  font-variant-numeric: tabular-nums; padding: 10px 14px;
+}
+.draft-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 15px; margin-bottom: 16px; border-radius: 14px;
+  border: 1px solid var(--control-outline);
+  background: radial-gradient(360px circle at 0% 50%, rgba(78, 122, 86, 0.14), transparent 70%), var(--surface);
+}
+.draft-banner-copy { display: grid; gap: 2px; min-width: 0; flex: 1 1 240px; }
+.draft-banner-copy strong { font-size: 13.5px; color: var(--ink); }
+.draft-banner-copy span { font-size: 12.5px; color: var(--muted); }
+.gender-pills { border: 0; padding: 0; margin: 0 0 12px; }
+.gender-pills legend { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.gender-pill-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.modal-body label.gender-pill { position: relative; margin: 0; cursor: pointer; }
+.gender-pill input { position: absolute; opacity: 0; pointer-events: none; }
+.gender-pill span {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 10px;
+  border-radius: 12px; border: 1px solid var(--control-outline); background: var(--surface-elevated);
+  color: var(--ink); font-size: 14px; font-weight: 600; transition: border-color .15s, background .15s;
+}
+.gender-pill input:checked + span {
+  border-color: var(--deep); background: var(--sage); color: var(--deep);
+}
+.gender-pill input:focus-visible + span { outline: 2px solid var(--deep); outline-offset: 2px; }
+.quick-rel-bar {
+  margin-top: 12px; padding: 11px 12px; border-radius: 13px; border: 1px solid var(--line);
+  background: var(--surface-elevated);
+}
+.quick-rel-bar small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+.quick-rel-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.quick-rel-btn { min-height: 36px; padding: 6px 11px; font-size: 13px; }
+.more-fields { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--surface-elevated); }
+.more-fields summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.more-fields-body { margin-top: 10px; }
+.draft-auth-note { color: var(--deep); font-weight: 600; }
+.signin-gate {
+  position: relative;
+  min-height: 168px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+}
+.signin-gate.compact { min-height: 112px; margin-bottom: 12px; }
+.signin-gate-blur {
+  padding: 12px;
+  filter: blur(4px);
+  -webkit-filter: blur(4px);
+  opacity: 0.52;
+  pointer-events: none;
+  user-select: none;
+  transform: scale(1.015);
+}
+.signin-gate-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 16px 14px;
+  text-align: center;
+  background: rgba(247, 248, 243, 0.68);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+[data-theme="dark"] .signin-gate-overlay {
+  background: rgba(15, 22, 19, 0.68);
+}
+.signin-gate.compact .signin-gate-overlay { padding: 12px; gap: 5px; }
+.signin-gate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sage);
+  color: var(--deep);
+  font-size: 11px;
+  font-weight: 700;
+}
+.signin-gate-overlay strong { font-size: 14.5px; color: var(--ink); line-height: 1.25; }
+.signin-gate-overlay p { margin: 0; max-width: 34ch; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.signin-gate.compact .signin-gate-btn { min-height: 36px; padding: 6px 13px; font-size: 13px; margin-top: 2px; }
+.poster-gate-preview { display: grid; gap: 10px; padding: 6px 4px; text-align: center; }
+.poster-gate-preview h3 { margin: 0; font: 600 18px/1.2 var(--serif); }
+.poster-gate-preview p { margin: 0; font-size: 12.5px; color: var(--muted); }
+.poster-gate-nodes { display: flex; justify-content: center; gap: 14px; margin-top: 4px; }
+.poster-gate-nodes span { width: 64px; height: 28px; border-radius: 8px; border: 1px solid var(--control-outline); background: var(--surface-solid); }
 @media (max-width: 760px) {
   .landing-head .lang-toggle, .landing-nav { display: none; }
   .landing-hero { padding: 18px 16px; }

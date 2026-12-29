@@ -106,6 +106,14 @@ function buildSchema(client) {
       hits INTEGER NOT NULL,
       expires ${int64} NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS email_otps (
+      email TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at ${int64} NOT NULL,
+      expires ${int64} NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS processed_payments (
       payment_id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

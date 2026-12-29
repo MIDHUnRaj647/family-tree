@@ -86,7 +86,33 @@ const i18n = {
     continueGoogle: 'Continue with Google',
     orEmail: 'or continue with email',
     welcomeBack: 'Welcome back',
+    welcomeNew: 'Welcome',
+    emailOtpTitle: 'Quick sign in',
+    otpIntro: 'Enter your email and we’ll send a 6-digit code — no password needed.',
+    sendCode: 'Send 6-digit code',
+    verifyCodeTitle: 'Check your email',
+    otpSentNote: 'Enter the 6-digit code sent to',
+    otpCodeLabel: '6-digit code',
+    verifyContinue: 'Verify & continue',
+    resendCode: 'Resend code',
+    changeEmail: 'Use a different email',
+    useEmailOtp: 'Sign in with email code',
+    usePassword: 'Use password instead',
+    yourNameOpt: 'Your name (optional)',
     chooseLangLogin: 'Choose your language',
+    draftWs: 'Local draft',
+    draftBannerTag: 'GUEST DRAFT · THIS DEVICE',
+    saveAndSync: 'Save & sync tree',
+    continueTree: 'Continue your family tree',
+    localDraftNote: 'Saved locally on this device · Sign in to sync',
+    addParent: 'Parent',
+    addSpouse: 'Spouse',
+    addChild: 'Child',
+    addSibling: 'Sibling',
+    quickAddHint: 'Add a relative directly:',
+    saveDraftPrompt: 'Sign in or enter your email to save and sync your draft family tree across devices.',
+    signInRequired: 'Sign in required',
+    signInToUnlock: 'Sign in to unlock',
     yourName: 'Your name', emailAddr: 'Email address', passwordLabel: 'Password',
     featRelTitle: 'All Relationships', featRelDesc: 'Husband, Wife, Son, Daughter, Father, Mother, Brother & Sister.',
     featFreeTitle: 'Generous Free Plan', featFreeDesc: 'Up to 50 members and 10 member profile photos per tree free.',
@@ -141,7 +167,33 @@ const i18n = {
     continueGoogle: 'Google വഴി തുടരുക',
     orEmail: 'അല്ലെങ്കിൽ ഇമെയിൽ ഉപയോഗിക്കുക',
     welcomeBack: 'സ്വാഗതം',
+    welcomeNew: 'സ്വാഗതം',
+    emailOtpTitle: 'വേഗത്തിൽ സൈൻ ഇൻ ചെയ്യൂ',
+    otpIntro: 'നിങ്ങളുടെ ഇമെയിൽ നൽകൂ — പാസ്‌വേഡ് ഇല്ലാതെ 6-അക്ക കോഡ് അയക്കാം.',
+    sendCode: '6-അക്ക കോഡ് അയക്കുക',
+    verifyCodeTitle: 'ഇമെയിൽ പരിശോധിക്കുക',
+    otpSentNote: 'ഈ ഇമെയിലിലേക്ക് അയച്ച 6-അക്ക കോഡ് നൽകുക:',
+    otpCodeLabel: '6-അക്ക കോഡ്',
+    verifyContinue: 'സ്ഥിരീകരിച്ച് തുടരുക',
+    resendCode: 'കോഡ് വീണ്ടും അയക്കുക',
+    changeEmail: 'മറ്റൊരു ഇമെയിൽ ഉപയോഗിക്കുക',
+    useEmailOtp: 'ഇമെയിൽ കോഡ് വഴി പ്രവേശിക്കുക',
+    usePassword: 'പാസ്‌വേഡ് ഉപയോഗിക്കുക',
+    yourNameOpt: 'നിങ്ങളുടെ പേര് (ഐച്ഛികം)',
     chooseLangLogin: 'നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക',
+    draftWs: 'ലോക്കൽ ഡ്രാഫ്റ്റ്',
+    draftBannerTag: 'അതിഥി ഡ്രാഫ്റ്റ് · ഈ ഡിവൈസ്',
+    saveAndSync: 'സേവ് & സിങ്ക് ചെയ്യുക',
+    continueTree: 'കുടുംബ വൃക്ഷം തുടരുക',
+    localDraftNote: 'ഈ ഡിവൈസിൽ സൂക്ഷിച്ചിരിക്കുന്നു · സിങ്ക് ചെയ്യാൻ സൈൻ ഇൻ ചെയ്യുക',
+    addParent: 'രക്ഷിതാവ്',
+    addSpouse: 'പങ്കാളി',
+    addChild: 'കുട്ടി',
+    addSibling: 'സഹോദരങ്ങൾ',
+    quickAddHint: 'ബന്ധുവിനെ നേരിട്ട് ചേർക്കുക:',
+    saveDraftPrompt: 'നിങ്ങളുടെ ഡ്രാഫ്റ്റ് കുടുംബ വൃക്ഷം സേവ് ചെയ്യാനും സിങ്ക് ചെയ്യാനും സൈൻ ഇൻ ചെയ്യുക.',
+    signInRequired: 'സൈൻ ഇൻ ആവശ്യമാണ്',
+    signInToUnlock: 'തുറക്കാൻ സൈൻ ഇൻ ചെയ്യുക',
     yourName: 'നിങ്ങളുടെ പേര്', emailAddr: 'ഇമെയിൽ വിലാസം', passwordLabel: 'പാസ്‌വേഡ്',
     featRelTitle: 'എല്ലാ ബന്ധങ്ങളും', featRelDesc: 'ഭർത്താവ്, ഭാര്യ, മകൻ, മകൾ, പിതാവ്, മാതാവ്, സഹോദരൻ, സഹോദരി.',
     featFreeTitle: 'സൗജന്യ പ്ലാൻ', featFreeDesc: '50 അംഗങ്ങൾ വരെയും 10 പ്രൊഫൈൽ ഫോട്ടോകളും സൗജന്യം.',
@@ -196,7 +248,33 @@ const i18n = {
     continueGoogle: 'Google के साथ जारी रखें',
     orEmail: 'या ईमेल से जारी रखें',
     welcomeBack: 'वापसी पर स्वागत है',
+    welcomeNew: 'स्वागत है',
+    emailOtpTitle: 'त्वरित साइन इन',
+    otpIntro: 'अपना ईमेल दर्ज करें — बिना पासवर्ड के 6-अंकों का कोड प्राप्त करें।',
+    sendCode: '6-अंकों का कोड भेजें',
+    verifyCodeTitle: 'अपना ईमेल जांचें',
+    otpSentNote: 'इस ईमेल पर भेजा गया 6-अंकों का कोड दर्ज करें:',
+    otpCodeLabel: '6-अंकों का कोड',
+    verifyContinue: 'सत्यापित करें और जारी रखें',
+    resendCode: 'कोड पुनः भेजें',
+    changeEmail: 'दूसरा ईमेल उपयोग करें',
+    useEmailOtp: 'ईमेल कोड से साइन इन करें',
+    usePassword: 'पासवर्ड का उपयोग करें',
+    yourNameOpt: 'आपका नाम (वैकल्पिक)',
     chooseLangLogin: 'अपनी भाषा चुनें',
+    draftWs: 'स्थानीय ड्राफ्ट',
+    draftBannerTag: 'अतिथि ड्राफ्ट · यह डिवाइस',
+    saveAndSync: 'सेव और सिंक करें',
+    continueTree: 'अपना वंश वृक्ष जारी रखें',
+    localDraftNote: 'इस डिवाइस पर सहेजा गया · सिंक करने के लिए साइन इन करें',
+    addParent: 'अभिभावक',
+    addSpouse: 'जीवनसाथी',
+    addChild: 'संतान',
+    addSibling: 'भाई / बहन',
+    quickAddHint: 'सीधे रिश्तेदार जोड़ें:',
+    saveDraftPrompt: 'अपना ड्राफ्ट वंश वृक्ष सेव और सिंक करने के लिए साइन इन करें।',
+    signInRequired: 'साइन इन आवश्यक है',
+    signInToUnlock: 'अनलॉक करने के लिए साइन इन करें',
     yourName: 'आपका नाम', emailAddr: 'ईमेल पता', passwordLabel: 'पासवर्ड',
     featRelTitle: 'सभी रिश्ते', featRelDesc: 'पति, पत्नी, बेटा, बेटी, पिता, माता, भाई और बहन।',
     featFreeTitle: 'निःशुल्क प्लान', featFreeDesc: '50 सदस्यों और 10 प्रोफ़ाइल फ़ोटो तक बिल्कुल मुफ़्त।',
@@ -245,7 +323,7 @@ const sample = [
 const demo = { id: 'demo', name: 'The Bennett Family', members: sample };
 const state = { user: null, limits: { trees: 1, members: 50, photos: 10, packTrees: 5, packMembers: 100, packPhotos: 50 }, trees: [], tree: demo, view: 'tree',
   open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, packBillingEnabled: false, googleEnabled: false,
-  previewDemo: false, sharedMode: false, authTab: 'login',
+  previewDemo: false, sharedMode: false, draftMode: false, authTab: 'login', otpPending: null,
   ads: { enabled: true, admobBannerId: 'ca-app-pub-3940256099942544/6300978111', admobInterstitialId: 'ca-app-pub-3940256099942544/1033173712', admobTesting: true, adsenseClient: '', adsenseSlot: '' } };
 let installPrompt;
 let dialogReturn;
@@ -255,6 +333,180 @@ let revealTarget = null;
 let admobReady = false;
 let adBannerShown = false;
 let adActionCount = 0;
+let otpCountdownTimer = null;
+let importingDraft = false;
+const DRAFT_STORAGE_KEY = 'kinfolk_draft_v1';
+const DRAFT_MEMBER_LIMIT = 5;
+
+const isDraft = () => !state.user && state.draftMode;
+const canEditTree = () => Boolean(state.user || isDraft());
+function loadDraft() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) || 'null');
+    if (raw && typeof raw === 'object' && Array.isArray(raw.members)) {
+      return {
+        id: 'draft',
+        name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 100) : 'My Family Tree',
+        readOnly: false,
+        members: raw.members.filter(m => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.name === 'string').map(m => ({
+          id: m.id,
+          name: m.name,
+          birth: m.birth || '',
+          death: m.death || '',
+          address: m.address || '',
+          note: m.note || '',
+          parentId: m.parentId || null,
+          otherParentId: m.otherParentId || null,
+          spouseId: m.spouseId || null,
+          gender: m.gender || '',
+          photos: []
+        }))
+      };
+    }
+  } catch {}
+  return { id: 'draft', name: 'My Family Tree', readOnly: false, members: [] };
+}
+function saveDraft(draft) {
+  const payload = {
+    id: 'draft',
+    name: typeof draft?.name === 'string' && draft.name.trim() ? draft.name.trim().slice(0, 100) : 'My Family Tree',
+    members: (draft?.members || []).map(({ photos, ...rest }) => rest)
+  };
+  localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+}
+function clearDraft() {
+  localStorage.removeItem(DRAFT_STORAGE_KEY);
+}
+function hasSavedDraft() {
+  return loadDraft().members.length > 0;
+}
+function openSaveAuth(notice = '') {
+  authDialog(state.emailEnabled ? 'otp' : 'register', '', { signup: true });
+  if (notice) toast(notice);
+}
+function signInGate(previewHtml, title, description, options = {}) {
+  const compact = Boolean(options.compact);
+  const action = options.action || 'save-account';
+  const btnLabel = options.btnLabel || t('signInToUnlock');
+  return '<div class="signin-gate' + (compact ? ' compact' : '') + '">' +
+    '<div class="signin-gate-blur" aria-hidden="true">' + previewHtml + '</div>' +
+    '<div class="signin-gate-overlay">' +
+      '<span class="signin-gate-badge">' + icon('lock', 13) + '<span>' + esc(t('signInRequired')) + '</span></span>' +
+      (title ? '<strong>' + esc(title) + '</strong>' : '') +
+      (description ? '<p>' + esc(description) + '</p>' : '') +
+      act(action, btnLabel, 'arrow', compact ? 'primary signin-gate-btn' : 'primary') +
+    '</div>' +
+  '</div>';
+}
+function showDraftLimitGate() {
+  const preview = '<div class="member-usage-pill"><span><strong>' + DRAFT_MEMBER_LIMIT + ' / 50</strong> members used · Free plan</span></div>' +
+    '<label>' + esc(t('fullName')) + '<input type="text" tabindex="-1" value="Lakshmi Nair" readonly></label>' +
+    genderPills('female') +
+    '<div class="form-actions"><span class="button primary">' + esc(t('addMember')) + '</span></div>';
+  modal(t('addNewMember'), signInGate(preview,
+    'Sign in to add more than ' + DRAFT_MEMBER_LIMIT + ' members',
+    'Your ' + DRAFT_MEMBER_LIMIT + ' draft members are saved here. Sign in free to keep building (up to 50 members) and sync across devices.',
+    { btnLabel: 'Sign in free to continue' }));
+}
+function enterDraftMode() {
+  state.previewDemo = false;
+  state.sharedMode = false;
+  state.draftMode = true;
+  state.view = 'tree';
+  state.open.clear();
+  state.zoom = 1;
+  state.tree = loadDraft();
+  for (const m of state.tree.members) {
+    if (m.parentId) state.open.add(m.parentId);
+    if (m.otherParentId) state.open.add(m.otherParentId);
+  }
+  layout();
+  if (!state.tree.members.length) memberForm('');
+}
+function draftSyncSpouse(members, memberId, spouseId) {
+  for (const m of members) {
+    if (m.spouseId === memberId && m.id !== memberId) m.spouseId = null;
+  }
+  if (spouseId) {
+    for (const m of members) {
+      if (m.spouseId === spouseId && m.id !== memberId) m.spouseId = null;
+    }
+    const target = members.find(m => m.id === memberId);
+    const partner = members.find(m => m.id === spouseId);
+    if (target) target.spouseId = spouseId;
+    if (partner) partner.spouseId = memberId;
+  }
+}
+async function importDraftIfNeeded() {
+  if (!state.user || importingDraft) return '';
+  const draft = loadDraft();
+  if (!draft.members.length) return '';
+  importingDraft = true;
+  try {
+    const { trees } = await api('/api/trees', 'GET', undefined, { silent: true });
+    let targetTreeId = '';
+    if (trees.length < treeLimit()) {
+      const createdTree = await api('/api/trees', 'POST', { name: draft.name || 'My Family Tree' }, { silent: true });
+      targetTreeId = createdTree.id;
+    } else if (trees.length === 1) {
+      const existing = await api('/api/trees/' + trees[0].id, 'GET', undefined, { silent: true });
+      if (!existing.members.length) {
+        targetTreeId = existing.id;
+        if (draft.name && draft.name !== 'My Family Tree' && draft.name !== existing.name) {
+          await api('/api/trees/' + existing.id, 'PATCH', { name: draft.name }, { silent: true });
+        }
+      }
+    }
+    if (!targetTreeId) {
+      toast('Signed in. Your Free plan tree limit is already used, so your local draft was kept.');
+      return '';
+    }
+    const idMap = new Map();
+    for (const m of draft.members) {
+      const created = await api('/api/trees/' + targetTreeId + '/members', 'POST', {
+        name: m.name,
+        birth: m.birth || '',
+        death: m.death || '',
+        gender: m.gender || '',
+        address: m.address || '',
+        note: m.note || ''
+      }, { silent: true });
+      idMap.set(m.id, created.id);
+    }
+    for (const m of draft.members) {
+      let parentId = m.parentId ? (idMap.get(m.parentId) || '') : '';
+      let otherParentId = m.otherParentId ? (idMap.get(m.otherParentId) || '') : '';
+      const spouseId = m.spouseId ? (idMap.get(m.spouseId) || '') : '';
+      if (!parentId && otherParentId) {
+        parentId = otherParentId;
+        otherParentId = '';
+      }
+      if (parentId || otherParentId || spouseId) {
+        await api('/api/members/' + idMap.get(m.id), 'PATCH', {
+          name: m.name,
+          birth: m.birth || '',
+          death: m.death || '',
+          gender: m.gender || '',
+          address: m.address || '',
+          note: m.note || '',
+          parentId,
+          otherParentId,
+          spouseId
+        }, { silent: true });
+      }
+    }
+    clearDraft();
+    state.draftMode = false;
+    toast('Your draft family tree has been saved to your account!');
+    return targetTreeId;
+  } catch (error) {
+    console.error('Draft import failed:', error);
+    toast('Signed in, but could not finish importing your local draft.');
+    return '';
+  } finally {
+    importingDraft = false;
+  }
+}
 
 const isNativeApp = () => Boolean(window.Capacitor?.isNativePlatform?.());
 const isPremium = () => state.user?.plan === 'premium';
@@ -290,7 +542,7 @@ function hideLoader() {
   el.classList.remove('active');
   setTimeout(() => { if (pendingLoads === 0) el.hidden = true; }, 200);
 }
-function showSplash(name = '') {
+function showSplash(name = '', isNew = false) {
   if (reducedMotion()) return;
   clearTimeout(loaderTimer);
   const loader = document.querySelector('#aalayam-loader');
@@ -300,10 +552,11 @@ function showSplash(name = '') {
   splash.id = 'aalayam-splash';
   splash.className = 'aalayam-splash';
   splash.setAttribute('aria-hidden', 'true');
+  const greeting = isNew ? t('welcomeNew') : t('welcomeBack');
   splash.innerHTML = '<div class="aalayam-splash-inner">' +
     '<div class="aalayam-splash-logo">' + icon('brand', 46) + '</div>' +
     '<h2>Aalayam<span>.</span></h2>' +
-    '<p>' + esc(name ? t('welcomeBack') + ', ' + name : 'The family tree') + '</p></div>';
+    '<p>' + esc(name ? greeting + ', ' + name : 'The family tree') + '</p></div>';
   document.body.appendChild(splash);
   requestAnimationFrame(() => splash.classList.add('visible'));
   if (window.gsap) {
@@ -467,6 +720,7 @@ function themeToggleMarkup() {
     '</div>';
 }
 function googleButton() {
+  if (!state.googleEnabled) return '';
   const gIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.6 7.3l3.2 2.4C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 8.2 2.5 5 4.6 3.6 7.3Z"/><path fill="#FBBC05" d="M12 21.5c2.6 0 4.8-.9 6.4-2.4l-3-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.4 8.8 5.4Z"/><path fill="#4285F4" d="M21.1 12.3c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.3-2.1 3l3 2.4c1.8-1.6 2.7-4 2.7-7.7Z"/></svg>';
   return '<button type="button" class="button google-btn" data-action="google-login">' + gIcon + '<span>' + t('continueGoogle') + '</span></button>';
 }
@@ -738,7 +992,7 @@ function landingView() {
     '<h1>' + t('heroTitle') + '</h1>' +
     '<p class="landing-desc">' + t('heroDesc') + '</p>' +
     '<div class="landing-actions">' +
-    act('register', t('createAccount'), 'arrow', 'primary') +
+    act('register', hasSavedDraft() ? t('continueTree') : t('createAccount'), 'arrow', 'primary') +
     act('android-app', 'Download Android App', 'phone', 'outline') +
     act('preview-demo', t('exploreSample'), 'tree', 'text-button') +
     '</div></section>' +
@@ -770,7 +1024,7 @@ function layout() {
   if (landingRaf) { cancelAnimationFrame(landingRaf); landingRaf = null; }
   const code = getLang();
   document.documentElement.lang = code;
-  if (!state.user && !state.previewDemo && !state.sharedMode) return landingView();
+  if (!state.user && !state.previewDemo && !state.sharedMode && !state.draftMode) return landingView();
   delete app.dataset.ssrLang;
   const langShort = code === 'ml' ? 'മല' : code === 'hi' ? 'हि' : 'EN';
   const title = state.tree?.name || 'My family';
@@ -781,17 +1035,22 @@ function layout() {
   const treeTitle = state.view === 'tree' ? title : state.view === 'members' ? t('membersTitle') : t('photosTitle');
   const subtitle = state.view === 'tree' ? t('treeSub') : state.view === 'members' ? t('membersSub') : t('photosSub');
   const offlineBar = navigator.onLine ? '' : '<div class="offline-banner" role="status">You’re offline. Connect to save changes.</div>';
+  const draftBanner = isDraft()
+    ? '<div class="draft-banner" role="status"><div class="draft-banner-copy"><strong>' + esc(t('draftWs')) + ' · ' + memberCount + ' / ' + DRAFT_MEMBER_LIMIT + ' ' + esc(t('members').toLowerCase()) + '</strong>' +
+      '<span>Saved on this device only. Sign in free to sync across devices, upload photos, print/share, or add more members.</span></div>' +
+      act('save-account', t('saveAndSync'), 'arrow', 'primary') + '</div>'
+    : '';
   app.innerHTML = '<div class="app-layout"><aside class="sidebar" id="sidebar">' +
     '<a class="brand" href="/" aria-label="Aalayam home"><span class="brand-mark">' + icon('brand', 24) + '</span><span>Aalayam<span class="brand-dot">.</span></span></a>' +
     '<button type="button" class="tree-switch" data-action="trees"><span class="tree-emblem">' + icon('leaf', 19) + '</span><span class="tree-switch-label"><strong>' +
-    esc(title) + '</strong><small>' + (state.user ? t('privateWs') : t('sampleWs')) + '</small></span>' + icon('down', 15) + '</button>' +
+    esc(title) + '</strong><small>' + (state.user ? t('privateWs') : isDraft() ? t('draftWs') : t('sampleWs')) + '</small></span>' + icon('down', 15) + '</button>' +
     '<nav aria-label="Workspace"><div class="nav-label">' + t('workspace') + '</div>' + nav('tree', t('familyTree'), 'tree') + nav('members', t('members'), 'users') + '</nav>' +
     '<div class="sidebar-tail"><button class="nav-item" data-action="settings">' + icon('settings') + '<span>' + t('settings') + '</span></button>' +
     '<div class="premium-card"><span class="premium-icon">' + icon('crown', 18) + '</span><strong>' + (state.user?.plan === 'premium' ? t('premiumTitle') : state.user?.plan === 'pack' ? 'Heritage Pack' : t('kinfolkPremium')) + '</strong><p>' + t('premiumDesc') + '</p>' +
     '<button type="button" class="premium-link" data-action="plans">' + (state.user?.plan === 'premium' ? t('managePlan') : state.user?.plan === 'pack' ? 'Upgrade to Premium' : t('explorePremium')) + icon('arrow', 15) + '</button></div>' +
-    '<button type="button" class="sidebar-account" data-action="' + (state.user ? 'settings' : 'login') + '">' +
+    '<button type="button" class="sidebar-account" data-action="' + (state.user ? 'settings' : isDraft() ? 'save-account' : 'login') + '">' +
     '<span class="account-avatar ' + (state.user ? tierRingClass() : '') + '">' + (state.user ? esc(state.user.name[0].toUpperCase()) : icon('users', 17)) + '</span><span><strong>' +
-    esc(state.user?.name || t('guestAccess')) + '</strong><small>' + (state.user ? (state.user.plan === 'premium' ? t('premiumPlan') : state.user.plan === 'pack' ? 'Heritage Pack' : t('freePlan')) : t('signInSub')) +
+    esc(state.user?.name || (isDraft() ? t('saveAndSync') : t('guestAccess'))) + '</strong><small>' + (state.user ? (state.user.plan === 'premium' ? t('premiumPlan') : state.user.plan === 'pack' ? 'Heritage Pack' : t('freePlan')) : isDraft() ? t('localDraftNote') : t('signInSub')) +
     '</small></span>' + icon('more', 17) + '</button></div></aside>' +
     '<div class="workspace">' + offlineBar + '<header class="topbar"><div class="mobile-menu">' +
     '<button type="button" class="hamburger-btn" data-action="menu" aria-label="Open navigation" aria-expanded="false"><span class="hamburger-bars" aria-hidden="true"><span></span><span></span><span></span></span></button>' +
@@ -801,9 +1060,9 @@ function layout() {
     esc(state.view === 'tree' ? t('familyTree') : t('members')) + '</strong></div>' +
     '<div class="top-actions"><button type="button" class="search-trigger" data-action="search">' + icon('search', 17) + '<span>' + t('findMember') + '</span><kbd>/</kbd></button>' +
     (state.user ? '<button type="button" class="account-avatar top-avatar ' + tierRingClass() + '" data-action="settings" aria-label="Account settings">' +
-    esc(state.user.name[0].toUpperCase()) + '</button>' : act('login', t('signIn'), '', 'subtle top-login')) + '</div></header>' +
-    '<main class="main" id="main"><section class="page-heading"><div><div class="section-label"><span></span>' +
-    (state.sharedMode ? 'Shared family tree · Read-only' : state.user ? t('yourWs') : t('sampleTree')) + '</div><h1>' + esc(treeTitle) + '</h1><p>' + subtitle + '</p></div>' +
+    esc(state.user.name[0].toUpperCase()) + '</button>' : (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'primary top-login') : act('login', t('signIn'), '', 'subtle top-login'))) + '</div></header>' +
+    '<main class="main" id="main">' + draftBanner + '<section class="page-heading"><div><div class="section-label"><span></span>' +
+    (state.sharedMode ? 'Shared family tree · Read-only' : state.user ? t('yourWs') : isDraft() ? t('draftBannerTag') : t('sampleTree')) + '</div><h1>' + esc(treeTitle) + '</h1><p>' + subtitle + '</p></div>' +
     (state.sharedMode ? act('register', t('startOwnTree'), 'plus', 'primary') : act(state.tree ? 'add' : 'new-tree', state.tree ? t('addMember') : t('createTree'), 'plus', 'primary')) + '</section>' +
     '<section class="stats" aria-label="Family tree overview">' + statCard('users', memberCount, t('statMembers'), 'green') +
     statCard('layers', generations, t('statGenerations'), 'sand') + '</section>' +
@@ -1008,7 +1267,7 @@ function drawTree(cursor) {
     '<div class="canvas-controls"><div class="zoom-group">' + tool('zoom-out', 'Zoom out', 'minus') +
     '<output aria-label="Zoom level">' + Math.round(state.zoom * 100) + '%</output>' + tool('zoom-in', 'Zoom in', 'plus') +
     '</div>' + tool('fit', 'Fit tree to view', 'fit') + tool('roots', 'Return to roots', 'up') + '</div>' +
-    '<div class="canvas-note">' + icon('leaf', 15) + '<span>' + (state.user ? t('familyTree') : t('sampleTreeNote')) + '</span></div></div>' + printFooter + '</section>';
+    '<div class="canvas-note">' + icon('leaf', 15) + '<span>' + (state.user ? t('familyTree') : isDraft() ? t('localDraftNote') : t('sampleTreeNote')) + '</span></div></div>' + printFooter + '</section>';
   const viewport = content.querySelector('.tree-viewport');
   if (cursor) {
     const replacement = content.querySelector('[data-action="toggle"][data-id="' + CSS.escape(cursor.id) + '"]');
@@ -1145,7 +1404,11 @@ function uiDate(label, name, value = '') {
 function input(label, name, value = '', options = {}) {
   if (options.type === 'date') return uiDate(label, name, value);
   const fieldHtml = '<input name="' + name + '" type="' + (options.type || 'text') + '" value="' + esc(value) + '"' +
+    (options.className ? ' class="' + esc(options.className) + '"' : '') +
     (options.max ? ' maxlength="' + options.max + '"' : '') + (options.min ? ' minlength="' + options.min + '"' : '') +
+    (options.inputMode ? ' inputmode="' + options.inputMode + '"' : '') +
+    (options.pattern ? ' pattern="' + options.pattern + '"' : '') +
+    (options.placeholder ? ' placeholder="' + esc(options.placeholder) + '"' : '') +
     (options.auto ? ' autocomplete="' + options.auto + '"' : '') + (options.required ? ' required' : '') + '>';
   if (options.type === 'password') {
     return '<label>' + label + '<div class="pw-wrap">' + fieldHtml +
@@ -1157,23 +1420,92 @@ function form(action, id, fields, label, extras = '') {
   return '<form data-form="' + action + '" data-id="' + esc(id) + '">' + fields +
     '<p class="form-message" role="status"></p><div class="form-actions"><button class="button primary" type="submit">' + label + '</button>' + extras + '</div></form>';
 }
-function authDialog(mode, token = '') {
+function startOtpCooldown() {
+  clearInterval(otpCountdownTimer);
+  const update = () => {
+    const btn = dialog.querySelector('[data-action="resend-otp"]');
+    if (!dialog.open || !btn) { clearInterval(otpCountdownTimer); otpCountdownTimer = null; return; }
+    const remaining = Math.max(0, Math.ceil(((state.otpPending?.cooldownUntil || 0) - Date.now()) / 1000));
+    btn.disabled = remaining > 0;
+    btn.textContent = remaining > 0 ? t('resendCode') + ' (' + remaining + 's)' : t('resendCode');
+    if (remaining <= 0) { clearInterval(otpCountdownTimer); otpCountdownTimer = null; }
+  };
+  update();
+  if ((state.otpPending?.cooldownUntil || 0) > Date.now()) {
+    otpCountdownTimer = setInterval(update, 500);
+  }
+}
+function authDialog(mode, token = '', opts = {}) {
+  clearInterval(otpCountdownTimer);
+  otpCountdownTimer = null;
+  if (mode === 'otp-verify' && !state.otpPending?.email) mode = 'otp';
+  const isOtp = mode === 'otp';
+  const isOtpVerify = mode === 'otp-verify';
   const isLogin = mode === 'login';
-  const signup = mode === 'register';
-  const hasEmail = ['register', 'login', 'forgot', 'resend'].includes(mode);
+  const signup = mode === 'register' || (isOtp && Boolean(opts.signup));
+  if (isOtp) state.otpPending = { ...(state.otpPending || {}), signup };
+  const hasEmail = ['register', 'login', 'forgot', 'resend', 'otp'].includes(mode);
   const hasPassword = ['register', 'login', 'reset'].includes(mode);
-  const titles = { login: t('welcomeBack'), register: t('createAccount'), forgot: 'Reset your password',
-    resend: 'Resend verification', reset: 'Choose a new password' };
-  const labels = { login: t('signIn'), register: t('createAccount'), forgot: 'Send reset link', resend: 'Send verification link', reset: 'Save password' };
-  const langBar = (isLogin || signup) ? '<div class="landing-lang"><small>' + t('chooseLangLogin') + '</small>' + langToggleMarkup(getLang()) + '</div>' + googleButton() + '<div class="auth-divider"><span>' + t('orEmail') + '</span></div>' : '';
-  let fields = signup ? '<p class="modal-intro">Create an account to save your private family tree.</p>' + input(t('yourName'), 'name', '', { max: 100, auto: 'name', required: true }) : '';
-  if (hasEmail) fields += input(t('emailAddr'), 'email', '', { type: 'email', max: 254, auto: 'email', required: true });
-  if (hasPassword) fields += input(t('passwordLabel'), 'password', '', { type: 'password', min: isLogin ? 0 : 12, max: 128,
-    auto: isLogin ? 'current-password' : 'new-password', required: true }) + (isLogin ? '' : '<small class="field-note">Use at least 12 characters.</small>');
-  modal(titles[mode], langBar + form('auth-' + mode, token, fields, labels[mode]) + '<div class="auth-links">' +
-    (isLogin ? act('register', 'Create account', '', 'text-button') +
-      (state.emailEnabled ? act('forgot', 'Forgot password?', '', 'text-button') + act('resend', 'Resend verification', '', 'text-button') : '') :
-      act('login', 'Back to sign in', '', 'text-button')) + '</div>', { focus: 'input' });
+  const titles = {
+    otp: signup ? t('createAccount') : t('emailOtpTitle'),
+    'otp-verify': t('verifyCodeTitle'),
+    login: t('welcomeBack'),
+    register: t('createAccount'),
+    forgot: 'Reset your password',
+    resend: 'Resend verification',
+    reset: 'Choose a new password'
+  };
+  const labels = {
+    otp: t('sendCode'),
+    'otp-verify': t('verifyContinue'),
+    login: t('signIn'),
+    register: t('createAccount'),
+    forgot: 'Send reset link',
+    resend: 'Send verification link',
+    reset: 'Save password'
+  };
+  const gBtn = googleButton();
+  const langBar = (isLogin || mode === 'register' || isOtp)
+    ? '<div class="landing-lang"><small>' + t('chooseLangLogin') + '</small>' + langToggleMarkup(getLang()) + '</div>' +
+      (gBtn ? gBtn + '<div class="auth-divider"><span>' + t('orEmail') + '</span></div>' : '')
+    : '';
+  let fields = '';
+  let formAction = 'auth-' + mode;
+  let links = '';
+  const draftNote = (hasSavedDraft() && (isOtp || mode === 'register'))
+    ? '<p class="modal-intro draft-auth-note">' + t('saveDraftPrompt') + '</p>'
+    : '';
+  if (isOtp) {
+    fields = draftNote + '<p class="modal-intro">' + t('otpIntro') + '</p>';
+    if (signup) fields += input(t('yourNameOpt'), 'name', state.otpPending?.name || '', { max: 100, auto: 'name' });
+    fields += input(t('emailAddr'), 'email', state.otpPending?.email || '', { type: 'email', max: 254, auto: 'email', required: true });
+    formAction = 'auth-otp-send';
+    links = act(signup ? 'password-register' : 'password-login', t('usePassword'), '', 'text-button');
+  } else if (isOtpVerify) {
+    const pending = state.otpPending;
+    fields = '<p class="modal-intro">' + t('otpSentNote') + ' <strong class="otp-target">' + esc(pending.email) + '</strong></p>' +
+      '<input type="hidden" name="email" value="' + esc(pending.email) + '">' +
+      '<input type="hidden" name="name" value="' + esc(pending.name || '') + '">' +
+      input(t('otpCodeLabel'), 'code', '', { type: 'text', min: 6, max: 6, inputMode: 'numeric', pattern: '[0-9]{6}', auto: 'one-time-code', className: 'otp-input', placeholder: '••••••', required: true });
+    formAction = 'auth-otp-verify';
+    links = '<button type="button" class="button text-button" data-action="resend-otp">' + t('resendCode') + '</button>' +
+      act('otp-change', t('changeEmail'), '', 'text-button') +
+      act('password-login', t('usePassword'), '', 'text-button');
+  } else {
+    fields = mode === 'register'
+      ? (draftNote || '<p class="modal-intro">Create an account to save your private family tree.</p>') + input(t('yourName'), 'name', '', { max: 100, auto: 'name', required: true })
+      : '';
+    if (hasEmail) fields += input(t('emailAddr'), 'email', '', { type: 'email', max: 254, auto: 'email', required: true });
+    if (hasPassword) fields += input(t('passwordLabel'), 'password', '', { type: 'password', min: isLogin ? 0 : 12, max: 128,
+      auto: isLogin ? 'current-password' : 'new-password', required: true }) + (isLogin ? '' : '<small class="field-note">Use at least 12 characters.</small>');
+    links = act('otp', t('useEmailOtp'), '', 'text-button') +
+      (isLogin
+        ? act('password-register', 'Create account', '', 'text-button') +
+          (state.emailEnabled ? act('forgot', 'Forgot password?', '', 'text-button') + act('resend', 'Resend verification', '', 'text-button') : '')
+        : act('password-login', 'Back to sign in', '', 'text-button'));
+  }
+  modal(titles[mode], langBar + form(formAction, token, fields, labels[mode]) + '<div class="auth-links">' + links + '</div>', { focus: 'input:not([type="hidden"])' });
+  if (isOtpVerify) startOtpCooldown();
 }
 async function loadAccount(preferredId = '', opts = {}) {
   Object.assign(state, await api('/api/session', 'GET', undefined, opts));
@@ -1182,12 +1514,21 @@ async function loadAccount(preferredId = '', opts = {}) {
   state.zoom = 1;
   if (!state.user) {
     state.trees = [];
-    state.tree = demo;
+    state.tree = state.draftMode ? loadDraft() : demo;
   } else {
+    state.draftMode = false;
+    const importedId = await importDraftIfNeeded();
+    if (importedId) preferredId = importedId;
     const { trees } = await api('/api/trees', 'GET', undefined, opts);
     state.trees = trees;
     const id = trees.find(tree => tree.id === preferredId)?.id || trees[0]?.id;
     state.tree = id ? await api('/api/trees/' + id, 'GET', undefined, opts) : null;
+    if (importedId && state.tree?.members?.length) {
+      for (const m of state.tree.members) {
+        if (m.parentId) state.open.add(m.parentId);
+        if (m.otherParentId) state.open.add(m.otherParentId);
+      }
+    }
   }
   layout();
 }
@@ -1209,15 +1550,24 @@ function treeList() {
   const cap = treeLimit();
   const countNote = state.user
     ? '<p class="modal-intro">' + (cap === Infinity ? state.trees.length + ' family trees · Unlimited' : state.trees.length + ' / ' + cap + (cap === 1 ? ' family tree' : ' family trees')) + '</p>'
-    : '';
+    : (isDraft() ? '<p class="modal-intro">You are editing a local draft. Sign in to save or manage multiple trees.</p>' : '');
+  const listTrees = state.user ? state.trees : isDraft() ? [state.tree] : [{ id: 'demo', name: demo.name }];
   modal('Your family trees', countNote + '<div class="modal-list">' +
-    (state.user ? state.trees : [{ id: 'demo', name: demo.name }]).map(tree =>
+    listTrees.map(tree =>
       '<button type="button" class="person-row" data-action="select-tree" data-id="' + esc(tree.id) + '">' + icon('tree') +
       '<span><strong>' + esc(tree.name) + '</strong></span>' + icon(tree.id === state.tree?.id ? 'check' : 'chevron', 17) + '</button>').join('') +
     '</div><div class="form-actions">' + act('new-tree', 'Create family tree', 'plus', 'primary') + '</div>');
 }
 function treeForm(edit) {
-  if (!state.user) return authDialog('register');
+  if (!state.user && !(isDraft() && edit)) {
+    const preview = '<label>Family tree name<input type="text" tabindex="-1" value="My Extended Family" readonly></label>' +
+      '<div class="form-actions"><span class="button primary">Create tree</span></div>';
+    modal('Create a family tree', signInGate(preview,
+      'Sign in to create multiple family trees',
+      'Save your current tree and create additional family trees after signing in.',
+      { btnLabel: 'Sign in to continue' }));
+    return;
+  }
   modal(edit ? 'Rename family tree' : 'Create a family tree', form(edit ? 'rename-tree' : 'new-tree', edit ? state.tree.id : '',
     input('Family tree name', 'name', edit ? state.tree.name : '', { max: 100, required: true }), edit ? 'Save name' : 'Create tree'), { focus: 'input' });
 }
@@ -1243,54 +1593,93 @@ function uiSelect(name, items, selected = '', options = {}) {
       '<span>' + esc(item.label) + '</span>' + (item.value === current.value ? icon('check', 15) : '') + '</button>').join('') +
     '</div></div>';
 }
+function genderPills(selected = '') {
+  const opts = [
+    { value: 'male', label: t('male') },
+    { value: 'female', label: t('female') },
+    { value: 'other', label: t('other') }
+  ];
+  return '<fieldset class="gender-pills"><legend>' + t('gender') + '</legend><div class="gender-pill-row">' +
+    opts.map(opt => '<label class="gender-pill"><input type="radio" name="gender" value="' + opt.value + '"' +
+      (selected === opt.value ? ' checked' : '') + '><span>' + esc(opt.label) + '</span></label>').join('') +
+    '</div></fieldset>';
+}
 function memberForm(id, preset = {}) {
-  if (!state.user) return authDialog('register');
+  if (!canEditTree()) return enterDraftMode();
+  if (!id && isDraft() && (state.tree?.members?.length || 0) >= DRAFT_MEMBER_LIMIT) {
+    return showDraftLimitGate();
+  }
   const current = memberMap().get(id);
   const memberItems = emptyLabel => [{ value: '', label: emptyLabel },
     ...state.tree.members.filter(member => member.id !== id).map(member => ({ value: member.id, label: member.name }))];
   const genderValue = current ? (current.gender || '') : (preset.gender || '');
   const genderItems = [{ value: '', label: t('unspecified') }, { value: 'male', label: t('male') }, { value: 'female', label: t('female') }, { value: 'other', label: t('other') }];
-  const cap = memberCap();
-  const used = state.user.memberCount ?? state.tree.members.length;
-  const planLabel = state.user.plan === 'pack' ? 'Heritage Pack' : 'Free plan';
+  const isFirstMember = !current && !state.tree?.members?.length;
+  if (isFirstMember) {
+    modal(preset.title || 'Add first family member',
+      '<p class="modal-intro">Start with the first person — you can add parents, a spouse, and children right from their card.</p>' +
+      form('save-member', '',
+        input(t('fullName'), 'name', '', { max: 120, required: true, placeholder: 'e.g. Meera Nair' }) +
+        genderPills(genderValue),
+        t('addMember')),
+      { focus: 'input' });
+    return;
+  }
+  const cap = isDraft() ? DRAFT_MEMBER_LIMIT : memberCap();
+  const used = isDraft() ? state.tree.members.length : (state.user.memberCount ?? state.tree.members.length);
+  const planLabel = isDraft() ? t('draftWs') : state.user.plan === 'pack' ? 'Heritage Pack' : 'Free plan';
   const usageNote = !current && cap !== Infinity
     ? '<div class="member-usage-pill' + (used >= cap ? ' at-limit' : '') + '"><span><strong>' + used + ' / ' + cap + '</strong> members used · ' + planLabel + '</span>' +
-      (used >= cap ? act('plans', 'Upgrade', 'crown', 'outline') : '') + '</div>'
+      (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'outline') : (used >= cap ? act('plans', 'Upgrade', 'crown', 'outline') : '')) + '</div>'
     : '';
-  const photoCap = state.user.plan === 'premium' ? Infinity : state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos;
+  const photoCap = state.user ? (state.user.plan === 'premium' ? Infinity : state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) : 0;
   const membersWithPhoto = (state.tree?.members || []).filter(m => m.photos?.length && m.id !== id).length;
   const existingPhoto = current?.photos?.[0];
-  const photoHint = photoCap === Infinity
-    ? 'Optional · JPEG, PNG, or WebP · Max 2 MB'
-    : membersWithPhoto + ' / ' + photoCap + ' photo slots · Max 2 MB';
-  const photoPicker = '<div class="form-photo-picker">' +
+  const photoHint = isDraft()
+    ? 'Sign in to upload & save family profile photos'
+    : photoCap === Infinity
+      ? 'Optional · JPEG, PNG, or WebP · Max 2 MB'
+      : membersWithPhoto + ' / ' + photoCap + ' photo slots · Max 2 MB';
+  const photoPickerMarkup = '<div class="form-photo-picker">' +
     '<div class="avatar large form-photo-preview" data-default="' + esc(current ? initials(current.name) : '') + '">' +
     (existingPhoto ? photoImage(existingPhoto, current.name) : icon('photos', 24)) + '</div>' +
     '<div class="form-photo-meta"><strong>' + (existingPhoto ? 'Profile photo' : 'Add profile photo') + '</strong>' +
-    '<small class="form-photo-status">' + esc(photoHint) + '</small>' +
+    '<small class="form-photo-status">' + esc(isDraft() ? 'Optional · JPEG, PNG, or WebP · Max 2 MB' : photoHint) + '</small>' +
     '<div class="form-photo-actions">' +
     '<label class="button outline photo-pick-btn">' + icon('photos', 16) + '<span>' + (existingPhoto ? 'Change photo' : 'Choose photo') + '</span>' +
-    '<input class="sr-only" name="photo" type="file" accept="image/*"></label>' +
+    (isDraft() ? '' : '<input class="sr-only" name="photo" type="file" accept="image/*">') + '</label>' +
     '<button type="button" class="button subtle photo-clear-btn" data-action="clear-picked-photo" hidden>Clear</button>' +
     '</div></div></div>';
-  modal(current ? t('editMember') : (preset.title || t('addNewMember')), usageNote + form('save-member', id,
-    (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
-    photoPicker +
-    input(t('fullName'), 'name', current?.name, { max: 120, required: true }) +
-    '<div class="form-pair">' + input(t('birthDate'), 'birth', current?.birth, { type: 'date' }) +
+  const photoPicker = isDraft()
+    ? signInGate(photoPickerMarkup, 'Profile photos', 'Sign in to add & save family photos.', { compact: true, action: 'draft-photo-gate', btnLabel: t('signIn') })
+    : photoPickerMarkup;
+  const relPair1 = '<div class="form-pair"><label>' + t('gender') + uiSelect('gender', genderItems, genderValue) + '</label>' +
+    '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), current ? (current.spouseId || '') : (preset.spouseId || '')) + '</label></div>';
+  const relPair2 = '<div class="form-pair"><label>' + t('parentInTree') + uiSelect('parentId', memberItems(t('noParent')), current ? (current.parentId || '') : (preset.parentId || '')) + '</label>' +
+    '<label>' + t('secondParent') + uiSelect('otherParentId', memberItems(t('noSecondParent')), current ? (current.otherParentId || '') : (preset.otherParentId || '')) + '</label></div>';
+  const extraFields = '<div class="form-pair">' + input(t('birthDate'), 'birth', current?.birth, { type: 'date' }) +
     input(t('deathDate'), 'death', current?.death, { type: 'date' }) + '</div>' +
-    '<div class="form-pair"><label>' + t('gender') + uiSelect('gender', genderItems, genderValue) + '</label>' +
-    '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), current ? (current.spouseId || '') : (preset.spouseId || '')) + '</label></div>' +
-    '<div class="form-pair"><label>' + t('parentInTree') + uiSelect('parentId', memberItems(t('noParent')), current ? (current.parentId || '') : (preset.parentId || '')) + '</label>' +
-    '<label>' + t('secondParent') + uiSelect('otherParentId', memberItems(t('noSecondParent')), current ? (current.otherParentId || '') : (preset.otherParentId || '')) + '</label></div>' +
+    (isDraft() && !current ? '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), preset.spouseId || '') + '</label>' + relPair2 : relPair1 + relPair2) +
     input(t('addressLabel'), 'address', current?.address, { max: 500, auto: 'off' }) +
-    '<label>' + t('notesLabel') + '<textarea name="note" maxlength="3000" rows="3">' + esc(current?.note) + '</textarea></label>',
+    '<label>' + t('notesLabel') + '<textarea name="note" maxlength="3000" rows="3">' + esc(current?.note) + '</textarea></label>';
+  const bodyFields = (isDraft() && !current)
+    ? (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
+      input(t('fullName'), 'name', '', { max: 120, required: true }) +
+      genderPills(genderValue) +
+      photoPicker +
+      '<details class="more-fields"><summary>More details (dates, links &amp; notes)</summary><div class="more-fields-body">' + extraFields + '</div></details>'
+    : (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
+      photoPicker +
+      input(t('fullName'), 'name', current?.name, { max: 120, required: true }) +
+      extraFields;
+  modal(current ? t('editMember') : (preset.title || t('addNewMember')), usageNote + form('save-member', id, bodyFields,
     current ? t('saveChanges') : t('addMember')), { focus: 'input' });
 }
 function memberDialog(id) {
   const members = memberMap();
   const member = members.get(id);
   if (!member) return;
+  const editable = canEditTree();
   const spouse = member.spouseId ? members.get(member.spouseId) : [...members.values()].find(p => p.spouseId === id);
   const parents = [member.parentId, member.otherParentId].map(parent => members.get(parent)).filter(Boolean);
   const children = [...members.values()].filter(person => person.parentId === id || person.otherParentId === id);
@@ -1298,27 +1687,28 @@ function memberDialog(id) {
     (member.parentId && (person.parentId === member.parentId || person.otherParentId === member.parentId)) ||
     (member.otherParentId && (person.parentId === member.otherParentId || person.otherParentId === member.otherParentId))
   )) : [];
-  const birth = member.birth ? t('born') + ' ' + (state.user ? formatDate(member.birth) : member.birth.slice(0, 4)) : '';
+  const birth = member.birth ? t('born') + ' ' + (editable ? formatDate(member.birth) : member.birth.slice(0, 4)) : '';
   const death = member.death ? t('died') + ' ' + formatDate(member.death) : '';
-  const relativeItems = [
-    { value: 'son', label: t('son') }, { value: 'daughter', label: t('daughter') }, { value: 'child', label: t('child') },
-    { value: 'husband', label: t('husband') }, { value: 'wife', label: t('wife') }, { value: 'spouse', label: t('spouse') },
-    { value: 'father', label: t('father') }, { value: 'mother', label: t('mother') }, { value: 'parent', label: t('parent') },
-    { value: 'brother', label: t('brother') }, { value: 'sister', label: t('sister') }, { value: 'sibling', label: t('sibling') }
-  ];
-  const relativeSelect = state.user ? uiSelect('', relativeItems, 'son', { id: 'relative-type', searchable: false, ariaLabel: 'Relative type' }) +
-    act('add-relative', t('addRelative'), 'plus', 'outline', id) : '';
+  const quickRelButtons = editable
+    ? '<div class="quick-rel-bar"><small>' + esc(t('quickAddHint')) + '</small><div class="quick-rel-actions">' +
+      act('add-parent', t('addParent'), 'plus', 'outline quick-rel-btn', id) +
+      act('add-spouse', t('addSpouse'), 'plus', 'outline quick-rel-btn', id) +
+      act('add-child', t('addChild'), 'plus', 'outline quick-rel-btn', id) +
+      act('add-sibling', t('addSibling'), 'plus', 'outline quick-rel-btn', id) +
+      '</div></div>'
+    : '';
   const profilePhoto = member.photos?.[0];
   const membersWithPhoto = [...members.values()].filter(m => m.photos?.length).length;
   modal(member.name, '<div class="profile-header">' + avatar(member, 'large') + '<div>' +
     ([birth, death].filter(Boolean).length ? '<p>' + icon('calendar', 17) + esc([birth, death].filter(Boolean).join(' · ')) + '</p>' : '') +
     (member.address ? '<p>' + icon('pin', 17) + esc(member.address) + '</p>' : '') +
     '<div class="form-actions">' +
-    (state.user ? act('edit', t('editProfile'), 'pencil', 'outline', id) : '') +
+    (editable ? act('edit', t('editProfile'), 'pencil', 'outline', id) : '') +
     (state.user && profilePhoto ? act('confirm-photo', t('clear'), 'trash', 'danger', id + ':' + profilePhoto.id) : '') +
     '</div></div></div>' +
     (member.note ? '<p class="profile-note">' + esc(member.note) + '</p>' : '') +
-    '<div class="profile-actions">' + act('reveal', t('showInTree'), 'tree', 'outline', id) + relativeSelect + '</div>' +
+    '<div class="profile-actions">' + act('reveal', t('showInTree'), 'tree', 'outline', id) + '</div>' +
+    quickRelButtons +
     relationship(t('spouseSec'), spouse ? [spouse] : [], 'spouse') +
     relationship(t('parents'), parents, 'parent') +
     relationship(t('siblings'), siblings, 'sibling') +
@@ -1328,8 +1718,18 @@ function memberDialog(id) {
       '<span class="dropzone-icon">' + icon('photos', 22) + '</span>' +
       '<span class="dropzone-text"><strong>' + (profilePhoto ? 'Tap or drop a new photo to replace' : t('chooseDropPhotos')) + '</strong><small>' + t('photoHint') + '</small></span></label>' +
       '<div class="upload-footer"><small class="field-note">' + (state.user.plan === 'premium' ? t('unlimitedPhotos') : membersWithPhoto + ' / ' + (state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) + ' ' + t('statMembers')) +
-      '</small><button type="submit" class="button primary upload-submit-btn">' + icon('plus', 17) + (profilePhoto ? 'Save new photo' : 'Upload profile photo') + '</button></div><p class="form-message" role="status"></p></form></section>' : '') +
-    (state.user ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger', id) + '</div>' : ''),
+      '</small><button type="submit" class="button primary upload-submit-btn">' + icon('plus', 17) + (profilePhoto ? 'Save new photo' : 'Upload profile photo') + '</button></div><p class="form-message" role="status"></p></form></section>'
+      : (isDraft() ? '<section class="profile-section"><h3>Profile photo</h3>' +
+        signInGate(
+          '<div class="upload-card"><div class="dropzone">' +
+            '<span class="dropzone-icon">' + icon('photos', 22) + '</span>' +
+            '<span class="dropzone-text"><strong>' + t('chooseDropPhotos') + '</strong><small>' + t('photoHint') + '</small></span></div>' +
+            '<div class="upload-footer"><small class="field-note">10 / 10 photo slots</small><span class="button primary upload-submit-btn">' + icon('plus', 17) + 'Upload profile photo</span></div></div>',
+          'Upload profile photos',
+          'Sign in to attach photos to family profiles and keep them synced.',
+          { action: 'draft-photo-gate', btnLabel: 'Sign in to upload' }
+        ) + '</section>' : '')) +
+    (editable ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger', id) + '</div>' : ''),
   { className: 'profile-modal' });
 }
 function relationship(label, members, kind = '') {
@@ -1363,10 +1763,17 @@ function showSettings() {
   const account = state.user;
   modal(t('settings'), '<div class="settings-grid">' +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('users', 20) + '</span><div><h3>' + t('account') + '</h3><p>' +
-    (account ? esc(account.name) + ' · ' + esc(account.email) : 'Create an account to save a private family tree.') + '</p></div></div>' +
+    (account ? esc(account.name) + ' · ' + esc(account.email) : isDraft() ? t('localDraftNote') : 'Create an account to save a private family tree.') + '</p></div></div>' +
     '<div class="settings-card-actions">' +
-    (account ? act('logout', t('signOut'), 'logout', 'outline') : act('login', t('signIn'), '', 'outline') + act('register', t('createAccount'), 'plus', 'primary')) +
+    (account ? act('logout', t('signOut'), 'logout', 'outline') : act('login', t('signIn'), '', 'outline') + (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'primary') : act('register', t('createAccount'), 'plus', 'primary'))) +
     '</div></section>' +
+    (!account ? '<section class="settings-card">' + signInGate(
+      '<div class="settings-card-head"><span class="stat-icon green">' + icon('share', 20) + '</span><div><h3>Cloud Sync &amp; Share Links</h3><p>Back up your tree across Web, Android &amp; iOS and share with relatives.</p></div></div>' +
+      '<div class="settings-card-actions"><span class="button outline">Sync now</span><span class="button outline">Share link</span></div>',
+      'Cloud sync & sharing',
+      'Sign in to back up your family tree across devices and invite relatives.',
+      { compact: true, btnLabel: t('signInToUnlock') }
+    ) + '</section>' : '') +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('settings', 20) + '</span><div><h3>' + t('language') + ' & Theme</h3><p>' + t('chooseLang') + '</p></div></div>' +
     '<div class="settings-row">' + langToggleMarkup(getLang()) + themeToggleMarkup() +
     '</div></section>' +
@@ -1475,7 +1882,7 @@ function featureDetailModal(id, sourceCard = null) {
     '<p class="feature-detail-lead">' + esc(item.lead) + '</p>' +
     '<ul class="feature-detail-list">' + item.points.map(p => '<li>' + icon('check', 16) + '<span>' + esc(p) + '</span></li>').join('') + '</ul>' +
     '<div class="form-actions">' +
-    act('register', t('createAccount'), 'arrow', 'primary') +
+    act('register', hasSavedDraft() ? t('continueTree') : t('createAccount'), 'arrow', 'primary') +
     act('preview-demo', t('exploreSample'), 'tree', 'outline') +
     act('plans', 'View pricing', 'crown', 'outline') +
     '</div>', { className: 'feature-modal', skipAnim: Boolean(fromRect), keepOrigin: true });
@@ -1685,6 +2092,17 @@ function findRelationModal() {
   });
 }
 function printTreePoster() {
+  if (!state.user) {
+    const preview = '<div class="poster-gate-preview"><div class="print-brand"><span class="brand-mark">' + icon('brand', 20) + '</span><div><strong>Aalayam</strong><small>Family Heritage Archive</small></div></div>' +
+      '<h3>' + esc(state.tree?.name || 'My Family Tree') + '</h3>' +
+      '<p>' + (state.tree?.members?.length || 0) + ' members · Printable keepsake poster</p>' +
+      '<div class="poster-gate-nodes"><span></span><span></span><span></span></div></div>';
+    modal('Printable Tree Poster', signInGate(preview,
+      'Sign in to print or save PDF poster',
+      'Create a crisp printable keepsake poster of your family tree after signing in.',
+      { btnLabel: 'Sign in to print' }));
+    return;
+  }
   if (state.user && !isAdFree()) {
     plans();
     toast('Printable Tree Poster is included in Heritage Pack and Premium.');
@@ -1840,7 +2258,16 @@ function milestonesModal() {
     : '<p class="modal-intro">No birthdays or anniversaries in the next 90 days. Add birth dates to member profiles to see them here.</p>');
 }
 function shareTreeModal() {
-  if (!state.user) return authDialog('register');
+  if (!state.user) {
+    const preview = '<div class="share-box"><p class="modal-intro">Anyone with this link can view your family tree in read-only mode (private addresses and notes stay hidden).</p>' +
+      '<input class="share-url" type="text" readonly tabindex="-1" value="https://aalayam.midhunmoorthiyedam.in/#share=••••••">' +
+      '<div class="form-actions"><span class="button primary">Copy link</span></div></div>';
+    modal('Share family tree', signInGate(preview,
+      'Sign in to share your family tree',
+      'Generate a private read-only link so parents and relatives can explore without signing up.',
+      { btnLabel: 'Sign in to share' }));
+    return;
+  }
   if (!isPremium()) {
     plans();
     toast('Read-only family share links require Premium.');
@@ -1902,7 +2329,12 @@ const actions = {
   'set-lang'(button) {
     const next = button.dataset.id;
     setLang(next);
-    if (dialog.open && dialog.querySelector('[data-form^="auth-"]')) authDialog(dialog.querySelector('[data-form^="auth-"]').dataset.form.slice(5));
+    const authForm = dialog.open && dialog.querySelector('[data-form^="auth-"]');
+    if (authForm) {
+      const formMode = authForm.dataset.form.slice(5);
+      if (formMode === 'otp-send') authDialog('otp', '', { signup: Boolean(state.otpPending?.signup) });
+      else authDialog(formMode);
+    }
     else if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
     toast(next === 'ml' ? 'ഭാഷ: മലയാളം' : next === 'hi' ? 'भाषा: हिन्दी' : 'Language: English');
   },
@@ -1944,8 +2376,30 @@ const actions = {
     layout();
     if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
   },
-  login() { authDialog('login'); },
-  register() { authDialog('register'); },
+  login() { authDialog(state.emailEnabled ? 'otp' : 'login', '', { signup: false }); },
+  register() { enterDraftMode(); },
+  'save-account'() { openSaveAuth(); },
+  'draft-photo-gate'() { openSaveAuth('Sign in to upload and save family profile photos.'); },
+  'password-login'() { authDialog('login'); },
+  'password-register'() { authDialog('register'); },
+  otp() { authDialog('otp', '', { signup: false }); },
+  'otp-change'() { authDialog('otp', '', { signup: Boolean(state.otpPending?.signup) }); },
+  async 'resend-otp'(button) {
+    if (!state.otpPending?.email || button.disabled) return;
+    const message = dialog.querySelector('.form-message');
+    button.disabled = true;
+    try {
+      const result = await api('/api/auth/otp-send', 'POST', { email: state.otpPending.email, name: state.otpPending.name || '' });
+      state.otpPending.cooldownUntil = Date.now() + (result.cooldownSeconds || 45) * 1000;
+      startOtpCooldown();
+      if (message) { message.classList.add('is-success'); message.textContent = result.message; }
+      toast('New code sent.');
+    } catch (error) {
+      startOtpCooldown();
+      if (message) { message.classList.remove('is-success'); message.textContent = error.message; }
+      else toast(error.message);
+    }
+  },
   forgot() { authDialog('forgot'); },
   resend() { authDialog('resend'); },
   settings: showSettings,
@@ -1957,6 +2411,7 @@ const actions = {
   search: findMembers,
   trees: treeList,
   'new-tree'() {
+    if (isDraft()) return treeForm(false);
     if (state.user && state.trees.length >= treeLimit()) {
       const cap = treeLimit();
       plans();
@@ -1970,10 +2425,13 @@ const actions = {
     const tools = act('find-relation', 'Relationship finder', 'search', 'outline') +
       act('milestones', 'Birthdays & milestones', 'calendar', 'outline') +
       act('print-tree', 'Print / Save PDF poster', 'print', 'outline') +
-      (state.user && !state.sharedMode ? act('share-tree', 'Share read-only link', 'share', 'outline') : '');
+      ((state.user || isDraft()) && !state.sharedMode ? act('share-tree', 'Share read-only link', 'share', 'outline') : '');
     modal('Tree options', '<div class="form-actions">' + tools +
-      (state.user && !state.sharedMode ? act('rename-tree', 'Rename tree', 'pencil', 'outline') +
-      act('confirm-tree', 'Delete tree', 'trash', 'danger', state.tree.id) : act('register', 'Start your own tree', 'plus', 'primary')) + '</div>');
+      (state.user && !state.sharedMode
+        ? act('rename-tree', 'Rename tree', 'pencil', 'outline') + act('confirm-tree', 'Delete tree', 'trash', 'danger', state.tree.id)
+        : isDraft()
+          ? act('rename-tree', 'Rename tree', 'pencil', 'outline') + act('save-account', t('saveAndSync'), 'arrow', 'primary') + act('confirm-tree', 'Clear draft', 'trash', 'danger', state.tree.id)
+          : act('register', 'Start your own tree', 'plus', 'primary')) + '</div>');
   },
   'find-relation': findRelationModal,
   'print-tree': printTreePoster,
@@ -2001,26 +2459,34 @@ const actions = {
     dialog.close();
   },
   add() { memberForm(''); },
-  'add-relative'(button) {
+  'add-parent'(button) { actions['quick-relative'](button, 'parent'); },
+  'add-spouse'(button) { actions['quick-relative'](button, 'spouse'); },
+  'add-child'(button) { actions['quick-relative'](button, 'child'); },
+  'add-sibling'(button) { actions['quick-relative'](button, 'sibling'); },
+  'quick-relative'(button, forcedKind) {
     const id = button.dataset.id;
     const member = memberMap().get(id);
-    const kind = document.querySelector('#relative-type')?.value || 'child';
+    const kind = forcedKind || button.dataset.kind || 'child';
     if (!member) return;
+    if (isDraft() && (state.tree?.members?.length || 0) >= DRAFT_MEMBER_LIMIT) {
+      return showDraftLimitGate();
+    }
+    if (kind === 'parent' && member.parentId && member.otherParentId) {
+      toast('This member already has two parents.');
+      return;
+    }
     const presets = {
-      son: { parentId: id, otherParentId: member.spouseId || '', gender: 'male', title: 'Add son of ' + member.name },
-      daughter: { parentId: id, otherParentId: member.spouseId || '', gender: 'female', title: 'Add daughter of ' + member.name },
       child: { parentId: id, otherParentId: member.spouseId || '', gender: '', title: 'Add child of ' + member.name },
-      husband: { spouseId: id, gender: 'male', title: 'Add husband of ' + member.name },
-      wife: { spouseId: id, gender: 'female', title: 'Add wife of ' + member.name },
-      spouse: { spouseId: id, gender: '', title: 'Add spouse / partner of ' + member.name },
-      father: { linkChildId: id, gender: 'male', title: 'Add father of ' + member.name },
-      mother: { linkChildId: id, gender: 'female', title: 'Add mother of ' + member.name },
+      spouse: { spouseId: id, gender: member.gender === 'male' ? 'female' : member.gender === 'female' ? 'male' : '', title: 'Add spouse / partner of ' + member.name },
       parent: { linkChildId: id, gender: '', title: 'Add parent of ' + member.name },
-      brother: { parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: 'male', title: 'Add brother of ' + member.name },
-      sister: { parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: 'female', title: 'Add sister of ' + member.name },
       sibling: { parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: '', title: 'Add sibling of ' + member.name }
     };
     memberForm('', presets[kind] || presets.child);
+  },
+  'add-relative'(button) {
+    const kind = document.querySelector('#relative-type')?.value || 'child';
+    const mapped = { son: 'child', daughter: 'child', child: 'child', husband: 'spouse', wife: 'spouse', spouse: 'spouse', father: 'parent', mother: 'parent', parent: 'parent', brother: 'sibling', sister: 'sibling', sibling: 'sibling' };
+    actions['quick-relative'](button, mapped[kind] || 'child');
   },
   edit(button) { memberForm(button.dataset.id); },
   'clear-picked-photo'(button) {
@@ -2164,12 +2630,24 @@ async function submit(type, id, input, message) {
   if (type.startsWith('auth-')) {
     const mode = type.slice(5);
     const result = await api('/api/auth/' + mode, 'POST', { ...input, token: id });
-    if (result.user) {
+    if (mode === 'otp-send') {
+      state.otpPending = {
+        email: result.email || input.email,
+        name: input.name || '',
+        signup: Boolean(state.otpPending?.signup),
+        cooldownUntil: Date.now() + (result.cooldownSeconds || 45) * 1000
+      };
+      authDialog('otp-verify');
+      toast(result.message || 'Verification code sent.');
+    } else if (result.user) {
+      state.otpPending = null;
+      clearInterval(otpCountdownTimer);
+      otpCountdownTimer = null;
       if (dialog.open) dialog.close();
       state.previewDemo = false;
-      showSplash(result.user.name);
+      showSplash(result.user.name, Boolean(result.isNew || mode === 'register'));
       await loadAccount();
-      toast(mode === 'register' ? 'Your account is ready.' : 'Signed in.');
+      toast((result.isNew || mode === 'register') ? 'Your account is ready.' : 'Signed in.');
     } else if (mode === 'reset') {
       authDialog('login');
       toast('Password updated. Sign in with your new password.');
@@ -2197,6 +2675,16 @@ async function submit(type, id, input, message) {
     return;
   }
   if (type === 'new-tree' || type === 'rename-tree') {
+    if (isDraft() && type === 'rename-tree') {
+      const draft = loadDraft();
+      draft.name = (input.name || '').trim().slice(0, 100) || 'My Family Tree';
+      saveDraft(draft);
+      state.tree = draft;
+      dialog.close();
+      layout();
+      toast('Tree renamed.');
+      return;
+    }
     const tree = await api('/api/trees' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', input);
     dialog.close();
     await loadAccount(tree.id);
@@ -2205,6 +2693,78 @@ async function submit(type, id, input, message) {
     return;
   }
   if (type === 'save-member') {
+    if (isDraft()) {
+      const draft = loadDraft();
+      if (!id && draft.members.length >= DRAFT_MEMBER_LIMIT) {
+        dialog.close();
+        showDraftLimitGate();
+        return;
+      }
+      const name = String(input.name || '').trim();
+      if (!name) throw new Error('Enter a name.');
+      const birth = String(input.birth || '').trim();
+      const death = String(input.death || '').trim();
+      if (birth && death && birth > death) throw new Error('The death date must come after the birth date.');
+      let parentId = input.parentId || null;
+      let otherParentId = input.otherParentId || null;
+      const spouseId = input.spouseId || null;
+      if (otherParentId && !parentId) { parentId = otherParentId; otherParentId = null; }
+      if (parentId && otherParentId && parentId === otherParentId) throw new Error('Choose two different parents.');
+      if (spouseId && spouseId === id) throw new Error('A member cannot be their own spouse.');
+      if (spouseId && (spouseId === parentId || spouseId === otherParentId)) throw new Error('Spouse cannot also be listed as a parent.');
+      const byId = new Map(draft.members.map(m => [m.id, m]));
+      for (const p of [parentId, otherParentId].filter(Boolean)) {
+        const pending = [p];
+        const checked = new Set();
+        while (pending.length) {
+          const cur = pending.pop();
+          if (id && cur === id) throw new Error('This change would create a circular relationship.');
+          if (checked.has(cur)) continue;
+          checked.add(cur);
+          const m = byId.get(cur);
+          if (m?.parentId) pending.push(m.parentId);
+          if (m?.otherParentId) pending.push(m.otherParentId);
+        }
+      }
+      const savedId = id || ('draft_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7));
+      const nextMember = {
+        id: savedId,
+        name: name.slice(0, 120),
+        birth,
+        death,
+        address: String(input.address || '').trim().slice(0, 500),
+        note: String(input.note || '').trim().slice(0, 3000),
+        parentId,
+        otherParentId,
+        spouseId,
+        gender: String(input.gender || '').toLowerCase(),
+        photos: []
+      };
+      if (id) {
+        const idx = draft.members.findIndex(m => m.id === id);
+        if (idx === -1) throw new Error('Member not found.');
+        draft.members[idx] = nextMember;
+      } else {
+        draft.members.push(nextMember);
+      }
+      draftSyncSpouse(draft.members, savedId, spouseId);
+      if (input.linkChildId) {
+        const child = draft.members.find(m => m.id === input.linkChildId);
+        if (!child) throw new Error('Choose a child from this tree.');
+        if (!child.parentId) child.parentId = savedId;
+        else if (!child.otherParentId && child.parentId !== savedId) child.otherParentId = savedId;
+        else throw new Error('This member already has two parents.');
+      }
+      saveDraft(draft);
+      state.tree = loadDraft();
+      if (parentId) state.open.add(parentId);
+      if (otherParentId) state.open.add(otherParentId);
+      if (input.linkChildId) state.open.add(savedId);
+      dialog.close();
+      reveal(savedId);
+      toast(id ? 'Member updated.' : draft.members.length === 1 ? 'Added! Tap their card to add parents, spouse, or children.' : 'Member added.');
+      return;
+    }
     const treeId = state.tree.id;
     const { photo, ...memberInput } = input;
     const photoFile = photo instanceof File && photo.size > 0 ? photo : null;
@@ -2252,11 +2812,34 @@ async function submit(type, id, input, message) {
     return;
   }
   if (type === 'delete-tree') {
+    if (isDraft()) {
+      clearDraft();
+      state.draftMode = false;
+      dialog.close();
+      await loadAccount();
+      toast('Draft cleared.');
+      return;
+    }
     await api('/api/trees/' + id, 'DELETE');
     dialog.close();
     await loadAccount();
     toast('Tree deleted.');
   } else if (type === 'delete-member') {
+    if (isDraft()) {
+      const draft = loadDraft();
+      for (const m of draft.members) {
+        if (m.spouseId === id) m.spouseId = null;
+        if (m.parentId === id) { m.parentId = m.otherParentId || null; m.otherParentId = null; }
+        else if (m.otherParentId === id) { m.otherParentId = null; }
+      }
+      draft.members = draft.members.filter(m => m.id !== id);
+      saveDraft(draft);
+      state.tree = loadDraft();
+      dialog.close();
+      layout();
+      toast('Member deleted.');
+      return;
+    }
     await api('/api/members/' + id, 'DELETE');
     dialog.close();
     await loadTree(state.tree.id);
@@ -2285,7 +2868,7 @@ document.addEventListener('submit', async event => {
   message.textContent = '';
   const origHtml = button.innerHTML;
   button.disabled = true;
-  button.textContent = type === 'support' ? 'Sending…' : 'Saving…';
+  button.textContent = type === 'support' || type === 'auth-otp-send' ? 'Sending…' : type === 'auth-otp-verify' ? 'Verifying…' : 'Saving…';
   try { await submit(type, id, inputData, message); }
   catch (error) {
     if (message.isConnected) message.textContent = error.message;

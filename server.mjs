@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { basename, join } from 'node:path';
@@ -15,6 +15,21 @@ const origin = new URL(env.APP_ORIGIN || env.RENDER_EXTERNAL_URL || 'http://loca
 const production = env.NODE_ENV === 'production';
 const trustedProxy = env.TRUSTED_PROXY_IP || '';
 if (trustedProxy && !isIP(trustedProxy)) throw new Error('TRUSTED_PROXY_IP must be a single IP address.');
+const trustRenderProxy = Boolean(env.RENDER) || env.TRUST_PROXY === 'true';
+const proxyHops = Math.max(1, Number.parseInt(env.TRUST_PROXY_HOPS || '1', 10) || 1);
+function clientIp(req) {
+  const peer = req.socket?.remoteAddress || 'unknown';
+  const trustForwarded = (trustedProxy && peer === trustedProxy) || (!trustedProxy && trustRenderProxy);
+  if (!trustForwarded) return peer;
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) {
+    const chain = xff.split(',').map(part => part.trim()).filter(part => isIP(part));
+    if (chain.length) return chain[Math.max(0, chain.length - proxyHops)];
+  }
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && isIP(realIp.trim())) return realIp.trim();
+  return peer;
+}
 const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
 const supportEmail = env.SUPPORT_EMAIL || 'dhegodcoder@gmail.com';
 const razorpayPackEnabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
@@ -61,7 +76,7 @@ const run = (sql, ...params) => db.run(sql, ...params);
 const transaction = callback => db.transaction(callback);
 const clean = async () => {
   try {
-    for (const table of ['sessions', 'tokens', 'rate_limits']) {
+    for (const table of ['sessions', 'tokens', 'rate_limits', 'email_otps']) {
       await run('DELETE FROM ' + table + ' WHERE expires < ?', Date.now());
     }
   } catch (error) {
@@ -94,6 +109,15 @@ async function signIn(res, userId, reqOrigin = '') {
 }
 const compressGzip = promisify(gzip);
 const acceptsGzip = req => /\bgzip\b/i.test(req?.headers?.['accept-encoding'] || '');
+function varyHeader(res, token) {
+  const prev = String(res.getHeader('Vary') || '').split(',').map(v => v.trim()).filter(Boolean);
+  if (!prev.includes(token)) prev.push(token);
+  return prev.join(', ');
+}
+function matchesEtag(req, etag) {
+  const header = req.headers['if-none-match'];
+  return typeof header === 'string' && header.split(',').some(tag => tag.trim() === etag || tag.trim() === '*');
+}
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 function send(res, value, status = 200) {
   const rawJson = Buffer.from(JSON.stringify(value));
@@ -106,8 +130,7 @@ function send(res, value, status = 200) {
   };
   if (useGzip) {
     headers['Content-Encoding'] = 'gzip';
-    const prevVary = res.getHeader('Vary');
-    headers.Vary = prevVary ? prevVary + ', Accept-Encoding' : 'Accept-Encoding';
+    headers.Vary = varyHeader(res, 'Accept-Encoding');
   }
   res.writeHead(status, headers);
   res.end(bodyBuf);
@@ -156,6 +179,36 @@ async function throttle(key, cap, minutes) {
 function profile(user) {
   return { id: user.id, name: user.name, email: user.email, plan: user.plan, canManageBilling: Boolean(user.stripe_customer) };
 }
+function defaultNameFromEmail(email) {
+  const local = email.split('@')[0].split('+')[0];
+  const formatted = local.replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!formatted) return 'Aalayam Member';
+  return formatted.slice(0, 100).replace(/\b\w/g, c => c.toUpperCase());
+}
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+async function sendEmail({ to, subject, text, html, replyTo }) {
+  if (!emailEnabled) fail(503, 'Email delivery is not configured in this environment.');
+  const payload = {
+    from: env.MAIL_FROM,
+    to: Array.isArray(to) ? to : [to],
+    subject,
+    text,
+    ...(html ? { html } : {}),
+    ...(replyTo ? { reply_to: replyTo } : {})
+  };
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error('Email provider returned ' + response.status + (detail ? ': ' + detail : ''));
+  }
+}
 async function emailLink(user, kind) {
   if (!emailEnabled) return;
   const token = randomBytes(32).toString('base64url');
@@ -166,15 +219,18 @@ async function emailLink(user, kind) {
   );
   const url = origin + '/#' + kind + '=' + token;
   const subject = kind === 'verify' ? 'Verify your Aalayam email' : 'Reset your Aalayam password';
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM, to: [user.email], subject, text: subject + ' using this link: ' + url }),
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    throw new Error('Email provider returned ' + response.status + (detail ? ': ' + detail : ''));
-  }
+  await sendEmail({ to: user.email, subject, text: subject + ' using this link: ' + url });
+}
+async function sendOtpEmail(email, code) {
+  const subject = code + ' is your Aalayam verification code';
+  const text = 'Use this 6-digit code to sign in to Aalayam: ' + code + '\n\nThis code expires in 10 minutes. If you did not request it, you can safely ignore this email.';
+  const html = '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:460px;margin:0 auto;padding:24px;color:#1d241e;background:#f7f8f3;border-radius:14px">' +
+    '<h2 style="margin:0 0 8px;font-size:20px;color:#1f3d28">Aalayam.</h2>' +
+    '<p style="margin:0 0 18px;font-size:15px;line-height:1.5">Enter this 6-digit code to continue to your family tree:</p>' +
+    '<div style="font-size:30px;font-weight:700;letter-spacing:8px;padding:14px 18px;background:#ffffff;border:1px solid #d7ded4;border-radius:10px;text-align:center;color:#1f3d28">' + escapeHtml(code) + '</div>' +
+    '<p style="margin:16px 0 0;font-size:13px;color:#5b665d">This code expires in 10 minutes. If you did not request it, you can safely ignore this email.</p>' +
+    '</div>';
+  await sendEmail({ to: email, subject, text, html });
 }
 async function deliver(user, kind) {
   try { await emailLink(user, kind); } catch (error) { console.error('Email delivery:', error.message); }
@@ -267,9 +323,7 @@ async function auth(req, res, action, user, sessionHash) {
     cookie(res, '', 0, reqOrigin);
     return send(res, {});
   }
-  const peer = req.socket.remoteAddress;
-  const forwarded = req.headers['x-real-ip'];
-  const ip = trustedProxy && peer === trustedProxy && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
+  const ip = clientIp(req);
   await throttle('auth:' + ip, 60, 15);
   const input = await body(req);
   if (action === 'verify' || action === 'reset') {
@@ -287,6 +341,87 @@ async function auth(req, res, action, user, sessionHash) {
     return send(res, {});
   }
   const email = emailAddress(input.email);
+  if (action === 'otp-send') {
+    if (!emailEnabled) fail(503, 'Email OTP is unavailable until RESEND_API_KEY and MAIL_FROM are configured.');
+    await throttle('otp-send-ip:' + ip, 15, 15);
+    await throttle('otp-send:' + hash(email), 4, 15);
+    const name = field(input.name, 100, false);
+    const now = Date.now();
+    const existingOtp = await get('SELECT created_at, expires FROM email_otps WHERE email = ?', email);
+    if (existingOtp && existingOtp.expires >= now && existingOtp.created_at > now - 45_000) {
+      const wait = Math.max(1, Math.ceil((existingOtp.created_at + 45_000 - now) / 1000));
+      fail(429, 'Please wait ' + wait + 's before requesting another code.');
+    }
+    const code = String(randomInt(100000, 1000000));
+    const salt = randomBytes(16).toString('hex');
+    const codeHash = salt + '.' + hash(salt + ':' + email + ':' + code);
+    const expires = now + 10 * 60_000;
+    await run(
+      `INSERT INTO email_otps (email, code_hash, name, attempts, created_at, expires) VALUES (?, ?, ?, 0, ?, ?)
+       ON CONFLICT (email) DO UPDATE SET code_hash = excluded.code_hash, name = excluded.name, attempts = 0, created_at = excluded.created_at, expires = excluded.expires`,
+      email, codeHash, name, now, expires
+    );
+    try {
+      await sendOtpEmail(email, code);
+    } catch (error) {
+      await run('DELETE FROM email_otps WHERE email = ? AND code_hash = ?', email, codeHash);
+      console.error('OTP email delivery:', error.message);
+      fail(502, 'Could not send verification code right now. Please try again shortly.');
+    }
+    return send(res, { sent: true, email, cooldownSeconds: 45, message: 'We sent a 6-digit code to ' + email + '.' });
+  }
+  if (action === 'otp-verify') {
+    await throttle('otp-verify-ip:' + ip, 30, 15);
+    const code = field(input.code, 12, true).replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(code)) fail(400, 'Enter the 6-digit code from your email.');
+    const name = field(input.name, 100, false);
+    const record = await get('SELECT * FROM email_otps WHERE email = ?', email);
+    const now = Date.now();
+    if (!record || record.expires < now) {
+      if (record) await run('DELETE FROM email_otps WHERE email = ?', email);
+      fail(400, 'This code has expired. Request a new code.');
+    }
+    if (record.attempts >= 5) {
+      await run('DELETE FROM email_otps WHERE email = ?', email);
+      fail(429, 'Too many incorrect attempts. Request a new code.');
+    }
+    const [salt = '', expected = ''] = String(record.code_hash || '').split('.');
+    const actual = hash(salt + ':' + email + ':' + code);
+    if (!salt || !equal(Buffer.from(expected), Buffer.from(actual))) {
+      const nextAttempts = Number(record.attempts || 0) + 1;
+      if (nextAttempts >= 5) {
+        await run('DELETE FROM email_otps WHERE email = ?', email);
+        fail(429, 'Too many incorrect attempts. Request a new code.');
+      }
+      await run('UPDATE email_otps SET attempts = ? WHERE email = ? AND code_hash = ?', nextAttempts, email, record.code_hash);
+      fail(401, 'Incorrect code. Check your email and try again.');
+    }
+    const fallbackPw = await passwordHash(randomUUID());
+    let signedAccount;
+    let isNew = false;
+    await transaction(async tx => {
+      const consumed = (await tx.run('DELETE FROM email_otps WHERE email = ? AND code_hash = ?', email, record.code_hash)).changes;
+      if (!consumed) fail(400, 'This code has already been used. Request a new code.');
+      const existing = await tx.get('SELECT * FROM users WHERE email = ?', email);
+      if (existing) {
+        if (!existing.verified) await tx.run('UPDATE users SET verified = 1 WHERE id = ?', existing.id);
+        signedAccount = existing;
+      } else {
+        const id = randomUUID();
+        const finalName = name || record.name || defaultNameFromEmail(email);
+        await tx.run(
+          'INSERT INTO users (id, email, name, password, verified) VALUES (?, ?, ?, ?, 1)',
+          id, email, finalName, fallbackPw
+        );
+        signedAccount = { id, email, name: finalName, plan: 'free', stripe_customer: null };
+        isNew = true;
+      }
+    });
+    if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
+    await run('DELETE FROM rate_limits WHERE key = ?', 'login:' + hash(email));
+    await signIn(res, signedAccount.id, reqOrigin);
+    return send(res, { user: profile(signedAccount), isNew }, isNew ? 201 : 200);
+  }
   const account = await get('SELECT * FROM users WHERE email = ?', email);
   if (action === 'register') {
     await throttle('register:' + ip, 10, 60);
@@ -299,7 +434,8 @@ async function auth(req, res, action, user, sessionHash) {
     )).changes;
     if (emailEnabled) {
       if (inserted) await deliver({ id, email }, 'verify');
-      return send(res, { message: 'Check your inbox for your verification link. You can request another link from the sign-in screen.' });
+      else if (account && !account.verified) await deliver(account, 'verify');
+      return send(res, { message: 'Check your inbox for your verification link, or sign in instantly with a 6-digit email code.' });
     }
     if (!inserted) fail(409, 'An account with this email already exists.');
     if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
@@ -313,7 +449,7 @@ async function auth(req, res, action, user, sessionHash) {
     if (password.length > 128) fail(400, 'Email or password was incorrect.');
     const candidate = await passwordHash(password, stored.split('.')[0]);
     if (!equal(Buffer.from(stored), Buffer.from(candidate)) || !account) fail(401, 'Email or password was incorrect.');
-    if (!account.verified) fail(403, 'Verify your email before signing in.');
+    if (!account.verified) fail(403, 'Verify your email or sign in using a 6-digit email code.');
     if ((await get('SELECT password FROM users WHERE id = ?', account.id))?.password !== stored) fail(401, 'Please sign in again.');
     if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
     await run('DELETE FROM rate_limits WHERE key = ?', 'login:' + hash(email));
@@ -508,6 +644,9 @@ const types = {
   png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2'
 };
 const compressibleExt = new Set(['html', 'js', 'css', 'json', 'txt', 'xml', 'webmanifest', 'svg']);
+const imageExts = new Set(['png', 'jpg', 'webp', 'svg', 'woff2']);
+const staticCache = new Map();
+const maxCachedBytes = 5 * 1024 * 1024;
 const seoOrigin = 'https://aalayam.midhunmoorthiyedam.in';
 const ssrLocales = {
   ml: {
@@ -616,16 +755,28 @@ const server = createServer(async (req, res) => {
       const path = join(publicDir, name);
       const info = await stat(path).catch(() => null);
       if (!info?.isFile()) fail(404, 'Page not found.');
-      let content = await readFile(path);
-      if (routeLang) content = Buffer.from(localizeIndexHtml(content.toString('utf8'), routeLang), 'utf8');
-      const useGzip = res._acceptGzip && compressibleExt.has(ext) && content.length >= 512;
-      const bodyBuf = useGzip ? await compressGzip(content) : content;
-      const headers = { 'Content-Type': type, 'Content-Length': bodyBuf.length, 'Cache-Control': 'no-cache' };
-      if (useGzip) {
-        headers['Content-Encoding'] = 'gzip';
-        const prevVary = res.getHeader('Vary');
-        headers.Vary = prevVary ? prevVary + ', Accept-Encoding' : 'Accept-Encoding';
+      const cacheKey = name + (routeLang ? ':' + routeLang : '');
+      let entry = staticCache.get(cacheKey);
+      if (!entry || entry.mtimeMs !== info.mtimeMs || entry.size !== info.size) {
+        let rawContent = await readFile(path);
+        if (routeLang) rawContent = Buffer.from(localizeIndexHtml(rawContent.toString('utf8'), routeLang), 'utf8');
+        const etag = 'W/"' + createHash('sha1').update(rawContent).digest('base64url') + '"';
+        const gzipped = compressibleExt.has(ext) && rawContent.length >= 512 ? await compressGzip(rawContent) : null;
+        entry = { mtimeMs: info.mtimeMs, size: info.size, raw: rawContent, gzipped, etag };
+        if (rawContent.length <= maxCachedBytes) staticCache.set(cacheKey, entry);
       }
+      const cacheControl = imageExts.has(ext) ? 'public, max-age=3600' : 'no-cache';
+      if (matchesEtag(req, entry.etag)) {
+        const headers = { ETag: entry.etag, 'Cache-Control': cacheControl };
+        if (entry.gzipped) headers.Vary = varyHeader(res, 'Accept-Encoding');
+        res.writeHead(304, headers);
+        return res.end();
+      }
+      const useGzip = Boolean(res._acceptGzip && entry.gzipped);
+      const bodyBuf = useGzip ? entry.gzipped : entry.raw;
+      const headers = { 'Content-Type': type, 'Content-Length': bodyBuf.length, 'Cache-Control': cacheControl, ETag: entry.etag };
+      if (entry.gzipped) headers.Vary = varyHeader(res, 'Accept-Encoding');
+      if (useGzip) headers['Content-Encoding'] = 'gzip';
       res.writeHead(200, headers);
       return res.end(method === 'HEAD' ? undefined : bodyBuf);
     }
@@ -663,10 +814,7 @@ const server = createServer(async (req, res) => {
     if (resource === 'auth') return await auth(req, res, id, user, sessionHash);
     if (resource === 'support' && method === 'POST') {
       if (!emailEnabled) fail(503, 'Support email delivery is not configured in this environment.');
-      const peer = req.socket.remoteAddress;
-      const forwarded = req.headers['x-real-ip'];
-      const ip = trustedProxy && peer === trustedProxy && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
-      await throttle('support:' + (user?.id || ip), 30, 5);
+      await throttle('support:' + (user?.id || clientIp(req)), 30, 5);
       const input = await body(req);
       const rawCategory = field(input.category, 40) || 'Feedback';
       const category = ['Feedback', 'Support', 'Bug Report', 'Billing'].includes(rawCategory) ? rawCategory : 'Feedback';
@@ -906,7 +1054,12 @@ const server = createServer(async (req, res) => {
         JOIN trees t ON t.id = m.tree_id WHERE p.id = ? AND t.user_id = ?`, id, user.id);
       if (!photo) fail(404, 'Photo not found.');
       if (method === 'GET') {
-        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' });
+        const etag = '"' + id + '"';
+        if (matchesEtag(req, etag)) {
+          res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, max-age=86400, immutable' });
+          return res.end();
+        }
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': photo.bytes.length, 'Cache-Control': 'private, max-age=86400, immutable', ETag: etag });
         return res.end(photo.bytes);
       }
       if (method === 'DELETE') {
