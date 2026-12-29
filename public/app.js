@@ -480,7 +480,7 @@ function aboutDialog() {
   modal('About Aalayam', '<div class="settings-grid">' +
     '<section class="settings-card"><h3>Our Purpose</h3><p>Aalayam - The family tree helps families preserve their roots, connect generations, and share memories privately across English, Malayalam, and Hindi.</p></section>' +
     '<section class="settings-card"><h3>Key Features</h3><p>Support for all family relationships (Husband, Wife, Son, Daughter, Father, Mother, Brother, Sister), private profile photos, and seamless sync across Web, Android, and iOS.</p></section>' +
-    '<section class="settings-card"><h3>Contact</h3><p>Questions or feedback? Email <strong>accounts@midhunmoorthiyedam.in</strong>.</p></section>' +
+    '<section class="settings-card"><h3>Contact</h3><p>Questions or feedback? Email <strong>dhegodcoder@gmail.com</strong>.</p></section>' +
     '</div>');
 }
 let landingLoop = null;
@@ -648,7 +648,7 @@ function buildHeroTreeSvg() {
 }
 function contactDialog() {
   modal('Contact Aalayam', '<div class="settings-grid">' +
-    '<section class="settings-card"><h3>Support &amp; Inquiries</h3><p>Have questions about your family tree, account, or Premium plan? Reach us directly at <strong>accounts@midhunmoorthiyedam.in</strong>.</p></section>' +
+    '<section class="settings-card"><h3>Support &amp; Inquiries</h3><p>Have questions about your family tree, account, or Premium plan? Reach us directly at <strong>dhegodcoder@gmail.com</strong>.</p></section>' +
     '<section class="settings-card"><h3>Website</h3><p><strong>https://aalayam.midhunmoorthiyedam.in</strong></p></section>' +
     '</div>');
 }
