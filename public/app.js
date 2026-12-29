@@ -81,7 +81,7 @@ const i18n = {
     includesAds: 'Includes ads.', noAdsExp: 'Ad-free experience (no ads).',
     heroTag: 'PRIVATE FAMILY ARCHIVE',
     heroTitle: 'Preserve your family’s living story across generations.',
-    heroDesc: 'Map every relationship — parents, spouses, siblings, and children — with profile photos, memories, and instant sync across browser, Android, and iOS.',
+    heroDesc: 'Build your private family tree free with Aalayam. Map every relationship — parents, spouses, siblings, and children — with profile photos, memories, and instant sync in English, Malayalam, and Hindi across Web, Android, and iOS.',
     exploreSample: 'Explore sample family',
     continueGoogle: 'Continue with Google',
     orEmail: 'or continue with email',
@@ -719,7 +719,7 @@ function landingView() {
   }
   delete app.dataset.ssrLang;
   app.innerHTML = '<div class="landing">' +
-    '<div class="landing-bg" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>' +
+    '<div class="landing-bg" data-nosnippet aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>' +
     '<canvas class="landing-particles"></canvas>' +
     '<div class="landing-cover">' + buildHeroTreeSvg() + '</div></div>' +
     '<header class="landing-head">' +

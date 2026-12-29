@@ -568,7 +568,7 @@ function localizeIndexHtml(html, lang) {
       '<div class="section-label"><span></span>' + loc.heroTag + '</div>')
     .replace('<h1>Preserve your family’s living story across generations.</h1>',
       '<h1>' + loc.heroTitle + '</h1>')
-    .replace('<p class="landing-desc">Map every relationship — parents, spouses, siblings, and children — with profile photos, memories, and instant sync across browser, Android, and iOS.</p>',
+    .replace('<p class="landing-desc">Build your private family tree free with Aalayam. Map every relationship — parents, spouses, siblings, and children — with profile photos, memories, and instant sync in English, Malayalam, and Hindi across Web, Android, and iOS.</p>',
       '<p class="landing-desc">' + loc.heroDesc + '</p>')
     .replace('data-action="register"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>Create your family tree</span>',
       'data-action="register"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>' + loc.createAccount + '</span>')
