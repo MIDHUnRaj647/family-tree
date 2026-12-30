@@ -392,6 +392,7 @@ const state = { user: null, limits: { trees: 1, members: 50, photos: 10, packTre
 let installPrompt;
 let dialogReturn;
 let toastTimer;
+let toastHideTimer;
 let treeRequest = 0;
 let revealTarget = null;
 let admobReady = false;
@@ -979,17 +980,46 @@ function syncAds() {
 }
 async function maybeShowInterstitial() {}
 function renderWebAd() { return ''; }
+function showToastTopLayer(box) {
+  if (!box) return;
+  if (typeof box.showPopover === 'function') {
+    if (!box.hasAttribute('popover')) box.setAttribute('popover', 'manual');
+    try {
+      if (box.matches(':popover-open')) box.hidePopover();
+      box.showPopover();
+      return;
+    } catch {}
+  }
+  const host = dialog?.open ? dialog : document.body;
+  if (host && box.parentElement !== host) host.appendChild(box);
+}
 function toast(message) {
   const box = document.querySelector('#toast');
+  if (!box) return;
   box.textContent = message;
-  box.classList.add('visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.classList.remove('visible'), 4200);
+  clearTimeout(toastHideTimer);
+  showToastTopLayer(box);
+  box.classList.remove('visible');
+  void box.offsetWidth;
+  box.classList.add('visible');
+  toastTimer = setTimeout(() => {
+    box.classList.remove('visible');
+    if (typeof box.hidePopover === 'function') {
+      toastHideTimer = setTimeout(() => {
+        if (!box.classList.contains('visible')) {
+          try { if (box.matches(':popover-open')) box.hidePopover(); } catch {}
+        }
+      }, 220);
+    }
+  }, 4200);
+}
+function initials(name) {
+  return String(name || '').trim().split(/\s+/).slice(0, 2).map(word => word[0] || '').join('');
 }
 function avatar(member, size = '') {
   const photo = member.photos?.[0];
-  const initials = member.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('');
-  return '<span class="avatar ' + size + '"><span>' + esc(initials) + '</span>' +
+  return '<span class="avatar ' + size + '"><span>' + esc(initials(member.name)) + '</span>' +
     (photo ? photoImage(photo, '') : '') + '</span>';
 }
 function photoImage(photo, alt, classes = '') {
@@ -1758,6 +1788,9 @@ function modal(title, content, options = {}) {
     activeOriginCard = null;
   }
   if (!dialog.open) dialogReturn = document.activeElement;
+  const activeToast = document.querySelector('#toast');
+  const hadVisibleToast = Boolean(activeToast?.classList.contains('visible'));
+  if (activeToast && activeToast.parentElement === dialog) document.body.appendChild(activeToast);
   dialog.className = options.className || '';
   dialog.innerHTML = '<header class="modal-head"><h2 id="dialog-title">' + esc(title) + '</h2>' + tool('close', 'Close dialog', 'close') +
     '</header><div class="modal-body">' + content + '</div>';
@@ -1770,6 +1803,7 @@ function modal(title, content, options = {}) {
         { opacity: 1, y: 0, scale: 1, duration: 0.28, ease: 'power3.out', clearProps: 'transform,opacity' });
     }
   }
+  if (hadVisibleToast) showToastTopLayer(activeToast);
   dialog.querySelector(options.focus || '.modal-head button')?.focus({ preventScroll: true });
 }
 function closeDialog() {
@@ -1809,6 +1843,8 @@ dialog.addEventListener('click', event => {
 });
 dialog.addEventListener('close', () => {
     if (activeOriginCard) { activeOriginCard.style.opacity = ''; activeOriginCard = null; }
+  const toastBox = document.querySelector('#toast');
+  if (toastBox && toastBox.parentElement === dialog) document.body.appendChild(toastBox);
   if (activeRecorder && activeRecorder.state === 'recording') { try { activeRecorder.stop(); } catch {} }
   clearInterval(recordTimer);
   recordTimer = null;
@@ -2157,7 +2193,7 @@ function memberForm(id, preset = {}) {
       input(t('fullName'), 'name', current?.name, { max: 120, required: true }) +
       extraFields;
   modal(current ? t('editMember') : (preset.title || t('addNewMember')), usageNote + form('save-member', id, bodyFields,
-    current ? t('saveChanges') : t('addMember')), { focus: 'input' });
+    current ? t('saveChanges') : t('addMember')), { focus: 'input[name="name"]' });
 }
 function memberDialog(id) {
   const members = memberMap();
@@ -3974,6 +4010,10 @@ async function submit(type, id, input, message) {
     }
     const treeId = state.tree.id;
     const { photo, ...memberInput } = input;
+    if (memberInput.otherParentId && !memberInput.parentId) {
+      memberInput.parentId = memberInput.otherParentId;
+      memberInput.otherParentId = '';
+    }
     const photoFile = photo instanceof File && photo.size > 0 ? photo : null;
     const result = await api(id ? '/api/members/' + id : '/api/trees/' + treeId + '/members', id ? 'PATCH' : 'POST', memberInput);
     const savedId = id || result.id;

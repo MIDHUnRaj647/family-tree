@@ -904,12 +904,15 @@ body.keyboard-open .mobile-bottom-nav { display: none !important; }
 
 /* Toast */
 #toast {
-  position: fixed; z-index: 8; bottom: calc(16px + var(--ad-strip-space)); right: 16px; padding: 10px 14px; max-width: calc(100vw - 32px);
+  position: fixed; z-index: 100; inset: auto 16px calc(16px + var(--ad-strip-space)) auto;
+  width: auto; height: auto; margin: 0; padding: 10px 14px; max-width: calc(100vw - 32px);
   color: #ecfdf5; background: rgba(15, 29, 23, 0.92); backdrop-filter: blur(12px);
   border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 10px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
   opacity: 0; pointer-events: none; transform: translateY(6px); transition: opacity .18s, transform .18s;
 }
+#toast[popover] { overflow: visible; }
+#toast:popover-open { display: block; }
 #toast.visible { opacity: 1; transform: none; }
 
 @media (max-width: 990px) {
@@ -1029,8 +1032,10 @@ body.keyboard-open .mobile-bottom-nav { display: none !important; }
     width: 38px; height: 4px; border-radius: 999px; background: var(--line-hover);
   }
   dialog .modal-head { padding-top: 18px; }
-  #toast { bottom: calc(80px + var(--ad-strip-space)); left: 12px; right: 12px; text-align: center; }
+  #toast { inset: auto 12px calc(80px + var(--ad-strip-space)) 12px; max-width: none; text-align: center; }
   body.native-ads-active #toast { bottom: calc(88px + var(--ad-strip-space)); }
+  body:has(dialog[open]) #toast { bottom: calc(20px + var(--safe-bottom) + var(--ad-strip-space)); }
+  body.keyboard-open #toast { bottom: 16px; }
   .page-heading { align-items: flex-start; margin-bottom: 13px; flex-wrap: wrap; gap: 10px; }
   .button, .icon-button, .branch-toggle, .ui-select-trigger, .ui-date-trigger { min-height: 48px; }
   .icon-button { min-width: 48px; }
