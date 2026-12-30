@@ -114,7 +114,12 @@ async function passwordHash(password, salt = randomBytes(16).toString('hex')) {
 }
 const dummyPassword = await passwordHash(randomUUID());
 const equal = (a, b) => a.length === b.length && timingSafeEqual(a, b);
-const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(item => item.trim().split('=')));
+const cookies = req => Object.fromEntries(
+  (req.headers.cookie || '').split(';').map(item => {
+    const idx = item.indexOf('=');
+    return idx === -1 ? [item.trim(), ''] : [item.slice(0, idx).trim(), item.slice(idx + 1).trim()];
+  }).filter(([k]) => k)
+);
 const cookieName = origin.startsWith('https:') ? '__Host-kinfolk' : 'kinfolk';
 const cookie = (res, value, age, reqOrigin = '') => {
   const crossOrigin = Boolean(reqOrigin && reqOrigin !== origin && origin.startsWith('https:'));
@@ -127,6 +132,7 @@ async function signIn(res, userId, reqOrigin = '') {
   const age = 30 * 86400;
   await run('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)', hash(token), userId, Date.now() + age * 1000);
   cookie(res, token, age, reqOrigin);
+  return token;
 }
 const compressGzip = promisify(gzip);
 const acceptsGzip = req => /\bgzip\b/i.test(req?.headers?.['accept-encoding'] || '');
@@ -339,6 +345,7 @@ async function googleAuth(req, res, url, subresource) {
 async function auth(req, res, action, user, sessionHash) {
   if (req.method !== 'POST') fail(405, 'Method not allowed.');
   const reqOrigin = req.headers.origin || '';
+  const wantsBearer = req.headers['x-session-mode'] === 'bearer';
   if (action === 'logout') {
     if (sessionHash) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
     cookie(res, '', 0, reqOrigin);
@@ -442,8 +449,8 @@ async function auth(req, res, action, user, sessionHash) {
     });
     if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
     await run('DELETE FROM rate_limits WHERE key = ?', 'login:' + hash(email));
-    await signIn(res, signedAccount.id, reqOrigin);
-    return send(res, { user: profile(signedAccount), isNew }, isNew ? 201 : 200);
+    const sessionToken = await signIn(res, signedAccount.id, reqOrigin);
+    return send(res, { user: profile(signedAccount), isNew, ...(wantsBearer ? { sessionToken } : {}) }, isNew ? 201 : 200);
   }
   const account = await get('SELECT * FROM users WHERE email = ?', email);
   if (action === 'register') {
@@ -462,8 +469,8 @@ async function auth(req, res, action, user, sessionHash) {
     }
     if (!inserted) fail(409, 'An account with this email already exists.');
     if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
-    await signIn(res, id, reqOrigin);
-    return send(res, { user: profile({ id, email, name, plan: 'free' }) }, 201);
+    const sessionToken = await signIn(res, id, reqOrigin);
+    return send(res, { user: profile({ id, email, name, plan: 'free' }), ...(wantsBearer ? { sessionToken } : {}) }, 201);
   }
   if (action === 'login') {
     await throttle('login:' + hash(email), 12, 15);
@@ -476,8 +483,8 @@ async function auth(req, res, action, user, sessionHash) {
     if ((await get('SELECT password FROM users WHERE id = ?', account.id))?.password !== stored) fail(401, 'Please sign in again.');
     if (user) await run('DELETE FROM sessions WHERE token = ?', sessionHash);
     await run('DELETE FROM rate_limits WHERE key = ?', 'login:' + hash(email));
-    await signIn(res, account.id, reqOrigin);
-    return send(res, { user: profile(account) });
+    const sessionToken = await signIn(res, account.id, reqOrigin);
+    return send(res, { user: profile(account), ...(wantsBearer ? { sessionToken } : {}) });
   }
   if (action === 'forgot' || action === 'resend') {
     if (!emailEnabled) fail(503, 'Account emails are unavailable in this environment.');
@@ -920,7 +927,7 @@ const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', reqOrigin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Session-Mode');
     res.setHeader('Vary', 'Origin');
   }
   if (req.method === 'OPTIONS') {
@@ -976,7 +983,9 @@ const server = createServer(async (req, res) => {
     if (resource === 'stripe-webhook' && method === 'POST') return await stripeWebhook(req, res);
     if (resource === 'razorpay-webhook' && method === 'POST') return await razorpayWebhook(req, res);
     if (method !== 'GET' && req.headers.origin && !allowedOrigins.has(req.headers.origin)) fail(403, 'Open Kinfolk from its configured address.');
-    const token = cookies(req)[cookieName];
+    const authHeader = String(req.headers.authorization || '');
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const token = bearerToken || cookies(req)[cookieName];
     const sessionHash = token ? hash(token) : null;
     const user = sessionHash && await get('SELECT u.* FROM users u JOIN sessions s ON s.user_id = u.id WHERE s.token = ? AND s.expires >= ?', sessionHash, Date.now());
     if (resource === 'session' && method === 'GET') {

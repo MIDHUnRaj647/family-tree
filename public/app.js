@@ -623,6 +623,13 @@ const memberCap = () => state.user?.plan === 'premium' ? Infinity : state.user?.
 const tierRingClass = () => state.user?.plan === 'premium' ? 'tier-premium' : state.user?.plan === 'pack' ? 'tier-pack' : 'tier-free';
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const DEFAULT_NATIVE_API_BASE = 'https://aalayam.midhunmoorthiyedam.in';
+const NATIVE_SESSION_KEY = 'kinfolk_native_session_v1';
+const getNativeSessionToken = () => (isNativeApp() ? (localStorage.getItem(NATIVE_SESSION_KEY) || '') : '');
+const setNativeSessionToken = token => {
+  if (!isNativeApp()) return;
+  if (token) localStorage.setItem(NATIVE_SESSION_KEY, token);
+  else localStorage.removeItem(NATIVE_SESSION_KEY);
+};
 const mediaUrl = url => (typeof url === 'string' && url.startsWith('/api/') ? apiBase() + url : url || '');
 function apiBase() {
   const configured = localStorage.getItem('kinfolk_api_base') || window.KINFOLK_API_BASE || '';
@@ -687,28 +694,52 @@ function showSplash(name = '', isNew = false) {
   }
   setTimeout(() => {
     splash.classList.remove('visible');
-    setTimeout(() => splash.remove(), 360);
+    setTimeout(() => { splash.remove(); syncAds(); }, 360);
   }, 1350);
 }
 async function api(url, method = 'GET', data, opts = {}) {
   const skipLoader = Boolean(opts.silent) || url.startsWith('/api/auth/');
   if (!skipLoader) showLoader();
   try {
-    const options = { method, credentials: 'include' };
+    const headers = {};
+    if (isNativeApp()) {
+      headers['X-Session-Mode'] = 'bearer';
+      const sessionToken = getNativeSessionToken();
+      if (sessionToken) headers.Authorization = 'Bearer ' + sessionToken;
+    }
+    const options = { method, credentials: 'include', headers };
     if (data !== undefined) {
-      options.headers = { 'Content-Type': data instanceof Blob ? data.type : 'application/json' };
+      headers['Content-Type'] = data instanceof Blob ? data.type : 'application/json';
       options.body = data instanceof Blob ? data : JSON.stringify(data);
     }
     const target = url.startsWith('/') ? apiBase() + url : url;
     const response = await fetch(target, options);
-    const value = await response.json();
+    const rawText = await response.text();
+    let value = {};
+    if (rawText) {
+      try { value = JSON.parse(rawText); }
+      catch { if (!response.ok) throw new Error('Server returned an unexpected response.'); }
+    }
     if (!response.ok) throw new Error(value.error || 'Something went wrong.');
     return value;
   } finally {
     if (!skipLoader) hideLoader();
   }
 }
+const isNativeBannerHostManaged = () => Boolean(window.AalayamAdHost?.isBottomDocked || window.AalayamAdHost?.isTopDocked);
+function syncDockedBannerClasses() {
+  const dockedTop = Boolean(window.AalayamAdHost?.isTopDocked?.());
+  const dockedBottom = Boolean(window.AalayamAdHost?.isBottomDocked?.());
+  document.documentElement.classList.toggle('native-ad-docked-top', dockedTop);
+  document.documentElement.classList.toggle('native-ad-docked-bottom', dockedBottom);
+  return dockedTop || dockedBottom;
+}
 function setBannerReservedHeight(heightPx) {
+  if (syncDockedBannerClasses() || isNativeBannerHostManaged()) {
+    document.documentElement.style.setProperty('--ad-banner-height', '0px');
+    document.body.classList.remove('native-ads-active');
+    return;
+  }
   const clean = Math.max(0, Math.round(Number(heightPx) || 0));
   document.documentElement.style.setProperty('--ad-banner-height', clean ? clean + 'px' : '0px');
   document.body.classList.toggle('native-ads-active', clean > 0);
@@ -719,6 +750,7 @@ function desiredAdPlacement() {
   if (!state.user && !state.previewDemo && !state.sharedMode && !state.draftMode) return 'none';
   if (!state.tree || (state.view !== 'tree' && state.view !== 'members')) return 'none';
   if (adAppBackgrounded || document.visibilityState !== 'visible') return 'none';
+  if (document.querySelector('#aalayam-splash')) return 'none';
   if (dialog.open || document.body.classList.contains('keyboard-open')) return 'none';
   if (document.querySelector('#sidebar.mobile-open') || document.fullscreenElement) return 'none';
   if (window.innerHeight < 420 || window.innerWidth < 300) return 'none';
@@ -1054,33 +1086,14 @@ function startLandingParticles() {
     ctx.restore();
   }
 
-  let tick = 0;
-  function frame() {
-    if (!canvas.isConnected) { landingRaf = null; return; }
-    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) resize();
-    tick += 0.016;
-    ctx.clearRect(0, 0, w, h);
-    for (const m of motes) {
-      m.y += m.vy;
-      m.x += Math.sin(tick + m.phase) * 0.18;
-      if (m.y < -10) { m.y = h + 10; m.x = Math.random() * w; }
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-      ctx.fillStyle = m.gold ? 'rgba(245, 158, 11, 0.28)' : 'rgba(50, 97, 72, 0.22)';
-      ctx.fill();
-    }
-    for (const l of leaves) {
-      l.y += l.vy;
-      l.x += l.vx + Math.sin(tick * 0.9 + l.phase) * 0.35;
-      l.rot += l.vrot;
-      if (l.y > h + 30) { l.y = -30; l.x = Math.random() * w; }
-      if (l.x > w + 30) l.x = -30;
-      if (l.x < -30) l.x = w + 30;
-      drawPeepalLeaf(l);
-    }
-    landingRaf = requestAnimationFrame(frame);
+  ctx.clearRect(0, 0, w, h);
+  for (const m of motes) {
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fillStyle = m.gold ? 'rgba(245, 158, 11, 0.28)' : 'rgba(50, 97, 72, 0.22)';
+    ctx.fill();
   }
-  landingRaf = requestAnimationFrame(frame);
+  for (const l of leaves) drawPeepalLeaf(l);
 }
 function animatePulseAlong(path, dot, duration, tl, pos) {
   if (!path || !dot || !path.getTotalLength) return;
@@ -1152,12 +1165,12 @@ function buildHeroTreeSvg() {
     }
   }
 
-  // Spread widely across the entire 1600x900 screen (130+ branches edge-to-edge)
-  grow(800, 890, -Math.PI / 2, 195, 1, 6);
-  grow(800, 890, -Math.PI / 2 - 0.52, 215, 1, 5);
-  grow(800, 890, -Math.PI / 2 + 0.52, 215, 1, 5);
-  grow(800, 890, -Math.PI / 2 - 0.96, 235, 1, 5);
-  grow(800, 890, -Math.PI / 2 + 0.96, 235, 1, 5);
+  // Spread widely across the entire 1600x900 screen
+  grow(800, 890, -Math.PI / 2, 195, 1, 5);
+  grow(800, 890, -Math.PI / 2 - 0.52, 215, 1, 4);
+  grow(800, 890, -Math.PI / 2 + 0.52, 215, 1, 4);
+  grow(800, 890, -Math.PI / 2 - 0.96, 235, 1, 4);
+  grow(800, 890, -Math.PI / 2 + 0.96, 235, 1, 4);
 
   return '<svg class="family-constellation-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" fill="none">' +
     paths.join('') + dots.join('') + labels.join('') +
@@ -1170,54 +1183,15 @@ function contactDialog() {
     '</div>');
 }
 function startLandingAnimations(animateHero = true) {
-  if (!(window.gsap && !reducedMotion())) return;
   startLandingParticles();
-  if (animateHero) {
-    window.gsap.fromTo('.landing-hero, .feature-card', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
+  const cover = document.querySelector('.landing-cover');
+  if (!(window.gsap && !reducedMotion())) return;
+  if (animateHero && !isNativeApp()) {
+    window.gsap.fromTo('.landing-hero, .feature-card', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.28, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity' });
   }
-  const allBranches = [...document.querySelectorAll('.tree-branch')];
-  const allLens = allBranches.map(b => b.getTotalLength?.() || 140);
-  allBranches.forEach((b, i) => window.gsap.set(b, { strokeDasharray: allLens[i], strokeDashoffset: allLens[i], opacity: 0.2 }));
-  window.gsap.set('.twig-bud', { opacity: 0, scale: 0 });
-  window.gsap.set('.twig-name', { opacity: 0, y: 4 });
-
-  landingLoop = window.gsap.timeline({ repeat: -1, repeatDelay: 2.0 });
-  for (let d = 1; d <= 6; d++) {
-    const levelBranches = document.querySelectorAll('.tree-branch[data-depth="' + d + '"]');
-    const levelBuds = document.querySelectorAll('.twig-bud[data-depth="' + d + '"]');
-    const levelNames = document.querySelectorAll('.twig-name[data-depth="' + d + '"]');
-    if (levelBranches.length) {
-      landingLoop.to(levelBranches, {
-        strokeDashoffset: 0,
-        opacity: 1,
-        duration: 1.25,
-        stagger: { amount: d <= 2 ? 0.9 : 1.8, from: 'random' },
-        ease: 'power1.inOut'
-      }, d === 1 ? 0 : '>-0.45');
-    }
-    if (levelBuds.length) {
-      landingLoop.to(levelBuds, {
-        opacity: 0.75,
-        scale: 1,
-        duration: 0.7,
-        stagger: { amount: 1.2, from: 'random' },
-        ease: 'back.out(1.4)'
-      }, '>-0.5');
-    }
-    if (levelNames.length) {
-      landingLoop.to(levelNames, {
-        opacity: 0.52,
-        y: 0,
-        duration: 0.9,
-        stagger: { amount: 1.5, from: 'random' },
-        ease: 'power2.out'
-      }, '>-0.4');
-    }
+  if (cover && animateHero) {
+    window.gsap.fromTo(cover, { opacity: 0.25 }, { opacity: 0.72, duration: 0.55, ease: 'power2.out', clearProps: 'opacity' });
   }
-  landingLoop
-    .to({}, { duration: 4.0 })
-    .to('.twig-name, .twig-bud', { opacity: 0, duration: 1.4, ease: 'power1.inOut' })
-    .to('.tree-branch', { opacity: 0.08, duration: 1.6, ease: 'power1.inOut' }, '<0.3');
 }
 function landingView() {
   if (landingLoop) { landingLoop.kill(); landingLoop = null; }
@@ -1973,6 +1947,7 @@ function authDialog(mode, token = '', opts = {}) {
 }
 async function loadAccount(preferredId = '', opts = {}) {
   Object.assign(state, await api('/api/session', 'GET', undefined, opts));
+  if (!state.user && getNativeSessionToken()) setNativeSessionToken('');
   state.view = 'tree';
   state.open.clear();
   state.zoom = 1;
@@ -2451,8 +2426,6 @@ function featureDetailModal(id, sourceCard = null) {
     '<ul class="feature-detail-list">' + item.points.map(p => '<li>' + icon('check', 16) + '<span>' + esc(p) + '</span></li>').join('') + '</ul>' +
     '<div class="form-actions">' +
     act('register', hasSavedDraft() ? t('continueTree') : t('createAccount'), 'arrow', 'primary') +
-    act('preview-demo', t('exploreSample'), 'tree', 'outline') +
-    act('plans', 'View pricing', 'crown', 'outline') +
     '</div>', { className: 'feature-modal', skipAnim: Boolean(fromRect), keepOrigin: true });
   if (window.gsap && !reducedMotion()) {
     if (fromRect) {
@@ -3206,16 +3179,13 @@ const actions = {
     button.textContent = show ? 'Hide' : 'Show';
   },
   'set-theme'(button) {
-    const next = button.dataset.id === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem('kinfolk_theme', next);
+    applyTheme(button.dataset.id === 'dark' ? 'dark' : 'light');
     layout();
     if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
   },
   theme() {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem('kinfolk_theme', next);
+    applyTheme(next);
     layout();
     if (dialog.open && dialog.querySelector('.settings-grid')) showSettings();
   },
@@ -3594,7 +3564,14 @@ const actions = {
       form('delete-account', state.user?.id || 'me', '', 'Permanently delete account', act('close', t('cancel'), '', 'outline')),
       { focus: '[data-action="close"]' });
   },
-  async logout() { playRestoreRan = false; await api('/api/auth/logout', 'POST'); dialog.close(); await loadAccount(); toast('Signed out.'); },
+  async logout() {
+    playRestoreRan = false;
+    try { await api('/api/auth/logout', 'POST'); }
+    finally { setNativeSessionToken(''); }
+    dialog.close();
+    await loadAccount();
+    toast('Signed out.');
+  },
   async 'checkout-pack'() { await startCheckout('pack'); },
   async checkout() { await startCheckout('premium'); },
   async 'restore-purchases'() { await restorePlayPurchases(false); },
@@ -3664,7 +3641,7 @@ function loadRazorpayScript() {
 }
 async function startCheckout(tier) {
   if (isAndroidPlayBilling()) {
-    if (!state.user) { authDialog('login'); return; }
+    if (!state.user) { authDialog(state.emailEnabled ? 'otp' : 'login'); return; }
     if (!state.playBilling?.enabled) {
       toast('Google Play Billing is being configured for this environment.');
       return;
@@ -3831,6 +3808,7 @@ async function submit(type, id, input, message) {
       authDialog('otp-verify');
       toast(result.message || 'Verification code sent.');
     } else if (result.user) {
+      if (result.sessionToken) setNativeSessionToken(result.sessionToken);
       state.otpPending = null;
       clearInterval(otpCountdownTimer);
       otpCountdownTimer = null;
@@ -3860,6 +3838,7 @@ async function submit(type, id, input, message) {
     const url = (input.apiBase || '').trim().replace(/\/+$/, '');
     if (url) localStorage.setItem('kinfolk_api_base', url);
     else localStorage.removeItem('kinfolk_api_base');
+    setNativeSessionToken('');
     dialog.close();
     await loadAccount();
     toast('Server URL updated.');
@@ -4012,6 +3991,7 @@ async function submit(type, id, input, message) {
   }
   if (type === 'delete-account') {
     await api('/api/account', 'DELETE');
+    setNativeSessionToken('');
     clearDraft();
     playRestoreRan = false;
     state.user = null;
@@ -4209,21 +4189,21 @@ async function start() {
   if ('serviceWorker' in navigator && !isNativeApp()) navigator.serviceWorker.register('/sw.js').catch(console.error);
 }
 window.addEventListener('hashchange', () => routeLink().catch(error => toast(error.message)));
-document.documentElement.dataset.theme = localStorage.getItem('kinfolk_theme') || 'light';
-document.addEventListener('pointermove', event => {
-  const cover = document.querySelector('.landing-cover');
-  if (cover && !reducedMotion()) {
-    const px = ((event.clientX / window.innerWidth) - 0.5) * 24;
-    const py = ((event.clientY / window.innerHeight) - 0.5) * 16;
-    cover.style.setProperty('--px', (-px).toFixed(1) + 'px');
-    cover.style.setProperty('--py', (-py).toFixed(1) + 'px');
-  }
-  const card = event.target?.closest?.('.stat, .person-card, .person-row');
-  if (!card) return;
-  const rect = card.getBoundingClientRect();
-  card.style.setProperty('--mx', (event.clientX - rect.left) + 'px');
-  card.style.setProperty('--my', (event.clientY - rect.top) + 'px');
-}, { passive: true });
+function applyTheme(next, persist = true) {
+  const theme = next === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  if (persist) localStorage.setItem('kinfolk_theme', theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#070b09' : '#f7f8f3');
+  window.Capacitor?.Plugins?.SystemBars?.setStyle?.({ style: theme === 'dark' ? 'DARK' : 'LIGHT' }).catch(() => {});
+}
+(() => {
+  const saved = localStorage.getItem('kinfolk_theme');
+  const initial = saved === 'dark' || saved === 'light'
+    ? saved
+    : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  applyTheme(initial, false);
+})();
 
 function closeSelects(except = null) {
   document.querySelectorAll('.ui-select.open, .ui-date.open').forEach(el => {
@@ -4527,6 +4507,8 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('fullscreenchange', () => syncAds());
 window.addEventListener('online', () => syncAds());
+window.addEventListener('aalayam:ad-dock-change', () => setBannerReservedHeight(0));
+syncDockedBannerClasses();
 document.addEventListener('focusin', event => {
   const target = event.target;
   if (!(target instanceof HTMLElement) || !target.matches('input:not([type="file"]):not([type="hidden"]), textarea, select')) return;

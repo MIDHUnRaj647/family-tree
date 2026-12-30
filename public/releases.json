@@ -1,7 +1,45 @@
 {
   "appName": "Aalayam - The family tree",
-  "latestVersion": "1.4.2",
+  "latestVersion": "1.4.3",
   "releases": [
+    {
+      "version": "1.4.3",
+      "date": "2026-12-30",
+      "tag": "Android & Performance Release",
+      "summary": "Fixed Android sign-in persistence and native ad banner docking, eliminated landing page animation stutter across web and Android, polished dark mode everywhere, and streamlined feature card modals.",
+      "sections": [
+        {
+          "title": "Android Sign-In & Ad Layout",
+          "items": [
+            {
+              "badge": "Fix",
+              "text": "Fixed Android app sign-in after Email OTP verification by adding Bearer session token support alongside WebView third-party cookie support so accounts stay signed in reliably."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed AdMob banner overlap on Android by natively docking the WebView outside visible banner bounds and syncing Capacitor SystemBars viewport-fit insets."
+            }
+          ]
+        },
+        {
+          "title": "Performance, Dark Mode & Landing Polish",
+          "items": [
+            {
+              "badge": "Improved",
+              "text": "Eliminated landing page FPS drops and scrolling stutter on both web and Android by replacing blurred orb animations, continuous canvas/SVG stroke loops, and pointer spotlight tracking with lightweight static rendering."
+            },
+            {
+              "badge": "Improved",
+              "text": "Streamlined landing feature card detail modals to focus directly on creating your family tree."
+            },
+            {
+              "badge": "Fix",
+              "text": "Applied consistent dark mode across all policy/update pages, theme-color meta tags, Android system bar icon contrast, loaders, splash screens, and missing badge/limit CSS variables."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "1.4.2",
       "date": "2026-12-29",

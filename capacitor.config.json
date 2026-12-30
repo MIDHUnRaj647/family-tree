@@ -15,7 +15,8 @@
       "launchAutoHide": true
     },
     "SystemBars": {
-      "insetsHandling": "css"
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
     }
   }
 }
