@@ -39,7 +39,8 @@ const paths = {
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5"/>',
   merge: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2.5c0 2 2 3 6 3m6-5.5v2.5c0 2-2 3-6 3v2"/>',
   heart: '<path d="M12 20s-7-4.5-9-9a5.2 5.2 0 0 1 9-3.4A5.2 5.2 0 0 1 21 11c-2 4.5-9 9-9 9Z"/>',
-  flame: '<path d="M12 3c2.5 3.5 5 6 5 9.5a5 5 0 0 1-10 0c0-2.1 1-4.1 2.2-5.7.2 1.7 1.3 2.7 2.4 2.7 0-2.4.1-4.4.4-6.5Z"/>'
+  flame: '<path d="M12 3c2.5 3.5 5 6 5 9.5a5 5 0 0 1-10 0c0-2.1 1-4.1 2.2-5.7.2 1.7 1.3 2.7 2.4 2.7 0-2.4.1-4.4.4-6.5Z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 };
 const icon = (name, size = 20) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -73,6 +74,9 @@ const i18n = {
     uploadPhotosBtn: 'Upload selected photos', searchPlaceholder: 'Search names or locations',
     noMatches: 'No matching members.', selectDate: 'Select date', today: 'Today', clear: 'Clear',
     dateDone: 'Done', yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day',
+    timelineTab: 'Timeline', timelineAll: 'All', timelineBirths: 'Births', timelineWeddings: 'Weddings',
+    timelineMemories: 'Memories', timelineMemorials: 'Memorials', timelineOldest: 'Oldest first', timelineNewest: 'Newest first',
+    timelineBorn: 'Born', timelineMarried: 'Wedding anniversary', timelineEmpty: 'Add birth, wedding, or memorial dates to see your family’s chronological timeline.',
     editMember: 'Edit family member', addNewMember: 'Add a family member', fullName: 'Full name',
     birthDate: 'Birth date', deathDate: 'Death date', gender: 'Gender',
     unspecified: 'Unspecified', male: 'Male', female: 'Female', other: 'Other',
@@ -172,6 +176,9 @@ const i18n = {
     uploadPhotosBtn: 'തിരഞ്ഞെടുത്ത ഫോട്ടോകൾ അപ്‌ലോഡ് ചെയ്യുക', searchPlaceholder: 'പേര് അല്ലെങ്കിൽ സ്ഥലം തിരയുക',
     noMatches: 'പൊരുത്തപ്പെടുന്ന അംഗങ്ങളില്ല.', selectDate: 'തീയതി തിരഞ്ഞെടുക്കുക', today: 'ഇന്ന്', clear: 'മായ്ക്കുക',
     dateDone: 'ശരി', yearLabel: 'വർഷം', monthLabel: 'മാസം', dayLabel: 'ദിവസം',
+    timelineTab: 'ടൈംലൈൻ', timelineAll: 'എല്ലാം', timelineBirths: 'ജനനം', timelineWeddings: 'വിവാഹം',
+    timelineMemories: 'ഓർമ്മകൾ', timelineMemorials: 'സ്മരണകൾ', timelineOldest: 'ആദ്യം പഴയത്', timelineNewest: 'ആദ്യം പുതിയത്',
+    timelineBorn: 'ജനനം', timelineMarried: 'വിവാഹ വാർഷികം', timelineEmpty: 'കുടുംബത്തിന്റെ ടൈംലൈൻ കാണാൻ ജനന, വിവാഹ അല്ലെങ്കിൽ സ്മരണ തീയതികൾ ചേർക്കുക.',
     editMember: 'അംഗത്തെ തിരുത്തുക', addNewMember: 'പുതിയ അംഗത്തെ ചേർക്കുക', fullName: 'മുഴുവൻ പേര്',
     birthDate: 'ജനനത്തീയതി', deathDate: 'മരണത്തീയതി', gender: 'ലിംഗഭേദം',
     unspecified: 'വ്യക്തമാക്കിയിട്ടില്ല', male: 'പുരുഷൻ', female: 'സ്ത്രീ', other: 'മറ്റുള്ളവ',
@@ -271,6 +278,9 @@ const i18n = {
     uploadPhotosBtn: 'चुनी हुई फ़ोटो अपलोड करें', searchPlaceholder: 'नाम या स्थान खोजें',
     noMatches: 'कोई मिलता-जुलता सदस्य नहीं मिला।', selectDate: 'तारीख़ चुनें', today: 'आज', clear: 'हटाएं',
     dateDone: 'हो गया', yearLabel: 'वर्ष', monthLabel: 'माह', dayLabel: 'दिन',
+    timelineTab: 'समयरेखा', timelineAll: 'सभी', timelineBirths: 'जन्म', timelineWeddings: 'विवाह',
+    timelineMemories: 'यादें', timelineMemorials: 'श्रद्धांजलि', timelineOldest: 'सबसे पुराना पहले', timelineNewest: 'सबसे नया पहले',
+    timelineBorn: 'जन्म', timelineMarried: 'विवाह वर्षगांठ', timelineEmpty: 'परिवार की समयरेखा देखने के लिए जन्म, विवाह या पुण्यतिथि जोड़ें।',
     editMember: 'सदस्य संपादित करें', addNewMember: 'नया सदस्य जोड़ें', fullName: 'पूरा नाम',
     birthDate: 'जन्म तिथि', deathDate: 'निधन तिथि', gender: 'लिंग',
     unspecified: 'निर्दिष्ट नहीं', male: 'पुरुष', female: 'महिला', other: 'अन्य',
@@ -390,7 +400,7 @@ const demo = { id: 'demo', name: 'The Bennett Family', members: sample };
 const state = { user: null, limits: { trees: 1, members: 50, photos: 10, packTrees: 5, packMembers: 100, packPhotos: 50, packMemories: 50 }, trees: [], tree: demo, view: 'tree',
   open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, packBillingEnabled: false,
   playBilling: { enabled: false, packProductId: 'aalayam_heritage_pack', premiumProductId: 'aalayam_premium' }, googleEnabled: false,
-  previewDemo: false, sharedMode: false, draftMode: false, authTab: 'login', otpPending: null, treeMode: 'tree', focusMemberId: null,
+  previewDemo: false, sharedMode: false, draftMode: false, authTab: 'login', otpPending: null, treeMode: 'tree', focusMemberId: null, timelineFilter: 'all', timelineOrder: 'asc',
   ads: { enabled: true, interstitialsEnabled: false, admobBannerId: 'ca-app-pub-3940256099942544/6300978111', admobInterstitialId: 'ca-app-pub-3940256099942544/1033173712', admobTesting: true, adsenseClient: '', adsenseSlot: '' } };
 let installPrompt;
 let dialogReturn;
@@ -1710,7 +1720,8 @@ function treeModeTabsMarkup() {
     { id: 'tree', label: 'Tree', symbol: 'tree' },
     { id: 'pedigree', label: 'Pedigree', symbol: 'layers' },
     { id: 'fan', label: 'Fan Chart', symbol: 'spark' },
-    { id: 'map', label: 'Family Map', symbol: 'map' }
+    { id: 'map', label: 'Family Map', symbol: 'map' },
+    { id: 'timeline', label: t('timelineTab'), symbol: 'clock' }
   ];
   return '<div class="tree-view-tabs" role="tablist" aria-label="Tree visualization mode">' +
     modes.map(m => '<button type="button" role="tab" aria-selected="' + (state.treeMode === m.id) + '" class="tree-view-tab' +
@@ -1822,6 +1833,205 @@ function renderFamilyMapMarkup(members) {
     '</section>';
   }).join('') + '</div>';
 }
+function buildTimelineEvents(members) {
+  const byId = memberMap();
+  const editable = canEditTree();
+  const meId = activeMeId();
+  const events = [];
+  const seenWeddings = new Set();
+  const datedMemberIds = new Set();
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+  for (const m of members) {
+    const meRel = meId ? (meId === m.id ? t('youBadge') : computeRelation(meId, m.id)?.label || '') : '';
+    const relTag = meRel && !/^(\d+-step|Not directly|Same person)/.test(meRel) ? meRel : '';
+    if (isoRe.test(m.birth || '')) {
+      datedMemberIds.add(m.id);
+      const parents = [m.parentId, m.otherParentId].map(pid => byId.get(pid)?.name).filter(Boolean);
+      const place = (m.houseName || m.address || '').trim();
+      events.push({
+        type: 'birth',
+        date: m.birth,
+        year: Number(m.birth.slice(0, 4)),
+        dateLabel: editable ? formatDate(m.birth) : m.birth.slice(0, 4),
+        member: m,
+        relTag,
+        title: m.name,
+        badge: t('timelineBorn'),
+        subtitle: parents.length ? 'Born to ' + parents.join(' & ') : t('timelineBorn'),
+        tags: [place, m.nakshatra ? '✦ ' + m.nakshatra : '', m.occupation].filter(Boolean)
+      });
+    }
+    if (isoRe.test(m.anniversary || '')) {
+      datedMemberIds.add(m.id);
+      const spouse = m.spouseId ? byId.get(m.spouseId) : null;
+      const wKey = (spouse ? [m.id, spouse.id].sort().join(':') : m.id) + ':' + m.anniversary;
+      if (!seenWeddings.has(wKey)) {
+        seenWeddings.add(wKey);
+        if (spouse) datedMemberIds.add(spouse.id);
+        events.push({
+          type: 'wedding',
+          date: m.anniversary,
+          year: Number(m.anniversary.slice(0, 4)),
+          dateLabel: editable ? formatDate(m.anniversary) : m.anniversary.slice(0, 4),
+          member: m,
+          partner: spouse,
+          relTag,
+          title: spouse ? (m.name + ' & ' + spouse.name) : m.name,
+          badge: t('timelineMarried'),
+          subtitle: spouse ? 'Married · ' + m.name + ' & ' + spouse.name : t('timelineMarried'),
+          tags: [(m.houseName || m.address || '').trim()].filter(Boolean)
+        });
+      }
+    }
+    for (const mem of (m.memories || [])) {
+      const ym = String(mem.year || '').match(/\b(1[0-9]{3}|20[0-9]{2}|2100)\b/);
+      if (!ym) continue;
+      datedMemberIds.add(m.id);
+      const yr = Number(ym[1]);
+      events.push({
+        type: 'memory',
+        date: String(yr).padStart(4, '0') + '-06-15',
+        year: yr,
+        dateLabel: String(yr),
+        member: m,
+        memory: mem,
+        relTag,
+        title: mem.caption || (m.name + ' · Memory'),
+        badge: t('timelineMemories'),
+        subtitle: m.name + ' · Memory album',
+        tags: []
+      });
+    }
+    if (isoRe.test(m.death || '')) {
+      datedMemberIds.add(m.id);
+      let ageNote = '';
+      if (isoRe.test(m.birth || '')) {
+        const by = Number(m.birth.slice(0, 4));
+        const dy = Number(m.death.slice(0, 4));
+        let age = dy - by;
+        if (m.death.slice(5) < m.birth.slice(5)) age--;
+        if (age >= 0 && age < 130) ageNote = ' · Aged ' + age;
+      }
+      events.push({
+        type: 'death',
+        date: m.death,
+        year: Number(m.death.slice(0, 4)),
+        dateLabel: editable ? formatDate(m.death) : m.death.slice(0, 4),
+        member: m,
+        relTag,
+        title: m.name,
+        badge: t('inMemory'),
+        subtitle: t('inMemory') + ageNote,
+        tags: [(m.houseName || m.address || '').trim()].filter(Boolean)
+      });
+    }
+  }
+  const counts = { all: events.length, birth: 0, wedding: 0, memory: 0, death: 0 };
+  let minYear = Infinity;
+  let maxYear = -Infinity;
+  for (const ev of events) {
+    counts[ev.type]++;
+    if (ev.year < minYear) minYear = ev.year;
+    if (ev.year > maxYear) maxYear = ev.year;
+  }
+  const undated = members.filter(m => !datedMemberIds.has(m.id));
+  return { events, counts, minYear, maxYear, undated };
+}
+function renderTimelineMarkup(members) {
+  const { events, counts, minYear, maxYear, undated } = buildTimelineEvents(members);
+  const editable = canEditTree();
+  if (!events.length) {
+    const quickCards = editable && undated.length
+      ? '<div class="timeline-undated-list">' + undated.slice(0, 8).map(m =>
+          '<div class="timeline-undated-row">' + avatar(m, 'small') +
+          '<span><strong>' + esc(m.name) + '</strong><small>No dates added yet</small></span>' +
+          act('edit', 'Add dates', 'pencil', 'outline', m.id) + '</div>'
+        ).join('') + '</div>'
+      : '';
+    return '<div class="timeline-scroll"><div class="timeline-empty">' +
+      empty('clock', t('timelineTab'), t('timelineEmpty')) +
+      quickCards + '</div></div>';
+  }
+  const activeFilter = counts[state.timelineFilter] ? state.timelineFilter : 'all';
+  const order = state.timelineOrder === 'desc' ? 'desc' : 'asc';
+  const filtered = events
+    .filter(ev => activeFilter === 'all' || ev.type === activeFilter)
+    .sort((a, b) => order === 'asc' ? (a.date.localeCompare(b.date) || a.title.localeCompare(b.title)) : (b.date.localeCompare(a.date) || a.title.localeCompare(a.title)));
+  const filterDefs = [
+    { id: 'all', label: t('timelineAll'), count: counts.all },
+    { id: 'birth', label: t('timelineBirths'), count: counts.birth },
+    { id: 'wedding', label: t('timelineWeddings'), count: counts.wedding },
+    { id: 'memory', label: t('timelineMemories'), count: counts.memory },
+    { id: 'death', label: t('timelineMemorials'), count: counts.death }
+  ].filter(f => f.id === 'all' || f.count > 0);
+  const spanText = minYear === maxYear
+    ? String(minYear)
+    : minYear + ' – ' + maxYear + ' (' + (maxYear - minYear) + ' yrs)';
+  const groups = new Map();
+  for (const ev of filtered) {
+    const decade = Math.floor(ev.year / 10) * 10 + 's';
+    if (!groups.has(decade)) groups.set(decade, []);
+    groups.get(decade).push(ev);
+  }
+  const groupsHtml = [...groups.entries()].map(([decade, list]) =>
+    '<section class="timeline-decade" aria-label="' + esc(decade) + '">' +
+      '<div class="timeline-decade-head"><span class="timeline-decade-pill">' + esc(decade) + '</span>' +
+      '<small>' + list.length + (list.length === 1 ? ' event' : ' events') + '</small></div>' +
+      '<div class="timeline-items">' + list.map(ev => {
+        const avatars = ev.partner
+          ? '<span class="timeline-avatars">' + avatar(ev.member, 'small') + avatar(ev.partner, 'small') + '</span>'
+          : avatar(ev.member, 'small');
+        const tagsHtml = ev.tags.length
+          ? '<div class="timeline-tags">' + ev.tags.map(tg => '<span>' + esc(tg) + '</span>').join('') + '</div>'
+          : '';
+        const thumbHtml = ev.memory
+          ? '<button type="button" class="timeline-mem-thumb" data-action="view-memory" data-id="' + esc(ev.member.id + ':' + ev.memory.id) + '" aria-label="View memory photo">' +
+            '<img src="' + esc(mediaUrl(ev.memory.url)) + '" alt="' + esc(ev.title) + '" loading="lazy"></button>'
+          : '';
+        return '<article class="timeline-item type-' + ev.type + '">' +
+          '<span class="timeline-node" aria-hidden="true"></span>' +
+          '<div class="timeline-card">' +
+            '<div class="timeline-card-top">' +
+              '<span class="timeline-date-pill">' + esc(ev.dateLabel) + '</span>' +
+              '<span class="timeline-type-badge type-' + ev.type + '">' + esc(ev.badge) + '</span>' +
+              (ev.relTag ? '<span class="me-rel-badge">' + esc(ev.relTag) + '</span>' : '') +
+            '</div>' +
+            '<div class="timeline-card-body">' +
+              '<button type="button" class="timeline-person-btn" data-action="member" data-id="' + esc(ev.member.id) + '">' +
+                avatars +
+                '<span class="timeline-text"><strong>' + esc(ev.title) + '</strong><small>' + esc(ev.subtitle) + '</small></span>' +
+                icon('chevron', 15) +
+              '</button>' +
+              thumbHtml +
+            '</div>' +
+            tagsHtml +
+          '</div></article>';
+      }).join('') + '</div></section>'
+  ).join('');
+  const undatedHtml = undated.length
+    ? '<details class="timeline-undated"><summary><span>Members without dates yet (' + undated.length + ')</span><small>Add birth or anniversary dates</small></summary>' +
+      '<div class="timeline-undated-list">' + undated.map(m =>
+        '<div class="timeline-undated-row">' + avatar(m, 'small') +
+        '<span><strong>' + esc(m.name) + '</strong><small>' + esc(m.houseName || m.address || t('familyMember')) + '</small></span>' +
+        (editable ? act('edit', 'Edit', 'pencil', 'outline', m.id) : act('member', 'View', 'users', 'outline', m.id)) + '</div>'
+      ).join('') + '</div></details>'
+    : '';
+  return '<div class="timeline-scroll">' +
+    '<div class="timeline-toolbar">' +
+      '<div class="timeline-summary"><strong>' + esc(spanText) + '</strong><small>' + counts.all + (counts.all === 1 ? ' milestone' : ' milestones') + '</small></div>' +
+      '<div class="timeline-controls">' +
+        '<div class="timeline-filters" role="group" aria-label="Filter timeline">' +
+          filterDefs.map(f => '<button type="button" class="timeline-filter' + (activeFilter === f.id ? ' active' : '') +
+            '" data-action="timeline-filter" data-id="' + f.id + '">' + esc(f.label) + ' <span>' + f.count + '</span></button>').join('') +
+        '</div>' +
+        '<button type="button" class="button outline timeline-sort-btn" data-action="timeline-sort">' +
+          icon(order === 'asc' ? 'down' : 'up', 14) + '<span>' + esc(order === 'asc' ? t('timelineOldest') : t('timelineNewest')) + '</span></button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="timeline-track">' + groupsHtml + '</div>' +
+    undatedHtml +
+  '</div>';
+}
 function drawTree(cursor) {
   const data = forest();
   data.pairs = new Map();
@@ -1918,6 +2128,8 @@ function drawTree(cursor) {
     stageMarkup = '<div class="canvas">' + renderFanChartMarkup(state.tree.members, focus) + '</div>';
   } else if (state.treeMode === 'map') {
     stageMarkup = '<div class="canvas">' + renderFamilyMapMarkup(state.tree.members) + '</div>';
+  } else if (state.treeMode === 'timeline') {
+    stageMarkup = '<div class="canvas">' + renderTimelineMarkup(state.tree.members) + '</div>';
   } else {
     stageMarkup = '<div class="canvas">' + printWatermark + '<div class="tree-viewport" tabindex="0" aria-label="Scrollable tree diagram"><div class="diagram" style="zoom:' + state.zoom + '">' +
       '<svg class="tree-connectors" aria-hidden="true"></svg>' +
@@ -3716,6 +3928,7 @@ const actions = {
     const owner = isTreeOwner();
     const editable = canEditTree();
     const tools = act('find-relation', 'Relationship finder', 'search', 'outline') +
+      act('tree-mode', 'Family timeline', 'clock', 'outline', 'timeline') +
       act('suggestions', 'Smart suggestions', 'spark', 'outline') +
       act('milestones', 'Birthdays & milestones', 'calendar', 'outline') +
       act('print-tree', 'Print / Save PDF poster', 'print', 'outline') +
@@ -3737,7 +3950,16 @@ const actions = {
       toast('Fan Chart & Family Map views require Heritage Pack or Premium.');
       return;
     }
+    if (dialog.open) dialog.close();
     state.treeMode = mode;
+    drawTree();
+  },
+  'timeline-filter'(button) {
+    state.timelineFilter = button.dataset.id || 'all';
+    drawTree();
+  },
+  'timeline-sort'() {
+    state.timelineOrder = state.timelineOrder === 'desc' ? 'asc' : 'desc';
     drawTree();
   },
   suggestions: suggestionsModal,
