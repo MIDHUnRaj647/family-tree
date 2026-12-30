@@ -470,6 +470,8 @@ h1 {
 .tree-connectors path {
   fill: none; stroke: var(--tree-line); stroke-width: 2; stroke-linecap: round;
 }
+.tree-connectors path.cross-spouse-arc { stroke-dasharray: 5 4; opacity: 0.78; }
+.tree-connectors path.co-parent-link { opacity: 0.88; }
 .tree-connectors circle { fill: var(--green-bright); }
 .branch-top { position: relative; z-index: 1; width: max-content; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .people-row { display: inline-flex; align-items: center; }
@@ -599,7 +601,8 @@ dialog::backdrop { background: rgba(4, 8, 6, 0.72); backdrop-filter: blur(6px); 
 }
 .modal-head h2 { font: 500 24px/1.15 var(--serif); overflow-wrap: anywhere; }
 .modal-body { padding: 16px 18px 20px; scroll-padding-bottom: 28px; }
-.modal-body label { display: block; font-size: 12px; font-weight: 700; margin: 0 0 10px; color: var(--muted); }
+.modal-body label, .modal-body .ui-field { display: block; font-size: 12px; font-weight: 700; margin: 0 0 10px; color: var(--muted); }
+.ui-field-label { display: block; }
 .modal-body input:not([type="file"]), .modal-body select, .modal-body textarea {
   display: block; width: 100%; margin-top: 5px; min-height: 44px; border-radius: 12px; border: 1px solid var(--control-outline);
   padding: 8px 12px; background: var(--surface-elevated); color: var(--ink); font-weight: 450; font-size: 16px;
@@ -618,7 +621,7 @@ dialog::backdrop { background: rgba(4, 8, 6, 0.72); backdrop-filter: blur(6px); 
   background: var(--surface-elevated); font: inherit; color: var(--ink);
 }
 .form-pair { display: grid; gap: 9px; grid-template-columns: 1fr 1fr; }
-.form-pair label { min-width: 0; }
+.form-pair label, .form-pair .ui-field { min-width: 0; }
 .auth-links { margin-top: 11px; }
 .modal-list { display: grid; gap: 7px; }
 .profile-modal { width: min(585px, calc(100% - 24px)); }
@@ -1159,7 +1162,7 @@ body.keyboard-open .mobile-bottom-nav { display: none !important; }
 .photo-pick-btn { display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; min-height: 36px !important; padding: 6px 12px !important; font-size: 12.5px !important; color: var(--ink) !important; cursor: pointer; }
 .photo-clear-btn { min-height: 36px !important; padding: 6px 10px !important; font-size: 12.5px !important; }
 
-/* Custom Glassmorphic Calendar Date Picker */
+/* Three-Column Scroll Wheel Date Picker (Year | Month | Day) */
 .ui-date { position: relative; margin-top: 5px; }
 .ui-date-trigger {
   width: 100%; min-height: 40px; padding: 7px 10px;
@@ -1177,44 +1180,96 @@ body.keyboard-open .mobile-bottom-nav { display: none !important; }
 .ui-date-trigger svg { color: var(--muted); flex: none; }
 .ui-date.open .ui-date-trigger svg { color: var(--green-bright); }
 .ui-date-menu {
-  position: absolute; left: 0; top: calc(100% + 6px); z-index: 25;
-  width: 276px; max-width: calc(100vw - 48px); padding: 11px;
-  border-radius: 14px; border: 1px solid var(--line-hover);
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 30;
+  width: 304px; max-width: calc(100vw - 36px); padding: 12px;
+  border-radius: 16px; border: 1px solid var(--line-hover);
   background: var(--surface-solid);
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.52);
 }
+.ui-date-menu.flip-up { top: auto; bottom: calc(100% + 6px); }
 .form-pair > :last-child .ui-date-menu { left: auto; right: 0; }
-.ui-date-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 9px; }
-.ui-date-nav {
-  width: 30px; height: 30px; display: inline-grid; place-items: center;
-  border-radius: 8px; border: 1px solid var(--line); background: var(--surface-elevated); color: var(--ink);
+.ui-date-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
 }
-.ui-date-nav:hover { border-color: var(--line-hover); background: var(--sage); color: var(--green-bright); }
-.ui-date-ym { display: flex; align-items: center; gap: 5px; flex: 1; justify-content: center; font-weight: 700; font-size: 13px; }
-.ui-date-year {
-  width: 68px !important; min-height: 30px !important; margin: 0 !important; padding: 3px 6px !important;
-  text-align: center; font-size: 13px !important; font-weight: 700 !important; border-radius: 7px !important;
+.ui-date-preview {
+  font-size: 13.5px; font-weight: 750; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.ui-date-weekdays, .ui-date-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
-.ui-date-weekdays { margin-bottom: 5px; font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
-.ui-date-day {
-  height: 32px; border: 1px solid transparent; border-radius: 8px; background: transparent;
-  color: var(--ink); font-size: 12.5px; font-weight: 500;
-  transition: background .14s, border-color .14s, color .14s;
+.ui-date-jump-wrap {
+  display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important;
+  font-size: 11px !important; font-weight: 700 !important; color: var(--muted);
 }
-.ui-date-day:hover { background: var(--sage); border-color: var(--line-hover); }
-.ui-date-day.today { border-color: var(--line-hover); color: var(--green-bright); }
-.ui-date-day.selected {
-  background: var(--green); color: #FFFFFF; font-weight: 750;
-  box-shadow: 0 3px 10px rgba(50, 97, 72, 0.3);
+.ui-date-year-jump {
+  width: 72px !important; min-height: 30px !important; margin: 0 !important; padding: 3px 6px !important;
+  text-align: center; font-size: 13.5px !important; font-weight: 750 !important;
+  font-variant-numeric: tabular-nums; border-radius: 8px !important;
 }
-.ui-date-foot { display: flex; justify-content: space-between; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ui-date-col-labels {
+  display: grid; grid-template-columns: 1.15fr 1fr 0.85fr; gap: 4px;
+  text-align: center; margin-bottom: 4px;
+  font-size: 10.5px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+}
+.ui-date-wheels {
+  position: relative;
+  display: grid; grid-template-columns: 1.15fr 1fr 0.85fr; gap: 4px;
+  border-radius: 12px; background: var(--page); border: 1px solid var(--line);
+  padding-inline: 4px;
+}
+.ui-date-highlight {
+  position: absolute; left: 6px; right: 6px; top: 50%; height: 38px;
+  transform: translateY(-50%); pointer-events: none;
+  border-radius: 9px; background: var(--sage);
+  border-top: 1px solid var(--line-hover); border-bottom: 1px solid var(--line-hover);
+}
+.ui-date-col {
+  position: relative; z-index: 1;
+  height: 190px; overflow-y: auto;
+  scroll-snap-type: y mandatory; overscroll-behavior: contain;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  padding-block: 76px; border-radius: 10px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 76%, transparent 100%);
+}
+.ui-date-col::-webkit-scrollbar { display: none; }
+.ui-date-col:focus-visible { outline: 2px solid var(--green-bright); outline-offset: -2px; }
+.ui-date-opt {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 38px; padding: 0 4px;
+  border: 0; background: transparent; border-radius: 8px;
+  scroll-snap-align: center;
+  font-size: 13.5px; font-weight: 500; color: var(--muted);
+  font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: color .14s, transform .14s;
+}
+.ui-date-opt:hover { color: var(--ink); }
+.ui-date-opt.active { color: var(--ink); font-size: 15.5px; font-weight: 750; }
+.ui-date-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line);
+}
 .ui-date-foot button {
-  padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface-elevated);
-  color: var(--muted); font-size: 11.5px; font-weight: 650;
+  padding: 6px 11px; min-height: 32px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface-elevated); color: var(--muted); font-size: 12px; font-weight: 650;
 }
 .ui-date-foot button:hover { border-color: var(--line-hover); color: var(--ink); background: var(--sage); }
+.ui-date-foot button.ui-date-done {
+  margin-left: auto; background: var(--green); border-color: transparent; color: #FFFFFF;
+}
+.ui-date-foot button.ui-date-done:hover { background: var(--deep); color: #FFFFFF; }
+@media (max-width: 760px) {
+  .ui-date-menu,
+  .form-pair > :last-child .ui-date-menu {
+    position: fixed; left: 12px; right: 12px; top: auto;
+    bottom: calc(14px + var(--safe-bottom) + var(--ad-strip-space));
+    width: auto; max-width: 360px; margin-inline: auto; z-index: 40;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  }
+  body.keyboard-open .ui-date-menu,
+  body.keyboard-open .form-pair > :last-child .ui-date-menu { bottom: 10px; }
+  .ui-date-foot button { min-height: 40px; padding: 6px 14px; }
+}
 
 /* Themed Date Inputs & Sleek Scrollbars */
 input[type="date"] { color-scheme: light; }
@@ -1414,6 +1469,50 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 .quick-rel-bar small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
 .quick-rel-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .quick-rel-btn { min-height: 36px; padding: 6px 11px; font-size: 13px; }
+.rel-mode-tabs {
+  display: flex; gap: 4px; padding: 4px; margin-bottom: 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--page);
+}
+.rel-mode-tab {
+  flex: 1; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 650;
+  transition: background .16s, color .16s;
+}
+.rel-mode-tab.active { background: var(--green); color: #FFFFFF; }
+.insert-source-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.insert-source-row .button { flex: 1; min-height: 38px; font-size: 12.5px; }
+.modal-body label.rel-check-row {
+  display: flex; align-items: center; gap: 9px; margin: 0 0 12px; padding: 10px 12px;
+  border-radius: 11px; border: 1px solid var(--line); background: var(--sage);
+  color: var(--ink); font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.modal-body label.rel-check-row input[type="checkbox"] {
+  width: 18px !important; height: 18px !important; min-height: 18px !important; margin: 0 !important;
+  flex: none; accent-color: var(--green);
+}
+.children-picker-wrap { margin-bottom: 12px; }
+.children-picker-wrap summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.children-count-badge {
+  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  background: var(--sage); color: var(--deep);
+}
+.children-search { margin-bottom: 8px !important; min-height: 38px !important; font-size: 14px !important; }
+.children-check-list {
+  display: grid; gap: 5px; max-height: 180px; overflow-y: auto; padding-right: 2px;
+}
+.modal-body label.child-check-row {
+  display: flex; align-items: center; gap: 9px; margin: 0; padding: 8px 10px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--surface-solid);
+  color: var(--ink); font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.modal-body label.child-check-row.is-disabled { opacity: 0.55; cursor: not-allowed; }
+.modal-body label.child-check-row input[type="checkbox"] {
+  width: 17px !important; height: 17px !important; min-height: 17px !important; margin: 0 !important;
+  flex: none; accent-color: var(--green);
+}
+.modal-body label.child-check-row span { min-width: 0; flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.modal-body label.child-check-row strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-body label.child-check-row small { color: var(--muted); font-size: 11px; flex: none; }
 .more-fields { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--surface-elevated); }
 .more-fields summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .more-fields-body { margin-top: 10px; }

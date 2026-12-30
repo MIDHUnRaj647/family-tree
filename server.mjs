@@ -638,6 +638,98 @@ async function syncSpouse(tx, memberId, spouseId) {
     await tx.run('UPDATE members SET spouse_id = ? WHERE id = ?', memberId, spouseId);
   }
 }
+function ancestorsOf(membersMap, startId) {
+  const ancestors = new Set();
+  const pending = [];
+  const start = membersMap.get(startId);
+  if (start?.parent_id) pending.push(start.parent_id);
+  if (start?.other_parent_id) pending.push(start.other_parent_id);
+  while (pending.length) {
+    const cur = pending.pop();
+    if (!cur || ancestors.has(cur)) continue;
+    ancestors.add(cur);
+    const m = membersMap.get(cur);
+    if (m?.parent_id) pending.push(m.parent_id);
+    if (m?.other_parent_id) pending.push(m.other_parent_id);
+  }
+  return ancestors;
+}
+async function attachParent(tx, child, newParentId) {
+  if (child.parent_id === newParentId || child.other_parent_id === newParentId) return;
+  if (!child.parent_id) {
+    await tx.run('UPDATE members SET parent_id = ? WHERE id = ?', newParentId, child.id);
+    child.parent_id = newParentId;
+  } else if (!child.other_parent_id) {
+    await tx.run('UPDATE members SET other_parent_id = ? WHERE id = ?', newParentId, child.id);
+    child.other_parent_id = newParentId;
+  } else {
+    fail(400, (child.name || 'This member') + ' already has two parents.');
+  }
+}
+async function syncChildren(tx, treeId, memberId, rawChildIds, excludeIds = [], removeUnselected = true) {
+  const desired = [...new Set((rawChildIds || []).map(v => field(v, 36)).filter(Boolean))];
+  const rows = await tx.all('SELECT id, name, parent_id, other_parent_id, spouse_id FROM members WHERE tree_id = ?', treeId);
+  const byId = new Map(rows.map(m => [m.id, m]));
+  const ancestors = ancestorsOf(byId, memberId);
+  const desiredSet = new Set(desired);
+  for (const childId of desired) {
+    if (childId === memberId) fail(400, 'A member cannot be their own child.');
+    if (excludeIds.includes(childId)) fail(400, 'A parent or spouse cannot also be listed as a child.');
+    if (ancestors.has(childId)) fail(400, 'This change would create a circular relationship.');
+    const child = byId.get(childId);
+    if (!child) fail(400, 'Choose a child from this tree.');
+    await attachParent(tx, child, memberId);
+  }
+  if (!removeUnselected) return;
+  for (const m of rows) {
+    if (desiredSet.has(m.id)) continue;
+    if (m.parent_id === memberId) {
+      await tx.run('UPDATE members SET parent_id = ?, other_parent_id = NULL WHERE id = ?', m.other_parent_id || null, m.id);
+    } else if (m.other_parent_id === memberId) {
+      await tx.run('UPDATE members SET other_parent_id = NULL WHERE id = ?', m.id);
+    }
+  }
+}
+async function applyInsertBetween(tx, treeId, memberId, upperParentId, lowerChildId) {
+  const rows = await tx.all('SELECT id, name, parent_id, other_parent_id, spouse_id FROM members WHERE tree_id = ?', treeId);
+  const byId = new Map(rows.map(m => [m.id, m]));
+  const upper = byId.get(upperParentId);
+  const lower = byId.get(lowerChildId);
+  const middle = byId.get(memberId);
+  if (!upper || !lower || !middle) fail(400, 'Choose valid members from this tree.');
+  if (memberId === upperParentId || memberId === lowerChildId || upperParentId === lowerChildId) {
+    fail(400, 'Choose three different members to insert between.');
+  }
+  if (lower.parent_id !== upperParentId && lower.other_parent_id !== upperParentId) {
+    fail(400, 'Choose an existing parent-child link to insert between.');
+  }
+  const upperAncestors = ancestorsOf(byId, upperParentId);
+  if (upperAncestors.has(memberId)) fail(400, 'This change would create a circular relationship.');
+  const middleAncestors = ancestorsOf(byId, memberId);
+  if (middleAncestors.has(lowerChildId)) fail(400, 'This change would create a circular relationship.');
+  await attachParent(tx, middle, upperParentId);
+  if (lower.parent_id === upperParentId) {
+    if (lower.other_parent_id === memberId) {
+      await tx.run('UPDATE members SET parent_id = ?, other_parent_id = NULL WHERE id = ?', memberId, lowerChildId);
+    } else {
+      await tx.run('UPDATE members SET parent_id = ? WHERE id = ?', memberId, lowerChildId);
+    }
+  } else if (lower.other_parent_id === upperParentId) {
+    await tx.run('UPDATE members SET other_parent_id = NULL WHERE id = ?', lowerChildId);
+    if (lower.parent_id !== memberId) {
+      await tx.run('UPDATE members SET other_parent_id = ? WHERE id = ?', memberId, lowerChildId);
+    }
+  }
+}
+async function maybeLinkCoParentSpouse(tx, treeId, newParentId, coParentId) {
+  if (!coParentId || coParentId === newParentId) return;
+  const co = await tx.get('SELECT id, spouse_id, parent_id, other_parent_id FROM members WHERE id = ? AND tree_id = ?', coParentId, treeId);
+  const np = await tx.get('SELECT id, spouse_id, parent_id, other_parent_id FROM members WHERE id = ? AND tree_id = ?', newParentId, treeId);
+  if (!co || !np || co.spouse_id || np.spouse_id) return;
+  if (np.parent_id === co.id || np.other_parent_id === co.id || co.parent_id === np.id || co.other_parent_id === np.id) return;
+  await tx.run('UPDATE members SET spouse_id = ? WHERE id = ?', co.id, np.id);
+  await tx.run('UPDATE members SET spouse_id = ? WHERE id = ?', np.id, co.id);
+}
 
 async function razorpay(path, payload) {
   const authHeader = 'Basic ' + Buffer.from(env.RAZORPAY_KEY_ID + ':' + env.RAZORPAY_KEY_SECRET).toString('base64');
@@ -1505,6 +1597,12 @@ const server = createServer(async (req, res) => {
         const input = await body(req);
         const memberId = randomUUID();
         const linkChildId = field(input.linkChildId, 36) || null;
+        const rawChildIds = Array.isArray(input.childIds) ? input.childIds : [];
+        const insertBetween = input.insertBetween && typeof input.insertBetween === 'object' ? input.insertBetween : null;
+        const insertParentId = insertBetween ? (field(insertBetween.parentId, 36) || null) : null;
+        const insertChildId = insertBetween ? (field(insertBetween.childId, 36) || null) : null;
+        const linkSpouseWithParentId = field(input.linkSpouseWithParentId, 36) || null;
+        const memberPayload = insertParentId && !input.parentId ? { ...input, parentId: insertParentId } : input;
         await transaction(async tx => {
           const ownerPlan = (await tx.get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
           if (ownerPlan !== 'premium') {
@@ -1512,7 +1610,7 @@ const server = createServer(async (req, res) => {
             const { count } = await tx.get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', tree.user_id);
             if (Number(count) >= cap) fail(409, 'This ' + ownerPlan + ' tree allows ' + cap + ' members. Upgrade to add more.');
           }
-          const fields = await memberFields(input, tree, memberId, tx);
+          const fields = await memberFields(memberPayload, tree, memberId, tx);
           const spouseId = fields[7];
           await tx.run(
             `INSERT INTO members (id, tree_id, name, birth, death, address, note, parent_id, other_parent_id, spouse_id, gender, house_name, anniversary, nakshatra, occupation, phone, created_at)
@@ -1520,15 +1618,73 @@ const server = createServer(async (req, res) => {
             memberId, id, ...fields, Date.now()
           );
           await syncSpouse(tx, memberId, spouseId);
-          if (linkChildId) {
-            const child = await tx.get('SELECT id, parent_id, other_parent_id FROM members WHERE id = ? AND tree_id = ?', linkChildId, id);
-            if (!child) fail(400, 'Choose a child from this tree.');
-            if (!child.parent_id) await tx.run('UPDATE members SET parent_id = ? WHERE id = ?', memberId, linkChildId);
-            else if (!child.other_parent_id) await tx.run('UPDATE members SET other_parent_id = ? WHERE id = ?', memberId, linkChildId);
-            else fail(400, 'This member already has two parents.');
+          if (linkSpouseWithParentId && !spouseId) {
+            await maybeLinkCoParentSpouse(tx, id, memberId, linkSpouseWithParentId);
+          }
+          if (insertParentId && insertChildId) {
+            await applyInsertBetween(tx, id, memberId, insertParentId, insertChildId);
+          }
+          const combinedChildren = [...new Set([...(linkChildId ? [linkChildId] : []), ...rawChildIds])]
+            .map(v => field(v, 36)).filter(cid => cid && cid !== insertChildId);
+          if (combinedChildren.length) {
+            await syncChildren(tx, id, memberId, combinedChildren, [fields[5], fields[6], fields[7]].filter(Boolean), false);
           }
         });
         return send(res, { id: memberId }, 201);
+      }
+      if (method === 'POST' && subresource === 'relations') {
+        if (role === 'viewer') fail(403, 'Viewers cannot edit relationships.');
+        const input = await body(req);
+        const kind = field(input.kind, 24);
+        const memberId = field(input.memberId, 36);
+        const targetId = field(input.targetId, 36);
+        const replaceParentId = field(input.replaceParentId, 36) || null;
+        const linkSpouseWithParentId = field(input.linkSpouseWithParentId, 36) || null;
+        if (!memberId || !targetId || memberId === targetId) fail(400, 'Choose two different members.');
+        await transaction(async tx => {
+          const rows = await tx.all('SELECT id, name, parent_id, other_parent_id, spouse_id FROM members WHERE tree_id = ?', id);
+          const byId = new Map(rows.map(m => [m.id, m]));
+          const anchor = byId.get(memberId);
+          const target = byId.get(targetId);
+          if (!anchor || !target) fail(404, 'Choose members from this tree.');
+          if (kind === 'parent') {
+            if (ancestorsOf(byId, targetId).has(memberId)) fail(400, 'This change would create a circular relationship.');
+            if (anchor.spouse_id === targetId) fail(400, 'Spouse cannot also be listed as a parent.');
+            await attachParent(tx, anchor, targetId);
+            if (linkSpouseWithParentId) await maybeLinkCoParentSpouse(tx, id, targetId, linkSpouseWithParentId);
+          } else if (kind === 'child') {
+            if (ancestorsOf(byId, memberId).has(targetId)) fail(400, 'This change would create a circular relationship.');
+            if (target.spouse_id === memberId) fail(400, 'Spouse cannot also be listed as a child.');
+            await attachParent(tx, target, memberId);
+          } else if (kind === 'spouse') {
+            if (anchor.parent_id === targetId || anchor.other_parent_id === targetId || target.parent_id === memberId || target.other_parent_id === memberId) {
+              fail(400, 'A parent and child cannot be linked as spouses.');
+            }
+            await tx.run('UPDATE members SET spouse_id = ? WHERE id = ?', targetId, memberId);
+            await syncSpouse(tx, memberId, targetId);
+          } else if (kind === 'sibling') {
+            const aParents = [anchor.parent_id, anchor.other_parent_id].filter(Boolean);
+            const tParents = [target.parent_id, target.other_parent_id].filter(Boolean);
+            if (aParents.some(p => tParents.includes(p))) return;
+            if (aParents.length && !tParents.length) {
+              if (ancestorsOf(byId, aParents[0]).has(targetId)) fail(400, 'This change would create a circular relationship.');
+              await tx.run('UPDATE members SET parent_id = ?, other_parent_id = ? WHERE id = ?', anchor.parent_id, anchor.other_parent_id, targetId);
+            } else if (tParents.length && !aParents.length) {
+              if (ancestorsOf(byId, tParents[0]).has(memberId)) fail(400, 'This change would create a circular relationship.');
+              await tx.run('UPDATE members SET parent_id = ?, other_parent_id = ? WHERE id = ?', target.parent_id, target.other_parent_id, memberId);
+            } else if (!aParents.length && !tParents.length) {
+              fail(400, 'Add a parent to either member first so they can share a parent branch.');
+            } else {
+              fail(400, 'Both members already have different parents listed. Edit their profiles to adjust parents.');
+            }
+          } else if (kind === 'insert-between') {
+            if (!replaceParentId) fail(400, 'Choose the parent-child link to insert between.');
+            await applyInsertBetween(tx, id, targetId, replaceParentId, memberId);
+          } else {
+            fail(400, 'Unsupported relationship type.');
+          }
+        });
+        return send(res, { linked: true });
       }
     } else if (resource === 'members' && id) {
       const access = await getMemberAccess(id, user.id);
@@ -1547,6 +1703,9 @@ const server = createServer(async (req, res) => {
             ...fields, id
           );
           await syncSpouse(tx, id, spouseId);
+          if (Array.isArray(input.childIds)) {
+            await syncChildren(tx, tree.id, id, input.childIds, [fields[5], fields[6], fields[7]].filter(Boolean), true);
+          }
         });
         return send(res, {});
       }

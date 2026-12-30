@@ -72,6 +72,7 @@ const i18n = {
     photoHint: 'JPEG, PNG, or WebP · Max 2 MB', unlimitedPhotos: 'Unlimited photo count',
     uploadPhotosBtn: 'Upload selected photos', searchPlaceholder: 'Search names or locations',
     noMatches: 'No matching members.', selectDate: 'Select date', today: 'Today', clear: 'Clear',
+    dateDone: 'Done', yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day',
     editMember: 'Edit family member', addNewMember: 'Add a family member', fullName: 'Full name',
     birthDate: 'Birth date', deathDate: 'Death date', gender: 'Gender',
     unspecified: 'Unspecified', male: 'Male', female: 'Female', other: 'Other',
@@ -170,6 +171,7 @@ const i18n = {
     photoHint: 'JPEG, PNG, അല്ലെങ്കിൽ WebP · പരമാവധി 2 MB', unlimitedPhotos: 'പരിധിയില്ലാത്ത ഫോട്ടോകൾ',
     uploadPhotosBtn: 'തിരഞ്ഞെടുത്ത ഫോട്ടോകൾ അപ്‌ലോഡ് ചെയ്യുക', searchPlaceholder: 'പേര് അല്ലെങ്കിൽ സ്ഥലം തിരയുക',
     noMatches: 'പൊരുത്തപ്പെടുന്ന അംഗങ്ങളില്ല.', selectDate: 'തീയതി തിരഞ്ഞെടുക്കുക', today: 'ഇന്ന്', clear: 'മായ്ക്കുക',
+    dateDone: 'ശരി', yearLabel: 'വർഷം', monthLabel: 'മാസം', dayLabel: 'ദിവസം',
     editMember: 'അംഗത്തെ തിരുത്തുക', addNewMember: 'പുതിയ അംഗത്തെ ചേർക്കുക', fullName: 'മുഴുവൻ പേര്',
     birthDate: 'ജനനത്തീയതി', deathDate: 'മരണത്തീയതി', gender: 'ലിംഗഭേദം',
     unspecified: 'വ്യക്തമാക്കിയിട്ടില്ല', male: 'പുരുഷൻ', female: 'സ്ത്രീ', other: 'മറ്റുള്ളവ',
@@ -268,6 +270,7 @@ const i18n = {
     photoHint: 'JPEG, PNG, या WebP · अधिकतम 2 MB', unlimitedPhotos: 'असीमित फ़ोटो',
     uploadPhotosBtn: 'चुनी हुई फ़ोटो अपलोड करें', searchPlaceholder: 'नाम या स्थान खोजें',
     noMatches: 'कोई मिलता-जुलता सदस्य नहीं मिला।', selectDate: 'तारीख़ चुनें', today: 'आज', clear: 'हटाएं',
+    dateDone: 'हो गया', yearLabel: 'वर्ष', monthLabel: 'माह', dayLabel: 'दिन',
     editMember: 'सदस्य संपादित करें', addNewMember: 'नया सदस्य जोड़ें', fullName: 'पूरा नाम',
     birthDate: 'जन्म तिथि', deathDate: 'निधन तिथि', gender: 'लिंग',
     unspecified: 'निर्दिष्ट नहीं', male: 'पुरुष', female: 'महिला', other: 'अन्य',
@@ -533,6 +536,80 @@ function draftSyncSpouse(members, memberId, spouseId) {
     if (target) target.spouseId = spouseId;
     if (partner) partner.spouseId = memberId;
   }
+}
+function ancestorsOfMap(byId, startId) {
+  const ancestors = new Set();
+  const pending = [];
+  const start = byId.get(startId);
+  if (start?.parentId) pending.push(start.parentId);
+  if (start?.otherParentId) pending.push(start.otherParentId);
+  while (pending.length) {
+    const cur = pending.pop();
+    if (!cur || ancestors.has(cur)) continue;
+    ancestors.add(cur);
+    const m = byId.get(cur);
+    if (m?.parentId) pending.push(m.parentId);
+    if (m?.otherParentId) pending.push(m.otherParentId);
+  }
+  return ancestors;
+}
+function draftAttachParent(child, newParentId) {
+  if (child.parentId === newParentId || child.otherParentId === newParentId) return;
+  if (!child.parentId) child.parentId = newParentId;
+  else if (!child.otherParentId) child.otherParentId = newParentId;
+  else throw new Error((child.name || 'This member') + ' already has two parents.');
+}
+function draftSyncChildren(members, memberId, desiredIds, excludeIds = [], removeUnselected = true) {
+  const byId = new Map(members.map(m => [m.id, m]));
+  const ancestors = ancestorsOfMap(byId, memberId);
+  const desired = [...new Set((desiredIds || []).filter(Boolean))];
+  const desiredSet = new Set(desired);
+  for (const childId of desired) {
+    if (childId === memberId) throw new Error('A member cannot be their own child.');
+    if (excludeIds.includes(childId)) throw new Error('A parent or spouse cannot also be listed as a child.');
+    if (ancestors.has(childId)) throw new Error('This change would create a circular relationship.');
+    const child = byId.get(childId);
+    if (!child) throw new Error('Choose a child from this tree.');
+    draftAttachParent(child, memberId);
+  }
+  if (!removeUnselected) return;
+  for (const m of members) {
+    if (desiredSet.has(m.id)) continue;
+    if (m.parentId === memberId) { m.parentId = m.otherParentId || null; m.otherParentId = null; }
+    else if (m.otherParentId === memberId) { m.otherParentId = null; }
+  }
+}
+function draftInsertBetween(members, memberId, upperParentId, lowerChildId) {
+  const byId = new Map(members.map(m => [m.id, m]));
+  const upper = byId.get(upperParentId);
+  const lower = byId.get(lowerChildId);
+  const middle = byId.get(memberId);
+  if (!upper || !lower || !middle) throw new Error('Choose valid members from this tree.');
+  if (memberId === upperParentId || memberId === lowerChildId || upperParentId === lowerChildId) {
+    throw new Error('Choose three different members to insert between.');
+  }
+  if (lower.parentId !== upperParentId && lower.otherParentId !== upperParentId) {
+    throw new Error('Choose an existing parent-child link to insert between.');
+  }
+  if (ancestorsOfMap(byId, upperParentId).has(memberId) || ancestorsOfMap(byId, memberId).has(lowerChildId)) {
+    throw new Error('This change would create a circular relationship.');
+  }
+  draftAttachParent(middle, upperParentId);
+  if (lower.parentId === upperParentId) {
+    if (lower.otherParentId === memberId) { lower.parentId = memberId; lower.otherParentId = null; }
+    else lower.parentId = memberId;
+  } else if (lower.otherParentId === upperParentId) {
+    lower.otherParentId = lower.parentId === memberId ? null : memberId;
+  }
+}
+function draftMaybeLinkCoParent(members, newParentId, coParentId) {
+  if (!coParentId || coParentId === newParentId) return;
+  const co = members.find(m => m.id === coParentId);
+  const np = members.find(m => m.id === newParentId);
+  if (!co || !np || co.spouseId || np.spouseId) return;
+  if (np.parentId === co.id || np.otherParentId === co.id || co.parentId === np.id || co.otherParentId === np.id) return;
+  np.spouseId = co.id;
+  co.spouseId = np.id;
 }
 async function importDraftIfNeeded() {
   if (!state.user || importingDraft) return '';
@@ -1416,16 +1493,31 @@ function forest() {
   const branches = new Map([...members.keys()].map(id => [id, []]));
   const roots = [];
   const coParents = new Map();
+  const primaryParent = new Map();
   for (const member of members.values()) {
-    const parent = members.get(member.parentId || member.otherParentId);
-    if (parent) branches.get(parent.id).push(member);
-    else roots.push(member);
-    if (member.parentId && member.otherParentId) {
-      if (!coParents.has(member.parentId)) coParents.set(member.parentId, new Set());
-      coParents.get(member.parentId).add(member.otherParentId);
+    const p1 = member.parentId ? members.get(member.parentId) : null;
+    const p2 = member.otherParentId ? members.get(member.otherParentId) : null;
+    let parent = p1 || p2;
+    if (p1 && p2) {
+      const p1HasAnc = Boolean(p1.parentId || p1.otherParentId);
+      const p2HasAnc = Boolean(p2.parentId || p2.otherParentId);
+      if (!p1HasAnc && p2HasAnc) parent = p2;
+    }
+    if (parent) {
+      branches.get(parent.id).push(member);
+      primaryParent.set(member.id, parent.id);
+    } else {
+      roots.push(member);
+    }
+    if (p1 && p2) {
+      const other = parent?.id === p1.id ? p2.id : p1.id;
+      if (!coParents.has(parent.id)) coParents.set(parent.id, new Set());
+      coParents.get(parent.id).add(other);
+      if (!coParents.has(other)) coParents.set(other, new Set());
+      coParents.get(other).add(parent.id);
     }
   }
-  return { roots, branches, coParents, members };
+  return { roots, branches, coParents, members, primaryParent };
 }
 function branch(member, data, depth) {
   const children = data.branches.get(member.id);
@@ -1464,11 +1556,21 @@ function drawConnectors() {
   const dRect = diagram.getBoundingClientRect();
   const pt = rect => ({
     x: (rect.left - dRect.left) / z + rect.width / (2 * z),
+    left: (rect.left - dRect.left) / z,
+    right: (rect.right - dRect.left) / z,
     top: (rect.top - dRect.top) / z,
     bottom: (rect.bottom - dRect.top) / z,
     cy: (rect.top - dRect.top) / z + rect.height / (2 * z)
   });
   let markup = '';
+  const cardRects = new Map();
+  const cardEls = new Map();
+  diagram.querySelectorAll('.person-card[data-id]').forEach(el => {
+    const id = el.dataset.id;
+    if (!id) return;
+    cardEls.set(id, el);
+    cardRects.set(id, pt(el.getBoundingClientRect()));
+  });
   diagram.querySelectorAll('.branch-top').forEach(topEl => {
     const toggle = topEl.querySelector(':scope > .branch-toggle');
     if (!toggle || toggle.offsetHeight === 0) return;
@@ -1517,6 +1619,87 @@ function drawConnectors() {
       if (dot) markup += '<circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="3"/>';
     });
   });
+  // Cross-branch spouse & co-parent connectors (when both spouses belong to their own ancestor branches)
+  const data = forest();
+  const marriageMidpoints = new Map();
+  const drawnSpouses = new Set();
+  for (const m of data.members.values()) {
+    if (!m.spouseId) continue;
+    const pairKey = [m.id, m.spouseId].sort().join(':');
+    if (drawnSpouses.has(pairKey)) continue;
+    drawnSpouses.add(pairKey);
+    const elA = cardEls.get(m.id);
+    const elB = cardEls.get(m.spouseId);
+    if (!elA || !elB) continue;
+    if (elA.closest('.people-row') === elB.closest('.people-row')) continue;
+    const rA = cardRects.get(m.id);
+    const rB = cardRects.get(m.spouseId);
+    const left = rA.x <= rB.x ? rA : rB;
+    const right = rA.x <= rB.x ? rB : rA;
+    const sameRowY = (left.cy + right.cy) / 2;
+    let blocked = false;
+    for (const [oid, or] of cardRects) {
+      if (oid === m.id || oid === m.spouseId) continue;
+      if (Math.abs(or.cy - sameRowY) < 42 && or.right > left.right + 4 && or.left < right.left - 4) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) {
+      const x1 = left.right;
+      const y1 = left.cy;
+      const x2 = right.left;
+      const y2 = right.cy;
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      if (Math.abs(y1 - y2) <= 4) {
+        markup += '<path class="cross-spouse-line" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' L ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+      } else {
+        markup += '<path class="cross-spouse-line" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
+          mx.toFixed(1) + ' ' + y1.toFixed(1) + ', ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+      }
+      markup += '<circle class="marriage-dot" cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="3.5"/>';
+      marriageMidpoints.set(pairKey, { x: mx, y: my, adjacent: true });
+    } else {
+      const x1 = left.x;
+      const y1 = left.top;
+      const x2 = right.x;
+      const y2 = right.top;
+      const mx = (x1 + x2) / 2;
+      const archY = Math.min(y1, y2) - 22;
+      markup += '<path class="cross-spouse-arc" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
+        x1.toFixed(1) + ' ' + archY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + archY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+      markup += '<circle class="marriage-dot" cx="' + mx.toFixed(1) + '" cy="' + (0.25 * ((y1 + y2) / 2) + 0.75 * archY).toFixed(1) + '" r="3"/>';
+    }
+  }
+  const drawnCoParents = new Set();
+  for (const child of data.members.values()) {
+    if (!child.parentId || !child.otherParentId) continue;
+    const primaryId = data.primaryParent.get(child.id);
+    if (!primaryId) continue;
+    const otherId = primaryId === child.parentId ? child.otherParentId : child.parentId;
+    const key = primaryId + ':' + otherId;
+    if (drawnCoParents.has(key)) continue;
+    drawnCoParents.add(key);
+    const primaryEl = cardEls.get(primaryId);
+    const otherEl = cardEls.get(otherId);
+    if (!primaryEl || !otherEl) continue;
+    if (primaryEl.closest('.people-row') === otherEl.closest('.people-row')) continue;
+    const toggle = primaryEl.closest('.branch-top')?.querySelector(':scope > .branch-toggle');
+    if (!toggle || toggle.offsetHeight === 0) continue;
+    const tRect = pt(toggle.getBoundingClientRect());
+    const otherRect = cardRects.get(otherId);
+    const pairKey = [primaryId, otherId].sort().join(':');
+    const adjMarriage = marriageMidpoints.get(pairKey);
+    const x1 = adjMarriage ? adjMarriage.x : otherRect.x;
+    const y1 = adjMarriage ? adjMarriage.y : otherRect.bottom;
+    const fromRight = x1 >= tRect.x;
+    const x2 = fromRight ? tRect.right : tRect.left;
+    const y2 = tRect.cy;
+    const midY = y1 + (y2 - y1) * 0.55;
+    markup += '<path class="co-parent-link" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
+      x1.toFixed(1) + ' ' + midY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+  }
   svg.setAttribute('viewBox', '0 0 ' + Math.max(1, diagram.offsetWidth) + ' ' + Math.max(1, diagram.offsetHeight));
   svg.innerHTML = markup;
 }
@@ -1662,6 +1845,52 @@ function drawTree(cursor) {
       paired.add(partner.id);
     }
   }
+  const visibleRoots = data.roots.filter(member => !paired.has(member.id));
+  if (visibleRoots.length > 1) {
+    const rootOf = new Map();
+    const visibleIds = new Set(visibleRoots.map(r => r.id));
+    for (const r of visibleRoots) {
+      const stack = [r.id];
+      const partner = data.pairs.get(r.id);
+      if (partner) rootOf.set(partner.id, r.id);
+      while (stack.length) {
+        const cur = stack.pop();
+        if (rootOf.has(cur)) continue;
+        rootOf.set(cur, r.id);
+        const curPartner = data.pairs.get(cur);
+        if (curPartner) rootOf.set(curPartner.id, r.id);
+        for (const ch of (data.branches.get(cur) || [])) stack.push(ch.id);
+      }
+    }
+    const adj = new Map(visibleRoots.map(r => [r.id, new Set()]));
+    for (const m of data.members.values()) {
+      const rA = rootOf.get(m.id);
+      if (!rA || !visibleIds.has(rA)) continue;
+      const mates = [...(data.coParents.get(m.id) || []), ...(m.spouseId ? [m.spouseId] : [])];
+      for (const mateId of mates) {
+        const rB = rootOf.get(mateId);
+        if (rB && rB !== rA && visibleIds.has(rB)) {
+          adj.get(rA).add(rB);
+          adj.get(rB).add(rA);
+        }
+      }
+    }
+    const ordered = [];
+    const seen = new Set();
+    for (const r of visibleRoots) {
+      if (seen.has(r.id)) continue;
+      const q = [r.id];
+      seen.add(r.id);
+      while (q.length) {
+        const cur = q.shift();
+        ordered.push(data.members.get(cur));
+        for (const nb of (adj.get(cur) || [])) {
+          if (!seen.has(nb)) { seen.add(nb); q.push(nb); }
+        }
+      }
+    }
+    visibleRoots.splice(0, visibleRoots.length, ...ordered);
+  }
   const content = document.querySelector('#content');
   if (!state.tree?.members.length) {
     content.innerHTML = empty('tree', state.tree ? 'Plant your family tree' : 'Create your first family tree',
@@ -1693,7 +1922,7 @@ function drawTree(cursor) {
     stageMarkup = '<div class="canvas">' + printWatermark + '<div class="tree-viewport" tabindex="0" aria-label="Scrollable tree diagram"><div class="diagram" style="zoom:' + state.zoom + '">' +
       '<svg class="tree-connectors" aria-hidden="true"></svg>' +
       '<div class="generation-label"><span></span> ' + t('rootGen') + ' <span></span></div><ul class="roots">' +
-      data.roots.filter(member => !paired.has(member.id)).map(member => branch(member, data, 0)).join('') + '</ul></div></div>' +
+      visibleRoots.map(member => branch(member, data, 0)).join('') + '</ul></div></div>' +
       '<div class="canvas-controls"><div class="zoom-group">' + tool('zoom-out', 'Zoom out', 'minus') +
       '<output aria-label="Zoom level">' + Math.round(state.zoom * 100) + '%</output>' + tool('zoom-in', 'Zoom in', 'plus') +
       '</div>' + tool('fit', 'Fit tree to view', 'fit') + tool('roots', 'Return to roots', 'up') + '</div>' +
@@ -1833,13 +2062,26 @@ function closeDialog() {
   dialog.close();
 }
 dialog.addEventListener('cancel', event => {
+  if (document.querySelector('.ui-select.open, .ui-date.open')) {
+    event.preventDefault();
+    const openTrigger = document.querySelector('.ui-select.open .ui-select-trigger, .ui-date.open .ui-date-trigger');
+    closeSelects();
+    openTrigger?.focus({ preventScroll: true });
+    return;
+  }
   if (activeOriginCard && dialog.classList.contains('feature-modal')) {
     event.preventDefault();
     closeDialog();
   }
 });
 dialog.addEventListener('click', event => {
-  if (event.target === dialog && dialog.open) closeDialog();
+  if (event.target === dialog && dialog.open) {
+    if (document.querySelector('.ui-select.open, .ui-date.open')) {
+      closeSelects();
+      return;
+    }
+    closeDialog();
+  }
 });
 dialog.addEventListener('close', () => {
     if (activeOriginCard) { activeOriginCard.style.opacity = ''; activeOriginCard = null; }
@@ -1851,13 +2093,15 @@ dialog.addEventListener('close', () => {
   if (dialogReturn?.isConnected) dialogReturn.focus({ preventScroll: true });
   syncAds();
 });
+let uiDateSeq = 0;
 function uiDate(label, name, value = '') {
   const display = value ? formatDate(value) : t('selectDate');
-  return '<label>' + label + '<div class="ui-date">' +
+  const lblId = 'ui-date-lbl-' + (++uiDateSeq);
+  return '<div class="ui-field"><span class="ui-field-label" id="' + lblId + '">' + label + '</span><div class="ui-date">' +
     '<input type="hidden" name="' + esc(name) + '" value="' + esc(value) + '">' +
-    '<button type="button" class="ui-date-trigger' + (value ? '' : ' empty-val') + '" aria-expanded="false">' +
+    '<button type="button" class="ui-date-trigger' + (value ? '' : ' empty-val') + '" aria-expanded="false" aria-labelledby="' + lblId + '">' +
     '<span>' + esc(display) + '</span>' + icon('calendar', 16) + '</button>' +
-    '<div class="ui-date-menu" hidden></div></div></label>';
+    '<div class="ui-date-menu" role="dialog" aria-labelledby="' + lblId + '" hidden></div></div></div>';
 }
 function input(label, name, value = '', options = {}) {
   if (options.type === 'date') return uiDate(label, name, value);
@@ -2119,17 +2363,44 @@ function genderPills(selected = '') {
       (selected === opt.value ? ' checked' : '') + '><span>' + esc(opt.label) + '</span></label>').join('') +
     '</div></fieldset>';
 }
+let activeRelPreset = null;
+function childPickerMarkup(id, membersList, selectedIds = [], excludedIds = new Set()) {
+  if (!membersList.length) return '';
+  const byId = new Map(membersList.map(m => [m.id, m]));
+  const ancestors = id ? ancestorsOfMap(byId, id) : new Set();
+  const selSet = new Set(selectedIds);
+  const candidates = membersList.filter(m => m.id !== id && !excludedIds.has(m.id) && !ancestors.has(m.id));
+  if (!candidates.length) return '';
+  const rows = candidates.map(m => {
+    const checked = selSet.has(m.id);
+    const hasTwoOtherParents = Boolean(m.parentId && m.otherParentId && m.parentId !== id && m.otherParentId !== id);
+    const disabled = hasTwoOtherParents && !checked;
+    const sub = disabled ? 'Already has 2 parents' : (m.birth ? t('born') + ' ' + m.birth.slice(0, 4) : '');
+    return '<label class="child-check-row' + (disabled ? ' is-disabled' : '') + '">' +
+      '<input type="checkbox" name="childIds" value="' + esc(m.id) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+      '<span><strong>' + esc(m.name) + '</strong>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></label>';
+  }).join('');
+  const count = candidates.filter(m => selSet.has(m.id)).length;
+  return '<details class="more-fields children-picker-wrap" data-child-picker' + (count ? ' open' : '') + '>' +
+    '<summary><span>Children in tree</span><span class="children-count-badge">' + (count ? count + ' selected' : 'Optional') + '</span></summary>' +
+    '<div class="more-fields-body">' +
+    (candidates.length > 6 ? '<input type="search" class="children-search" placeholder="Filter members…" autocomplete="off">' : '') +
+    '<div class="children-check-list">' + rows + '</div>' +
+    '</div></details>';
+}
 function memberForm(id, preset = {}) {
   if (!canEditTree()) return enterDraftMode();
   if (!id && isDraft() && (state.tree?.members?.length || 0) >= DRAFT_MEMBER_LIMIT) {
     return showDraftLimitGate();
   }
-  const current = memberMap().get(id);
+  const membersList = state.tree?.members || [];
+  const membersById = memberMap();
+  const current = membersById.get(id);
   const memberItems = emptyLabel => [{ value: '', label: emptyLabel },
-    ...state.tree.members.filter(member => member.id !== id).map(member => ({ value: member.id, label: member.name }))];
+    ...membersList.filter(member => member.id !== id).map(member => ({ value: member.id, label: member.name }))];
   const genderValue = current ? (current.gender || '') : (preset.gender || '');
   const genderItems = [{ value: '', label: t('unspecified') }, { value: 'male', label: t('male') }, { value: 'female', label: t('female') }, { value: 'other', label: t('other') }];
-  const isFirstMember = !current && !state.tree?.members?.length;
+  const isFirstMember = !current && !membersList.length;
   if (isFirstMember) {
     modal(preset.title || 'Add first family member',
       '<p class="modal-intro">Start with the first person — you can add parents, a spouse, and children right from their card.</p>' +
@@ -2140,15 +2411,134 @@ function memberForm(id, preset = {}) {
       { focus: 'input' });
     return;
   }
+  const relTarget = preset.relTargetId ? membersById.get(preset.relTargetId) : null;
+  const relKind = preset.relKind || '';
+  let modeTabsMarkup = '';
+  let coParentSpouseBox = '';
+  let insertOptions = [];
+  let mode = preset.mode || 'create';
+  if (relTarget && relKind) {
+    activeRelPreset = { ...preset };
+    const existingParents = [relTarget.parentId, relTarget.otherParentId].map(pid => membersById.get(pid)).filter(Boolean);
+    const existingChildren = membersList.filter(m => m.parentId === relTarget.id || m.otherParentId === relTarget.id);
+    const canCreate = relKind === 'parent' ? existingParents.length < 2 : true;
+    const canLink = canCreate && membersList.length > 1;
+    insertOptions = relKind === 'parent' ? existingParents : relKind === 'child' ? existingChildren : [];
+    const canInsert = insertOptions.length > 0;
+    if (mode === 'create' && !canCreate) mode = canInsert ? 'insert' : 'create';
+    if (mode === 'link' && !canLink) mode = canCreate ? 'create' : 'insert';
+    if (mode === 'insert' && !canInsert) mode = canCreate ? 'create' : 'link';
+    const tabs = [];
+    if (canCreate) tabs.push({ id: 'create', label: 'Create new' });
+    if (canLink) tabs.push({ id: 'link', label: 'Link existing' });
+    if (canInsert) tabs.push({ id: 'insert', label: 'Insert between' });
+    if (tabs.length > 1) {
+      modeTabsMarkup = '<div class="rel-mode-tabs" role="tablist">' +
+        tabs.map(tb => '<button type="button" role="tab" aria-selected="' + (mode === tb.id) + '" class="rel-mode-tab' +
+          (mode === tb.id ? ' active' : '') + '" data-action="rel-mode" data-mode="' + tb.id + '">' + tb.label + '</button>').join('') +
+        '</div>';
+    }
+    if (relKind === 'parent' && existingParents.length === 1 && !existingParents[0].spouseId && mode !== 'insert') {
+      const p1 = existingParents[0];
+      coParentSpouseBox = '<label class="rel-check-row"><input type="checkbox" name="linkSpouseWithParentId" value="' + esc(p1.id) + '" checked>' +
+        '<span>Also link as spouse of <strong>' + esc(p1.name) + '</strong></span></label>';
+    }
+    if (mode === 'link') {
+      const targetAncestors = ancestorsOfMap(membersById, relTarget.id);
+      const existingParentIds = new Set(existingParents.map(p => p.id));
+      const existingChildIds = new Set(existingChildren.map(c => c.id));
+      const eligible = membersList.filter(m => {
+        if (m.id === relTarget.id) return false;
+        if (relKind === 'parent') {
+          if (existingParentIds.has(m.id) || relTarget.spouseId === m.id) return false;
+          return !ancestorsOfMap(membersById, m.id).has(relTarget.id);
+        }
+        if (relKind === 'child') {
+          if (existingChildIds.has(m.id) || relTarget.spouseId === m.id || targetAncestors.has(m.id)) return false;
+          return !(m.parentId && m.otherParentId);
+        }
+        if (relKind === 'spouse') {
+          return !existingParentIds.has(m.id) && !existingChildIds.has(m.id) && relTarget.spouseId !== m.id;
+        }
+        if (relKind === 'sibling') {
+          const tHasParents = existingParents.length > 0;
+          const mParents = [m.parentId, m.otherParentId].filter(Boolean);
+          if (mParents.some(p => existingParentIds.has(p))) return false;
+          return tHasParents ? mParents.length === 0 : mParents.length > 0;
+        }
+        return true;
+      });
+      const roleWord = relKind === 'parent' ? 'parent' : relKind === 'child' ? 'child' : relKind === 'spouse' ? 'spouse / partner' : 'sibling';
+      const emptyMsg = relKind === 'sibling' && !existingParents.length
+        ? 'No member with parents found yet. Add a parent to either person first so they share a parent branch.'
+        : 'No eligible members in this tree to link as ' + roleWord + '.';
+      const linkBody = eligible.length
+        ? '<input type="hidden" name="kind" value="' + esc(relKind) + '">' +
+          '<p class="modal-intro">Choose an existing member from your tree to link as <strong>' + esc(roleWord) + '</strong> of <strong>' + esc(relTarget.name) + '</strong>.</p>' +
+          '<div class="ui-field"><span class="ui-field-label">Existing family member</span>' +
+          uiSelect('targetId', eligible.map(m => ({ value: m.id, label: m.name + (m.birth ? ' (' + m.birth.slice(0, 4) + ')' : '') })), eligible[0].id, { searchable: eligible.length > 5 }) + '</div>' +
+          coParentSpouseBox
+        : '<p class="modal-intro">' + esc(emptyMsg) + '</p>';
+      modal(preset.title || ('Link ' + roleWord), modeTabsMarkup + (eligible.length
+        ? form('link-relative', relTarget.id, linkBody, 'Link ' + roleWord)
+        : linkBody + '<div class="form-actions">' + act('close', t('cancel'), '', 'outline') + '</div>'));
+      return;
+    }
+    if (mode === 'insert') {
+      const insertSource = preset.insertSource || 'new';
+      const selAnchorId = preset.insertAnchorId || insertOptions[0].id;
+      const anchorSelectLabel = relKind === 'parent' ? 'Insert below parent' : 'Insert above child';
+      const anchorField = insertOptions.length > 1
+        ? '<div class="ui-field"><span class="ui-field-label">' + anchorSelectLabel + '</span>' +
+          uiSelect('insertAnchorId', insertOptions.map(m => ({ value: m.id, label: m.name })), selAnchorId, { searchable: false }) + '</div>'
+        : '<input type="hidden" name="insertAnchorId" value="' + esc(selAnchorId) + '">' +
+          '<p class="modal-intro">Insert an intermediate generation between <strong>' +
+          esc(relKind === 'parent' ? insertOptions[0].name : relTarget.name) + '</strong> and <strong>' +
+          esc(relKind === 'parent' ? relTarget.name : insertOptions[0].name) + '</strong>.</p>';
+      const excludedExisting = new Set([relTarget.id, ...insertOptions.map(o => o.id)]);
+      const eligibleExisting = membersList.filter(m => {
+        if (excludedExisting.has(m.id)) return false;
+        const mAnc = ancestorsOfMap(membersById, m.id);
+        if (relKind === 'parent') return !mAnc.has(relTarget.id);
+        return !ancestorsOfMap(membersById, relTarget.id).has(m.id);
+      });
+      const sourceTabs = eligibleExisting.length
+        ? '<div class="insert-source-row">' +
+          '<button type="button" class="button ' + (insertSource === 'new' ? 'primary' : 'outline') + '" data-action="insert-source" data-source="new">Create new person</button>' +
+          '<button type="button" class="button ' + (insertSource === 'existing' ? 'primary' : 'outline') + '" data-action="insert-source" data-source="existing">Use existing person</button>' +
+          '</div>'
+        : '';
+      if (insertSource === 'existing' && eligibleExisting.length) {
+        const existingFormBody = '<input type="hidden" name="kind" value="insert-between">' +
+          '<input type="hidden" name="insertDirection" value="' + esc(relKind) + '">' +
+          anchorField +
+          '<div class="ui-field"><span class="ui-field-label">Person to place in between</span>' +
+          uiSelect('targetId', eligibleExisting.map(m => ({ value: m.id, label: m.name })), eligibleExisting[0].id, { searchable: eligibleExisting.length > 5 }) + '</div>';
+        modal('Insert generation', modeTabsMarkup + sourceTabs + form('link-relative', relTarget.id, existingFormBody, 'Insert between'));
+        return;
+      }
+      const insertCreateBody = '<input type="hidden" name="insertDirection" value="' + esc(relKind) + '">' +
+        '<input type="hidden" name="insertTargetId" value="' + esc(relTarget.id) + '">' +
+        anchorField +
+        input(t('fullName'), 'name', '', { max: 120, required: true }) +
+        genderPills(genderValue) +
+        '<div class="form-pair">' + input(t('birthDate'), 'birth', '', { type: 'date' }) +
+        input(t('deathDate'), 'death', '', { type: 'date' }) + '</div>';
+      modal('Insert generation', modeTabsMarkup + sourceTabs + form('save-member', '', insertCreateBody, 'Insert member'), { focus: 'input[name="name"]' });
+      return;
+    }
+  } else {
+    activeRelPreset = null;
+  }
   const cap = isDraft() ? DRAFT_MEMBER_LIMIT : memberCap();
-  const used = isDraft() ? state.tree.members.length : (state.user.memberCount ?? state.tree.members.length);
+  const used = isDraft() ? membersList.length : (state.user.memberCount ?? membersList.length);
   const planLabel = isDraft() ? t('draftWs') : state.user.plan === 'pack' ? 'Heritage Pack' : 'Free plan';
   const usageNote = !current && cap !== Infinity
     ? '<div class="member-usage-pill' + (used >= cap ? ' at-limit' : '') + '"><span><strong>' + used + ' / ' + cap + '</strong> members used · ' + planLabel + '</span>' +
       (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'outline') : (used >= cap ? act('plans', 'Upgrade', 'crown', 'outline') : '')) + '</div>'
     : '';
   const photoCap = state.user ? (state.user.plan === 'premium' ? Infinity : state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) : 0;
-  const membersWithPhoto = (state.tree?.members || []).filter(m => m.photos?.length && m.id !== id).length;
+  const membersWithPhoto = membersList.filter(m => m.photos?.length && m.id !== id).length;
   const existingPhoto = current?.photos?.[0];
   const photoHint = isDraft()
     ? 'Sign in to upload & save family profile photos'
@@ -2168,13 +2558,22 @@ function memberForm(id, preset = {}) {
   const photoPicker = isDraft()
     ? signInGate(photoPickerMarkup, 'Profile photos', 'Sign in to add & save family photos.', { compact: true, action: 'draft-photo-gate', btnLabel: t('signIn') })
     : photoPickerMarkup;
+  const initParentId = current ? (current.parentId || '') : (preset.parentId || '');
+  const initOtherParentId = current ? (current.otherParentId || '') : (preset.otherParentId || '');
+  const initSpouseId = current ? (current.spouseId || '') : (preset.spouseId || '');
+  const preselectedChildren = current
+    ? membersList.filter(m => m.parentId === id || m.otherParentId === id).map(m => m.id)
+    : [...new Set([...(preset.linkChildId ? [preset.linkChildId] : []), ...(preset.childIds || [])])];
+  const excludedChildren = new Set([initParentId, initOtherParentId, initSpouseId].filter(Boolean));
+  const childrenPicker = childPickerMarkup(id, membersList, preselectedChildren, excludedChildren);
   const relPair1 = '<div class="form-pair"><label>' + t('gender') + uiSelect('gender', genderItems, genderValue) + '</label>' +
-    '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), current ? (current.spouseId || '') : (preset.spouseId || '')) + '</label></div>';
-  const relPair2 = '<div class="form-pair"><label>' + t('parentInTree') + uiSelect('parentId', memberItems(t('noParent')), current ? (current.parentId || '') : (preset.parentId || '')) + '</label>' +
-    '<label>' + t('secondParent') + uiSelect('otherParentId', memberItems(t('noSecondParent')), current ? (current.otherParentId || '') : (preset.otherParentId || '')) + '</label></div>';
+    '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), initSpouseId) + '</label></div>';
+  const relPair2 = '<div class="form-pair"><label>' + t('parentInTree') + uiSelect('parentId', memberItems(t('noParent')), initParentId) + '</label>' +
+    '<label>' + t('secondParent') + uiSelect('otherParentId', memberItems(t('noSecondParent')), initOtherParentId) + '</label></div>';
   const extraFields = '<div class="form-pair">' + input(t('birthDate'), 'birth', current?.birth, { type: 'date' }) +
     input(t('deathDate'), 'death', current?.death, { type: 'date' }) + '</div>' +
-    (isDraft() && !current ? '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), preset.spouseId || '') + '</label>' + relPair2 : relPair1 + relPair2) +
+    (isDraft() && !current ? '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), initSpouseId) + '</label>' + relPair2 : relPair1 + relPair2) +
+    childrenPicker +
     '<div class="form-pair">' + input(t('anniversaryLabel'), 'anniversary', current?.anniversary, { type: 'date' }) +
     input(t('nakshatraLabel'), 'nakshatra', current?.nakshatra, { max: 60, placeholder: 'e.g. Rohini / രോഹിണി' }) + '</div>' +
     '<div class="form-pair">' + input(t('houseNameLabel'), 'houseName', current?.houseName, { max: 120 }) +
@@ -2184,15 +2583,17 @@ function memberForm(id, preset = {}) {
     '<label>' + t('notesLabel') + '<textarea name="note" maxlength="3000" rows="3">' + esc(current?.note) + '</textarea></label>';
   const bodyFields = (isDraft() && !current)
     ? (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
+      coParentSpouseBox +
       input(t('fullName'), 'name', '', { max: 120, required: true }) +
       genderPills(genderValue) +
       photoPicker +
-      '<details class="more-fields"><summary>More details (dates, links &amp; notes)</summary><div class="more-fields-body">' + extraFields + '</div></details>'
+      '<details class="more-fields"' + (preselectedChildren.length ? ' open' : '') + '><summary>More details (dates, links &amp; notes)</summary><div class="more-fields-body">' + extraFields + '</div></details>'
     : (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
+      coParentSpouseBox +
       photoPicker +
       input(t('fullName'), 'name', current?.name, { max: 120, required: true }) +
       extraFields;
-  modal(current ? t('editMember') : (preset.title || t('addNewMember')), usageNote + form('save-member', id, bodyFields,
+  modal(current ? t('editMember') : (preset.title || t('addNewMember')), modeTabsMarkup + usageNote + form('save-member', id, bodyFields,
     current ? t('saveChanges') : t('addMember')), { focus: 'input[name="name"]' });
 }
 function memberDialog(id) {
@@ -3158,13 +3559,15 @@ function shareTreeModal() {
       : '<div class="form-actions">' + act('generate-share', 'Create read-only link', 'share', 'primary') + '</div>') + '</div>');
 }
 function reveal(id) {
-  const members = memberMap();
-  let member = members.get(id);
-  while (member) {
-    const parentId = member.parentId || member.otherParentId;
+  const data = forest();
+  let curId = id;
+  const visited = new Set();
+  while (curId && !visited.has(curId)) {
+    visited.add(curId);
+    const parentId = data.primaryParent.get(curId);
     if (!parentId) break;
     state.open.add(parentId);
-    member = members.get(parentId);
+    curId = parentId;
   }
   dialog.close();
   state.view = 'tree';
@@ -3554,6 +3957,15 @@ const actions = {
   'add-spouse'(button) { actions['quick-relative'](button, 'spouse'); },
   'add-child'(button) { actions['quick-relative'](button, 'child'); },
   'add-sibling'(button) { actions['quick-relative'](button, 'sibling'); },
+  'rel-mode'(button) {
+    if (!activeRelPreset) return;
+    memberForm('', { ...activeRelPreset, mode: button.dataset.mode || 'create' });
+  },
+  'insert-source'(button) {
+    if (!activeRelPreset) return;
+    const insertAnchorId = dialog.querySelector('[name="insertAnchorId"]')?.value || activeRelPreset.insertAnchorId;
+    memberForm('', { ...activeRelPreset, mode: 'insert', insertSource: button.dataset.source || 'new', insertAnchorId });
+  },
   'quick-relative'(button, forcedKind) {
     const id = button.dataset.id;
     const member = memberMap().get(id);
@@ -3562,15 +3974,12 @@ const actions = {
     if (isDraft() && (state.tree?.members?.length || 0) >= DRAFT_MEMBER_LIMIT) {
       return showDraftLimitGate();
     }
-    if (kind === 'parent' && member.parentId && member.otherParentId) {
-      toast('This member already has two parents.');
-      return;
-    }
+    const hasTwoParents = Boolean(member.parentId && member.otherParentId);
     const presets = {
-      child: { parentId: id, otherParentId: member.spouseId || '', gender: '', title: 'Add child of ' + member.name },
-      spouse: { spouseId: id, gender: member.gender === 'male' ? 'female' : member.gender === 'female' ? 'male' : '', title: 'Add spouse / partner of ' + member.name },
-      parent: { linkChildId: id, gender: '', title: 'Add parent of ' + member.name },
-      sibling: { parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: '', title: 'Add sibling of ' + member.name }
+      child: { relKind: 'child', relTargetId: id, parentId: id, otherParentId: member.spouseId || '', gender: '', title: 'Add child of ' + member.name },
+      spouse: { relKind: 'spouse', relTargetId: id, spouseId: id, gender: member.gender === 'male' ? 'female' : member.gender === 'female' ? 'male' : '', title: 'Add spouse / partner of ' + member.name },
+      parent: { relKind: 'parent', relTargetId: id, linkChildId: id, mode: hasTwoParents ? 'insert' : 'create', gender: '', title: hasTwoParents ? 'Insert parent above ' + member.name : 'Add parent of ' + member.name },
+      sibling: { relKind: 'sibling', relTargetId: id, parentId: member.parentId || '', otherParentId: member.otherParentId || '', gender: '', title: 'Add sibling of ' + member.name }
     };
     memberForm('', presets[kind] || presets.child);
   },
@@ -3927,7 +4336,106 @@ async function submit(type, id, input, message) {
     if (!id) memberForm('');
     return;
   }
+  if (type === 'link-relative') {
+    const kind = String(input.kind || '');
+    const anchorId = id;
+    const targetId = String(input.targetId || '');
+    const linkSpouseWithParentId = String(input.linkSpouseWithParentId || '') || null;
+    let replaceParentId = null;
+    let insertAnchorMemberId = anchorId;
+    let insertMiddleId = targetId;
+    if (kind === 'insert-between') {
+      const dir = String(input.insertDirection || 'parent');
+      const selectedAnchor = String(input.insertAnchorId || '');
+      if (dir === 'parent') {
+        replaceParentId = selectedAnchor;
+        insertAnchorMemberId = anchorId;
+      } else {
+        replaceParentId = anchorId;
+        insertAnchorMemberId = selectedAnchor;
+      }
+    }
+    if (isDraft()) {
+      const draft = loadDraft();
+      const byId = new Map(draft.members.map(m => [m.id, m]));
+      const anchor = byId.get(anchorId);
+      const target = byId.get(targetId);
+      if (!anchor || !target || anchorId === targetId) throw new Error('Choose two different members.');
+      if (kind === 'parent') {
+        if (ancestorsOfMap(byId, targetId).has(anchorId)) throw new Error('This change would create a circular relationship.');
+        if (anchor.spouseId === targetId) throw new Error('Spouse cannot also be listed as a parent.');
+        draftAttachParent(anchor, targetId);
+        if (linkSpouseWithParentId) draftMaybeLinkCoParent(draft.members, targetId, linkSpouseWithParentId);
+        state.open.add(targetId);
+      } else if (kind === 'child') {
+        if (ancestorsOfMap(byId, anchorId).has(targetId)) throw new Error('This change would create a circular relationship.');
+        if (target.spouseId === anchorId) throw new Error('Spouse cannot also be listed as a child.');
+        draftAttachParent(target, anchorId);
+        state.open.add(anchorId);
+      } else if (kind === 'spouse') {
+        if (anchor.parentId === targetId || anchor.otherParentId === targetId || target.parentId === anchorId || target.otherParentId === anchorId) {
+          throw new Error('A parent and child cannot be linked as spouses.');
+        }
+        draftSyncSpouse(draft.members, anchorId, targetId);
+      } else if (kind === 'sibling') {
+        const aParents = [anchor.parentId, anchor.otherParentId].filter(Boolean);
+        const tParents = [target.parentId, target.otherParentId].filter(Boolean);
+        if (!aParents.some(p => tParents.includes(p))) {
+          if (aParents.length && !tParents.length) {
+            if (ancestorsOfMap(byId, aParents[0]).has(targetId)) throw new Error('This change would create a circular relationship.');
+            target.parentId = anchor.parentId;
+            target.otherParentId = anchor.otherParentId;
+          } else if (tParents.length && !aParents.length) {
+            if (ancestorsOfMap(byId, tParents[0]).has(anchorId)) throw new Error('This change would create a circular relationship.');
+            anchor.parentId = target.parentId;
+            anchor.otherParentId = target.otherParentId;
+          } else if (!aParents.length && !tParents.length) {
+            throw new Error('Add a parent to either member first so they can share a parent branch.');
+          } else {
+            throw new Error('Both members already have different parents listed. Edit their profiles to adjust parents.');
+          }
+        }
+      } else if (kind === 'insert-between') {
+        draftInsertBetween(draft.members, insertMiddleId, replaceParentId, insertAnchorMemberId);
+        state.open.add(replaceParentId);
+        state.open.add(insertMiddleId);
+      }
+      saveDraft(draft);
+      state.tree = loadDraft();
+      dialog.close();
+      reveal(kind === 'insert-between' ? insertMiddleId : targetId);
+      toast('Relationship linked.');
+      return;
+    }
+    await api('/api/trees/' + state.tree.id + '/relations', 'POST', {
+      kind,
+      memberId: kind === 'insert-between' ? insertAnchorMemberId : anchorId,
+      targetId,
+      replaceParentId,
+      linkSpouseWithParentId
+    });
+    if (kind === 'parent') state.open.add(targetId);
+    else if (kind === 'child') state.open.add(anchorId);
+    else if (kind === 'insert-between') {
+      if (replaceParentId) state.open.add(replaceParentId);
+      state.open.add(targetId);
+    }
+    dialog.close();
+    await loadTree(state.tree.id);
+    reveal(kind === 'insert-between' ? targetId : (kind === 'parent' ? targetId : anchorId));
+    toast('Relationship linked.');
+    return;
+  }
   if (type === 'save-member') {
+    const insertDirection = String(input.insertDirection || '');
+    const insertTargetId = String(input.insertTargetId || '');
+    const insertAnchorId = String(input.insertAnchorId || '');
+    const insertBetween = insertDirection && insertTargetId && insertAnchorId
+      ? (insertDirection === 'parent' ? { parentId: insertAnchorId, childId: insertTargetId } : { parentId: insertTargetId, childId: insertAnchorId })
+      : null;
+    const rawChildIds = Array.isArray(input.childIds) ? input.childIds : [];
+    const hasChildIdsField = Boolean(input.hasChildIdsField);
+    const linkSpouseWithParentId = String(input.linkSpouseWithParentId || '') || '';
     if (isDraft()) {
       const draft = loadDraft();
       if (!id && draft.members.length >= DRAFT_MEMBER_LIMIT) {
@@ -3940,7 +4448,7 @@ async function submit(type, id, input, message) {
       const birth = String(input.birth || '').trim();
       const death = String(input.death || '').trim();
       if (birth && death && birth > death) throw new Error('The death date must come after the birth date.');
-      let parentId = input.parentId || null;
+      let parentId = input.parentId || (insertBetween ? insertBetween.parentId : null) || null;
       let otherParentId = input.otherParentId || null;
       const spouseId = input.spouseId || null;
       if (otherParentId && !parentId) { parentId = otherParentId; otherParentId = null; }
@@ -3991,29 +4499,37 @@ async function submit(type, id, input, message) {
         draft.members.push(nextMember);
       }
       draftSyncSpouse(draft.members, savedId, spouseId);
-      if (input.linkChildId) {
-        const child = draft.members.find(m => m.id === input.linkChildId);
-        if (!child) throw new Error('Choose a child from this tree.');
-        if (!child.parentId) child.parentId = savedId;
-        else if (!child.otherParentId && child.parentId !== savedId) child.otherParentId = savedId;
-        else throw new Error('This member already has two parents.');
+      if (linkSpouseWithParentId && !spouseId) draftMaybeLinkCoParent(draft.members, savedId, linkSpouseWithParentId);
+      if (insertBetween) draftInsertBetween(draft.members, savedId, insertBetween.parentId, insertBetween.childId);
+      const combinedChildren = [...new Set([...(input.linkChildId ? [input.linkChildId] : []), ...rawChildIds])]
+        .filter(cid => cid && cid !== insertBetween?.childId);
+      if (id ? hasChildIdsField : combinedChildren.length) {
+        draftSyncChildren(draft.members, savedId, combinedChildren, [parentId, otherParentId, spouseId].filter(Boolean), Boolean(id));
       }
       saveDraft(draft);
       state.tree = loadDraft();
       if (parentId) state.open.add(parentId);
       if (otherParentId) state.open.add(otherParentId);
-      if (input.linkChildId) state.open.add(savedId);
+      if (insertBetween) { state.open.add(insertBetween.parentId); state.open.add(savedId); }
+      if (input.linkChildId || combinedChildren.length) state.open.add(savedId);
       dialog.close();
       reveal(savedId);
       toast(id ? 'Member updated.' : draft.members.length === 1 ? 'Added! Tap their card to add parents, spouse, or children.' : 'Member added.');
       return;
     }
     const treeId = state.tree.id;
-    const { photo, ...memberInput } = input;
+    const { photo, hasChildIdsField: _omitFlag, insertDirection: _d, insertTargetId: _t, insertAnchorId: _a, ...memberInput } = input;
     if (memberInput.otherParentId && !memberInput.parentId) {
       memberInput.parentId = memberInput.otherParentId;
       memberInput.otherParentId = '';
     }
+    if (insertBetween) {
+      memberInput.insertBetween = insertBetween;
+      if (!memberInput.parentId) memberInput.parentId = insertBetween.parentId;
+    }
+    if (id && !hasChildIdsField) delete memberInput.childIds;
+    else memberInput.childIds = rawChildIds;
+    if (!linkSpouseWithParentId) delete memberInput.linkSpouseWithParentId;
     const photoFile = photo instanceof File && photo.size > 0 ? photo : null;
     const result = await api(id ? '/api/members/' + id : '/api/trees/' + treeId + '/members', id ? 'PATCH' : 'POST', memberInput);
     const savedId = id || result.id;
@@ -4029,6 +4545,8 @@ async function submit(type, id, input, message) {
         await api('/api/members/' + savedId + '/photos', 'POST', await jpeg(photoFile));
       }
     }
+    if (insertBetween) { state.open.add(insertBetween.parentId); state.open.add(savedId); }
+    if (input.linkChildId || rawChildIds.length) state.open.add(savedId);
     dialog.close();
     await loadTree(treeId);
     reveal(savedId);
@@ -4166,6 +4684,10 @@ document.addEventListener('submit', async event => {
   const formData = new FormData(formElement);
   const inputData = Object.fromEntries(formData);
   if (type === 'upload') inputData.photos = formData.getAll('photos');
+  if (type === 'save-member') {
+    inputData.childIds = formData.getAll('childIds').filter(Boolean);
+    inputData.hasChildIdsField = Boolean(formElement.querySelector('[data-child-picker]'));
+  }
   const button = formElement.querySelector('[type="submit"]');
   const message = formElement.querySelector('.form-message');
   if (button.disabled) return;
@@ -4286,33 +4808,175 @@ function closeSelects(except = null) {
     if (menu) menu.hidden = true;
   });
 }
-const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-function renderCalendar(wrap, year, month) {
+const DATE_WHEEL_MIN_YEAR = 1800;
+const DATE_WHEEL_MAX_YEAR = 2100;
+const DATE_WHEEL_ITEM_H = 38;
+const shortMonthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let dateWheelUid = 0;
+function daysInUtcMonth(year, month) {
+  return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+}
+function buildIsoDate(year, month, day) {
+  return String(year).padStart(4, '0') + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+function setUiDateInput(wrap, iso) {
   const hidden = wrap.querySelector('input[type="hidden"]');
-  const selected = hidden.value;
-  const now = new Date();
-  const todayIso = now.toISOString().slice(0, 10);
-  const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const menu = wrap.querySelector('.ui-date-menu');
-  wrap.dataset.year = String(year);
-  wrap.dataset.month = String(month);
-  let cells = '<span></span>'.repeat(firstDay);
-  for (let d = 1; d <= daysInMonth; d++) {
-    const iso = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-    const cls = (iso === selected ? ' selected' : '') + (iso === todayIso ? ' today' : '');
-    cells += '<button type="button" class="ui-date-day' + cls + '" data-date="' + iso + '">' + d + '</button>';
+  const trig = wrap.querySelector('.ui-date-trigger');
+  if (hidden) hidden.value = iso;
+  if (trig) {
+    trig.classList.toggle('empty-val', !iso);
+    const span = trig.querySelector('span');
+    if (span) span.textContent = iso ? formatDate(iso) : t('selectDate');
   }
-  menu.innerHTML = '<div class="ui-date-head">' +
-    '<button type="button" class="ui-date-nav" data-cal="prev" aria-label="Previous month">' + icon('chevron', 14) + '</button>' +
-    '<div class="ui-date-ym"><span>' + monthNames[month] + '</span>' +
-    '<input type="number" class="ui-date-year" value="' + year + '" min="1000" max="2100" aria-label="Year"></div>' +
-    '<button type="button" class="ui-date-nav" data-cal="next" aria-label="Next month">' + icon('chevron', 14) + '</button></div>' +
-    '<div class="ui-date-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>' +
-    '<div class="ui-date-grid">' + cells + '</div>' +
-    '<div class="ui-date-foot"><button type="button" data-cal="today">' + t('today') + '</button><button type="button" data-cal="clear">' + t('clear') + '</button></div>';
-  const prevBtn = menu.querySelector('[data-cal="prev"] svg');
-  if (prevBtn) prevBtn.style.transform = 'rotate(180deg)';
+}
+function getWheelItemHeight(col) {
+  return col?.querySelector('.ui-date-opt')?.offsetHeight || DATE_WHEEL_ITEM_H;
+}
+function scrollWheelTo(col, idx, smooth = true) {
+  if (!col) return;
+  const top = Math.max(0, idx) * getWheelItemHeight(col);
+  if (typeof col.scrollTo === 'function') {
+    col.scrollTo({ top, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
+  } else {
+    col.scrollTop = top;
+  }
+}
+function buildDayOptionsMarkup(maxDays, activeDay, uid) {
+  let html = '';
+  for (let d = 1; d <= maxDays; d++) {
+    const sel = d === activeDay;
+    html += '<button type="button" class="ui-date-opt' + (sel ? ' active' : '') + '" id="' + uid + '-d-' + d +
+      '" role="option" tabindex="-1" data-val="' + d + '" aria-selected="' + sel + '">' + String(d).padStart(2, '0') + '</button>';
+  }
+  return html;
+}
+function updateWheelColumnActive(col, activeVal) {
+  if (!col) return;
+  let activeId = '';
+  col.querySelectorAll('.ui-date-opt').forEach(opt => {
+    const isSel = Number(opt.dataset.val) === activeVal;
+    opt.classList.toggle('active', isSel);
+    opt.setAttribute('aria-selected', String(isSel));
+    if (isSel) activeId = opt.id;
+  });
+  if (activeId) col.setAttribute('aria-activedescendant', activeId);
+}
+function syncDateWheelState(wrap, commit = true) {
+  const y = Math.min(DATE_WHEEL_MAX_YEAR, Math.max(DATE_WHEEL_MIN_YEAR, Number(wrap.dataset.year) || DATE_WHEEL_MIN_YEAR));
+  const m = Math.min(11, Math.max(0, Number(wrap.dataset.month) || 0));
+  const maxD = daysInUtcMonth(y, m);
+  const prefDay = Math.min(31, Math.max(1, Number(wrap.dataset.prefDay || wrap.dataset.day) || 1));
+  const d = Math.min(prefDay, maxD);
+  wrap.dataset.year = String(y);
+  wrap.dataset.month = String(m);
+  wrap.dataset.day = String(d);
+  const menu = wrap.querySelector('.ui-date-menu');
+  const yearCol = menu?.querySelector('[data-wheel="year"]');
+  const monthCol = menu?.querySelector('[data-wheel="month"]');
+  const dayCol = menu?.querySelector('[data-wheel="day"]');
+  if (dayCol) {
+    const currentDayOpts = dayCol.querySelectorAll('.ui-date-opt').length;
+    if (currentDayOpts !== maxD) {
+      const uid = wrap.dataset.uid || 'dw';
+      wrap._dayLock = true;
+      dayCol.innerHTML = buildDayOptionsMarkup(maxD, d, uid);
+      dayCol.scrollTop = (d - 1) * getWheelItemHeight(dayCol);
+      requestAnimationFrame(() => { wrap._dayLock = false; });
+    }
+  }
+  updateWheelColumnActive(yearCol, y);
+  updateWheelColumnActive(monthCol, m);
+  updateWheelColumnActive(dayCol, d);
+  const iso = buildIsoDate(y, m, d);
+  const preview = menu?.querySelector('.ui-date-preview');
+  if (preview) preview.textContent = formatDate(iso);
+  const yearJump = menu?.querySelector('.ui-date-year-jump');
+  if (yearJump && document.activeElement !== yearJump) yearJump.value = String(y);
+  if (commit) {
+    wrap.dataset.dirty = '1';
+    setUiDateInput(wrap, iso);
+  }
+}
+function attachWheelScroll(wrap, col) {
+  if (!col) return;
+  col.addEventListener('scroll', () => {
+    if (wrap._wheelInit) return;
+    const wheel = col.dataset.wheel;
+    if (wheel === 'day' && wrap._dayLock) return;
+    const opts = col.querySelectorAll('.ui-date-opt');
+    if (!opts.length) return;
+    const itemH = getWheelItemHeight(col);
+    const idx = Math.min(opts.length - 1, Math.max(0, Math.round(col.scrollTop / itemH)));
+    const val = Number(opts[idx].dataset.val);
+    if (wheel === 'year') {
+      if (Number(wrap.dataset.year) === val) return;
+      wrap.dataset.year = String(val);
+    } else if (wheel === 'month') {
+      if (Number(wrap.dataset.month) === val) return;
+      wrap.dataset.month = String(val);
+    } else if (wheel === 'day') {
+      if (Number(wrap.dataset.day) === val && Number(wrap.dataset.prefDay) === val) return;
+      wrap.dataset.prefDay = String(val);
+      wrap.dataset.day = String(val);
+    }
+    syncDateWheelState(wrap, true);
+  }, { passive: true });
+}
+function renderCalendar(wrap, year, month, day = 1, hasValue = false) {
+  const y = Math.min(DATE_WHEEL_MAX_YEAR, Math.max(DATE_WHEEL_MIN_YEAR, Number(year) || new Date().getUTCFullYear()));
+  const m = Math.min(11, Math.max(0, Number(month) || 0));
+  const maxD = daysInUtcMonth(y, m);
+  const d = Math.min(maxD, Math.max(1, Number(day) || 1));
+  const uid = wrap.dataset.uid || ('dw' + (++dateWheelUid));
+  wrap.dataset.uid = uid;
+  wrap.dataset.year = String(y);
+  wrap.dataset.month = String(m);
+  wrap.dataset.day = String(d);
+  wrap.dataset.prefDay = String(d);
+  wrap.dataset.dirty = hasValue ? '1' : '';
+  const menu = wrap.querySelector('.ui-date-menu');
+  let yearOpts = '';
+  for (let yr = DATE_WHEEL_MIN_YEAR; yr <= DATE_WHEEL_MAX_YEAR; yr++) {
+    const sel = yr === y;
+    yearOpts += '<button type="button" class="ui-date-opt' + (sel ? ' active' : '') + '" id="' + uid + '-y-' + yr +
+      '" role="option" tabindex="-1" data-val="' + yr + '" aria-selected="' + sel + '">' + yr + '</button>';
+  }
+  const monthOpts = shortMonthNames.map((label, idx) => {
+    const sel = idx === m;
+    return '<button type="button" class="ui-date-opt' + (sel ? ' active' : '') + '" id="' + uid + '-m-' + idx +
+      '" role="option" tabindex="-1" data-val="' + idx + '" aria-selected="' + sel + '">' + label + '</button>';
+  }).join('');
+  const dayOpts = buildDayOptionsMarkup(maxD, d, uid);
+  const iso = buildIsoDate(y, m, d);
+  menu.innerHTML =
+    '<div class="ui-date-head">' +
+      '<span class="ui-date-preview">' + esc(formatDate(iso)) + '</span>' +
+      '<label class="ui-date-jump-wrap"><span>' + esc(t('yearLabel')) + '</span>' +
+      '<input type="number" class="ui-date-year-jump" value="' + y + '" min="' + DATE_WHEEL_MIN_YEAR + '" max="' + DATE_WHEEL_MAX_YEAR + '" inputmode="numeric" aria-label="' + esc(t('yearLabel')) + '"></label>' +
+    '</div>' +
+    '<div class="ui-date-col-labels" aria-hidden="true"><span>' + esc(t('yearLabel')) + '</span><span>' + esc(t('monthLabel')) + '</span><span>' + esc(t('dayLabel')) + '</span></div>' +
+    '<div class="ui-date-wheels">' +
+      '<div class="ui-date-highlight" aria-hidden="true"></div>' +
+      '<div class="ui-date-col" data-wheel="year" role="listbox" tabindex="0" aria-label="' + esc(t('yearLabel')) + '" aria-activedescendant="' + uid + '-y-' + y + '">' + yearOpts + '</div>' +
+      '<div class="ui-date-col" data-wheel="month" role="listbox" tabindex="0" aria-label="' + esc(t('monthLabel')) + '" aria-activedescendant="' + uid + '-m-' + m + '">' + monthOpts + '</div>' +
+      '<div class="ui-date-col" data-wheel="day" role="listbox" tabindex="0" aria-label="' + esc(t('dayLabel')) + '" aria-activedescendant="' + uid + '-d-' + d + '">' + dayOpts + '</div>' +
+    '</div>' +
+    '<div class="ui-date-foot">' +
+      '<button type="button" data-cal="today">' + esc(t('today')) + '</button>' +
+      '<button type="button" data-cal="clear">' + esc(t('clear')) + '</button>' +
+      '<button type="button" class="ui-date-done" data-cal="done">' + esc(t('dateDone')) + '</button>' +
+    '</div>';
+  const yearCol = menu.querySelector('[data-wheel="year"]');
+  const monthCol = menu.querySelector('[data-wheel="month"]');
+  const dayCol = menu.querySelector('[data-wheel="day"]');
+  wrap._wheelInit = true;
+  scrollWheelTo(yearCol, y - DATE_WHEEL_MIN_YEAR, false);
+  scrollWheelTo(monthCol, m, false);
+  scrollWheelTo(dayCol, d - 1, false);
+  attachWheelScroll(wrap, yearCol);
+  attachWheelScroll(wrap, monthCol);
+  attachWheelScroll(wrap, dayCol);
+  requestAnimationFrame(() => requestAnimationFrame(() => { wrap._wheelInit = false; }));
 }
 document.addEventListener('click', event => {
   const trigger = event.target.closest('.ui-select-trigger');
@@ -4356,6 +5020,11 @@ document.addEventListener('click', event => {
     }
     return;
   }
+  const fieldLbl = event.target.closest('.ui-field-label');
+  if (fieldLbl) {
+    fieldLbl.closest('.ui-field')?.querySelector('.ui-date-trigger')?.click();
+    return;
+  }
   const dateTrigger = event.target.closest('.ui-date-trigger');
   if (dateTrigger) {
     const wrap = dateTrigger.closest('.ui-date');
@@ -4366,9 +5035,13 @@ document.addEventListener('click', event => {
     dateTrigger.setAttribute('aria-expanded', String(willOpen));
     menu.hidden = !willOpen;
     if (willOpen) {
+      const rect = dateTrigger.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      menu.classList.toggle('flip-up', window.innerWidth > 760 && spaceBelow < 320 && rect.top > spaceBelow);
       const val = wrap.querySelector('input[type="hidden"]').value;
       const base = val ? new Date(val + 'T00:00:00Z') : new Date();
-      renderCalendar(wrap, base.getUTCFullYear(), base.getUTCMonth());
+      renderCalendar(wrap, base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), Boolean(val));
+      menu.querySelector('[data-wheel="year"]')?.focus({ preventScroll: true });
       if (window.gsap && !reducedMotion()) {
         window.gsap.fromTo(menu, { opacity: 0, y: -6, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power2.out', clearProps: 'transform,opacity' });
       }
@@ -4379,33 +5052,38 @@ document.addEventListener('click', event => {
   if (calBtn) {
     const wrap = calBtn.closest('.ui-date');
     const act = calBtn.dataset.cal;
-    let y = Number(wrap.dataset.year);
-    let m = Number(wrap.dataset.month);
-    if (act === 'prev') { m--; if (m < 0) { m = 11; y--; } renderCalendar(wrap, y, m); }
-    else if (act === 'next') { m++; if (m > 11) { m = 0; y++; } renderCalendar(wrap, y, m); }
-    else if (act === 'today' || act === 'clear') {
+    const trig = wrap.querySelector('.ui-date-trigger');
+    if (act === 'today' || act === 'clear') {
       const iso = act === 'today' ? new Date().toISOString().slice(0, 10) : '';
-      wrap.querySelector('input[type="hidden"]').value = iso;
-      const trig = wrap.querySelector('.ui-date-trigger');
-      trig.classList.toggle('empty-val', !iso);
-      trig.querySelector('span').textContent = iso ? formatDate(iso) : t('selectDate');
-      closeSelects();
+      setUiDateInput(wrap, iso);
+    } else if (act === 'done') {
+      syncDateWheelState(wrap, true);
     }
+    closeSelects();
+    trig?.focus({ preventScroll: true });
     return;
   }
-  const dayBtn = event.target.closest('.ui-date-day');
-  if (dayBtn) {
-    const wrap = dayBtn.closest('.ui-date');
-    const iso = dayBtn.dataset.date;
-    wrap.querySelector('input[type="hidden"]').value = iso;
-    const trig = wrap.querySelector('.ui-date-trigger');
-    trig.classList.remove('empty-val');
-    trig.querySelector('span').textContent = formatDate(iso);
-    closeSelects();
-    if (wrap.closest('[data-lang-picker]')) {
-      setLang(hidden.value);
-      showSettings();
+  const wheelOpt = event.target.closest('.ui-date-opt');
+  if (wheelOpt) {
+    const wrap = wheelOpt.closest('.ui-date');
+    const col = wheelOpt.closest('.ui-date-col');
+    const wheel = col?.dataset.wheel;
+    const opts = [...(col?.querySelectorAll('.ui-date-opt') || [])];
+    const idx = opts.indexOf(wheelOpt);
+    if (idx < 0) return;
+    if (wheel === 'year' && wheelOpt.classList.contains('active')) {
+      const yearJump = wrap.querySelector('.ui-date-year-jump');
+      yearJump?.focus();
+      yearJump?.select?.();
+      return;
     }
+    const val = Number(wheelOpt.dataset.val);
+    if (wheel === 'year') wrap.dataset.year = String(val);
+    else if (wheel === 'month') wrap.dataset.month = String(val);
+    else if (wheel === 'day') { wrap.dataset.prefDay = String(val); wrap.dataset.day = String(val); }
+    scrollWheelTo(col, idx, true);
+    syncDateWheelState(wrap, true);
+    col?.focus({ preventScroll: true });
     return;
   }
   if (!event.target.closest('.ui-select') && !event.target.closest('.ui-date')) closeSelects();
@@ -4419,15 +5097,22 @@ document.addEventListener('click', event => {
   }
 });
 document.addEventListener('input', event => {
-  if (event.target.classList?.contains('ui-date-year')) {
-    const y = Number(event.target.value);
-    if (Number.isInteger(y) && y >= 1000 && y <= 2100) {
+  if (event.target.classList?.contains('ui-date-year-jump')) {
+    const raw = String(event.target.value || '').trim();
+    const y = Number(raw);
+    if (raw.length === 4 && Number.isInteger(y) && y >= DATE_WHEEL_MIN_YEAR && y <= DATE_WHEEL_MAX_YEAR) {
       const wrap = event.target.closest('.ui-date');
-      renderCalendar(wrap, y, Number(wrap.dataset.month));
-      const nextYearInput = wrap.querySelector('.ui-date-year');
-      nextYearInput?.focus();
-      nextYearInput?.setSelectionRange?.(4, 4);
+      wrap.dataset.year = String(y);
+      scrollWheelTo(wrap.querySelector('[data-wheel="year"]'), y - DATE_WHEEL_MIN_YEAR, true);
+      syncDateWheelState(wrap, true);
     }
+    return;
+  }
+  if (event.target.classList?.contains('children-search')) {
+    const query = event.target.value.trim().toLowerCase();
+    event.target.closest('.children-picker-wrap')?.querySelectorAll('.child-check-row').forEach(row => {
+      row.hidden = query ? !row.textContent.toLowerCase().includes(query) : false;
+    });
     return;
   }
   if (!event.target.classList?.contains('ui-select-search')) return;
@@ -4437,9 +5122,80 @@ document.addEventListener('input', event => {
   });
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeSelects();
+  if (event.key === 'Escape') {
+    const openTrigger = document.querySelector('.ui-select.open .ui-select-trigger, .ui-date.open .ui-date-trigger');
+    if (openTrigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSelects();
+      openTrigger.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (event.target.classList?.contains('ui-date-year-jump') && event.key === 'Enter') {
+    event.preventDefault();
+    const wrap = event.target.closest('.ui-date');
+    const y = Math.min(DATE_WHEEL_MAX_YEAR, Math.max(DATE_WHEEL_MIN_YEAR, Number(event.target.value) || Number(wrap.dataset.year)));
+    event.target.value = String(y);
+    wrap.dataset.year = String(y);
+    scrollWheelTo(wrap.querySelector('[data-wheel="year"]'), y - DATE_WHEEL_MIN_YEAR, true);
+    syncDateWheelState(wrap, true);
+    wrap.querySelector('[data-wheel="month"]')?.focus({ preventScroll: true });
+    return;
+  }
+  const col = event.target.closest?.('.ui-date-col');
+  if (!col) return;
+  const wrap = col.closest('.ui-date');
+  const wheel = col.dataset.wheel;
+  const opts = [...col.querySelectorAll('.ui-date-opt')];
+  if (!opts.length) return;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    syncDateWheelState(wrap, true);
+    const trig = wrap.querySelector('.ui-date-trigger');
+    closeSelects();
+    trig?.focus({ preventScroll: true });
+    return;
+  }
+  if (wheel === 'year' && /^[0-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    const yearJump = wrap.querySelector('.ui-date-year-jump');
+    if (yearJump) {
+      yearJump.value = event.key;
+      yearJump.focus();
+    }
+    return;
+  }
+  const currentVal = wheel === 'year' ? Number(wrap.dataset.year) : wheel === 'month' ? Number(wrap.dataset.month) : Number(wrap.dataset.day);
+  let curIdx = opts.findIndex(o => Number(o.dataset.val) === currentVal);
+  if (curIdx < 0) curIdx = 0;
+  let nextIdx = null;
+  const pageJump = wheel === 'year' ? 10 : wheel === 'month' ? 3 : 7;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowRight') nextIdx = Math.min(opts.length - 1, curIdx + 1);
+  else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') nextIdx = Math.max(0, curIdx - 1);
+  else if (event.key === 'PageDown') nextIdx = Math.min(opts.length - 1, curIdx + pageJump);
+  else if (event.key === 'PageUp') nextIdx = Math.max(0, curIdx - pageJump);
+  else if (event.key === 'Home') nextIdx = 0;
+  else if (event.key === 'End') nextIdx = opts.length - 1;
+  if (nextIdx === null) return;
+  event.preventDefault();
+  const nextVal = Number(opts[nextIdx].dataset.val);
+  if (wheel === 'year') wrap.dataset.year = String(nextVal);
+  else if (wheel === 'month') wrap.dataset.month = String(nextVal);
+  else if (wheel === 'day') { wrap.dataset.prefDay = String(nextVal); wrap.dataset.day = String(nextVal); }
+  scrollWheelTo(col, nextIdx, true);
+  syncDateWheelState(wrap, true);
 });
 document.addEventListener('change', event => {
+  if (event.target.name === 'childIds') {
+    const picker = event.target.closest('[data-child-picker]');
+    const badge = picker?.querySelector('.children-count-badge');
+    if (badge) {
+      const count = picker.querySelectorAll('input[name="childIds"]:checked').length;
+      badge.textContent = count ? count + ' selected' : 'Optional';
+    }
+    return;
+  }
   if (event.target.id === 'voice-file-input') {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -4589,6 +5345,10 @@ window.addEventListener('aalayam:ad-dock-change', () => setBannerReservedHeight(
 syncDockedBannerClasses();
 document.addEventListener('focusin', event => {
   const target = event.target;
+  const openDate = document.querySelector('.ui-date.open');
+  if (openDate && target instanceof Node && !openDate.contains(target)) {
+    closeSelects();
+  }
   if (!(target instanceof HTMLElement) || !target.matches('input:not([type="file"]):not([type="hidden"]), textarea, select')) return;
   syncViewport();
   setTimeout(() => {
