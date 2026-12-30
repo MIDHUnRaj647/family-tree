@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createSign, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { basename, join } from 'node:path';
@@ -38,6 +38,25 @@ const stripeSubEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID &&
 const stripePackEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PACK_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
 const billingEnabled = razorpaySubEnabled || stripeSubEnabled;
 const packBillingEnabled = razorpayPackEnabled || stripePackEnabled;
+const playPackageName = env.GOOGLE_PLAY_PACKAGE_NAME || 'com.kinfolk.familytree';
+const playPackProductId = env.PLAY_PACK_PRODUCT_ID || 'aalayam_heritage_pack';
+const playPremiumProductId = env.PLAY_PREMIUM_PRODUCT_ID || 'aalayam_premium';
+const playServiceAccount = (() => {
+  const rawJson = (env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson.startsWith('{') ? rawJson : Buffer.from(rawJson, 'base64').toString('utf8'));
+    return parsed?.client_email && parsed?.private_key ? parsed : null;
+  } catch (error) {
+    console.warn('Invalid GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:', error.message);
+    return null;
+  }
+})();
+const playBilling = {
+  enabled: Boolean(playServiceAccount),
+  packProductId: playPackProductId,
+  premiumProductId: playPremiumProductId
+};
 const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 if (production && !origin.startsWith('https:')) {
   throw new Error('Production requires an HTTPS APP_ORIGIN (or RENDER_EXTERNAL_URL).');
@@ -63,6 +82,7 @@ const allowedOrigins = new Set([
 ]);
 const ads = {
   enabled: env.ADS_ENABLED !== 'false',
+  interstitialsEnabled: env.ADMOB_INTERSTITIALS === 'true',
   admobBannerId: env.ADMOB_BANNER_ID || 'ca-app-pub-3940256099942544/6300978111',
   admobInterstitialId: env.ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712',
   admobTesting: env.ADMOB_TESTING ? env.ADMOB_TESTING === 'true' : !production,
@@ -627,6 +647,92 @@ async function razorpay(path, payload) {
   }
   return response.json();
 }
+let playTokenCache = { token: '', expiresAt: 0 };
+async function googlePlayAccessToken() {
+  if (!playServiceAccount) fail(503, 'Google Play Billing is not configured on the server.');
+  if (playTokenCache.token && Date.now() < playTokenCache.expiresAt - 60_000) return playTokenCache.token;
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const claim = Buffer.from(JSON.stringify({
+    iss: playServiceAccount.client_email,
+    scope: 'https://www.googleapis.com/auth/androidpublisher',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600
+  })).toString('base64url');
+  const signer = createSign('RSA-SHA256');
+  signer.update(header + '.' + claim);
+  const sig = signer.sign(playServiceAccount.private_key, 'base64url');
+  const assertion = header + '.' + claim + '.' + sig;
+  const resp = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    signal: AbortSignal.timeout(10_000)
+  });
+  if (!resp.ok) {
+    console.error('Google Play OAuth error:', resp.status);
+    fail(502, 'Could not authenticate with Google Play.');
+  }
+  const data = await resp.json();
+  playTokenCache = { token: data.access_token, expiresAt: Date.now() + (Number(data.expires_in || 3600) * 1000) };
+  return playTokenCache.token;
+}
+async function googlePlayApi(path, method = 'GET', payload = null) {
+  const accessToken = await googlePlayAccessToken();
+  const resp = await fetch('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + encodeURIComponent(playPackageName) + '/' + path, {
+    method,
+    headers: {
+      Authorization: 'Bearer ' + accessToken,
+      ...(payload ? { 'Content-Type': 'application/json' } : {})
+    },
+    ...(payload ? { body: JSON.stringify(payload) } : {}),
+    signal: AbortSignal.timeout(10_000)
+  });
+  if (!resp.ok) {
+    const detail = await resp.text().catch(() => '');
+    console.error('Google Play API error:', path, resp.status, detail);
+    if (resp.status === 404 || resp.status === 400 || resp.status === 410) fail(400, 'Google Play purchase could not be verified.');
+    fail(502, 'Google Play verification is temporarily unavailable.');
+  }
+  return resp.status === 204 ? {} : resp.json();
+}
+async function verifyAndGrantPlayPurchase(userId, { tier, productId, purchaseToken }) {
+  const expectedTier = tier === 'premium' || productId === playPremiumProductId ? 'premium' : (productId === playPackProductId ? 'pack' : '');
+  if (!expectedTier) fail(400, 'Unsupported Google Play product.');
+  const expectedProductId = expectedTier === 'premium' ? playPremiumProductId : playPackProductId;
+  if (productId && productId !== expectedProductId) fail(400, 'Google Play product mismatch.');
+
+  if (expectedTier === 'pack') {
+    const data = await googlePlayApi('purchases/products/' + encodeURIComponent(expectedProductId) + '/tokens/' + encodeURIComponent(purchaseToken));
+    if (data.obfuscatedExternalAccountId && data.obfuscatedExternalAccountId !== userId) {
+      fail(403, 'This Google Play purchase belongs to another Aalayam account.');
+    }
+    if (data.purchaseState === 2) return { pending: true, tier: 'pack' };
+    if (data.purchaseState !== 0) fail(400, 'Google Play purchase is cancelled or incomplete.');
+    if (data.acknowledgementState === 0) {
+      await googlePlayApi('purchases/products/' + encodeURIComponent(expectedProductId) + '/tokens/' + encodeURIComponent(purchaseToken) + ':acknowledge', 'POST', { developerPayload: userId }).catch(() => {});
+    }
+    await grantPlanForPayment(userId, 'pack', 'play:' + (data.orderId || hash(purchaseToken)), null);
+    return { pending: false, tier: 'pack' };
+  }
+
+  const sub = await googlePlayApi('purchases/subscriptionsv2/tokens/' + encodeURIComponent(purchaseToken));
+  const extId = sub.externalAccountIdentifiers?.obfuscatedExternalAccountId;
+  if (extId && extId !== userId) fail(403, 'This Google Play subscription belongs to another Aalayam account.');
+  if (Array.isArray(sub.lineItems) && !sub.lineItems.some(item => item.productId === expectedProductId)) {
+    fail(400, 'Google Play subscription product mismatch.');
+  }
+  if (sub.subscriptionState === 'SUBSCRIPTION_STATE_PENDING') return { pending: true, tier: 'premium' };
+  if (!['SUBSCRIPTION_STATE_ACTIVE', 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD'].includes(sub.subscriptionState)) {
+    fail(400, 'This Google Play subscription is no longer active.');
+  }
+  if (sub.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING') {
+    await googlePlayApi('purchases/subscriptions/' + encodeURIComponent(expectedProductId) + '/tokens/' + encodeURIComponent(purchaseToken) + ':acknowledge', 'POST', { developerPayload: userId }).catch(() => {});
+  }
+  await grantPlanForPayment(userId, 'premium', 'play:' + (sub.latestOrderId || hash(purchaseToken)), null);
+  return { pending: false, tier: 'premium' };
+}
 async function grantPlanForPayment(userId, tier, paymentId = null, subscriptionId = null) {
   await transaction(async tx => {
     if (paymentId) {
@@ -879,7 +985,7 @@ const server = createServer(async (req, res) => {
         const { count } = await get('SELECT COUNT(*) AS count FROM members m JOIN trees t ON t.id = m.tree_id WHERE t.user_id = ?', user.id);
         sessionUser = { ...profile(user), memberCount: Number(count || 0) };
       }
-      return send(res, { user: sessionUser, limits, billingEnabled, packBillingEnabled, emailEnabled, googleEnabled, ads });
+      return send(res, { user: sessionUser, limits, billingEnabled, packBillingEnabled, playBilling, emailEnabled, googleEnabled, ads });
     }
     if (resource === 'share' && id && method === 'GET') {
       const sharedTree = await get('SELECT t.*, u.plan AS owner_plan FROM trees t JOIN users u ON u.id = t.user_id WHERE t.share_token = ?', id);
@@ -1019,6 +1125,47 @@ const server = createServer(async (req, res) => {
       return send(res, { ok: true });
     }
     if (!user) fail(401, 'Sign in to access your family.');
+    if (resource === 'account' && !id && method === 'DELETE') {
+      await throttle('delete-account:' + user.id, 15, 5);
+      await run('DELETE FROM users WHERE id = ?', user.id);
+      cookie(res, '', 0, req.headers.origin || '');
+      return send(res, { ok: true });
+    }
+    if (resource === 'play' && id === 'verify' && method === 'POST') {
+      if (!playServiceAccount) fail(503, 'Google Play Billing is not configured on the server.');
+      await throttle('billing:' + user.id, 20, 10);
+      const input = await body(req);
+      const tier = input.tier === 'premium' ? 'premium' : 'pack';
+      const productId = field(input.productId, 120);
+      const purchaseToken = field(input.purchaseToken, 1024, true);
+      const result = await verifyAndGrantPlayPurchase(user.id, { tier, productId, purchaseToken });
+      return send(res, { ok: true, ...result });
+    }
+    if (resource === 'play' && id === 'restore' && method === 'POST') {
+      if (!playServiceAccount) fail(503, 'Google Play Billing is not configured on the server.');
+      await throttle('billing:' + user.id, 15, 10);
+      const input = await body(req);
+      const items = Array.isArray(input.purchases) ? input.purchases.slice(0, 10) : [];
+      const restored = [];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const productId = field(item.productId, 120);
+        const purchaseToken = field(item.purchaseToken, 1024);
+        if (!purchaseToken || (productId !== playPackProductId && productId !== playPremiumProductId)) continue;
+        try {
+          const outcome = await verifyAndGrantPlayPurchase(user.id, {
+            tier: productId === playPremiumProductId ? 'premium' : 'pack',
+            productId,
+            purchaseToken
+          });
+          if (!outcome.pending) restored.push(outcome.tier);
+        } catch (error) {
+          console.warn('Play restore skip:', error.message);
+        }
+      }
+      const updated = await get('SELECT plan FROM users WHERE id = ?', user.id);
+      return send(res, { ok: true, restored, plan: updated?.plan || 'free' });
+    }
     if (resource === 'razorpay' && id === 'verify' && method === 'POST') {
       if (!razorpayPackEnabled) fail(503, 'Razorpay is not configured.');
       await throttle('billing:' + user.id, 20, 10);

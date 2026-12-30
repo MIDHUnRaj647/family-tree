@@ -361,6 +361,10 @@ function setLang(code) {
     if (location.pathname !== nextPath || location.search) history.replaceState(null, '', nextPath);
   }
   layout();
+  if (isAndroidPlayBilling() && state.user && state.playBilling?.enabled && !playRestoreRan) {
+    playRestoreRan = true;
+    restorePlayPurchases(true).catch(() => {});
+  }
 }
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
@@ -381,17 +385,32 @@ const sample = [
 }));
 const demo = { id: 'demo', name: 'The Bennett Family', members: sample };
 const state = { user: null, limits: { trees: 1, members: 50, photos: 10, packTrees: 5, packMembers: 100, packPhotos: 50, packMemories: 50 }, trees: [], tree: demo, view: 'tree',
-  open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, packBillingEnabled: false, googleEnabled: false,
+  open: new Set(), zoom: 1, query: '', animated: new Set(), emailEnabled: false, billingEnabled: false, packBillingEnabled: false,
+  playBilling: { enabled: false, packProductId: 'aalayam_heritage_pack', premiumProductId: 'aalayam_premium' }, googleEnabled: false,
   previewDemo: false, sharedMode: false, draftMode: false, authTab: 'login', otpPending: null, treeMode: 'tree', focusMemberId: null,
-  ads: { enabled: true, admobBannerId: 'ca-app-pub-3940256099942544/6300978111', admobInterstitialId: 'ca-app-pub-3940256099942544/1033173712', admobTesting: true, adsenseClient: '', adsenseSlot: '' } };
+  ads: { enabled: true, interstitialsEnabled: false, admobBannerId: 'ca-app-pub-3940256099942544/6300978111', admobInterstitialId: 'ca-app-pub-3940256099942544/1033173712', admobTesting: true, adsenseClient: '', adsenseSlot: '' } };
 let installPrompt;
 let dialogReturn;
 let toastTimer;
 let treeRequest = 0;
 let revealTarget = null;
 let admobReady = false;
-let adBannerShown = false;
+let adBannerState = 'none';
+let adBannerWidth = 0;
+let adLastMeasuredHeight = 0;
+let adGeneration = 0;
+let adSyncChain = Promise.resolve();
+let adListenersAttached = false;
+let adAppBackgrounded = false;
+let adRetryTimer = null;
+let adRetryCount = 0;
+let adConsentLastAttempt = 0;
+let adConsentPromise = null;
+const adConsentState = { checked: false, canRequestAds: false, privacyRequired: false };
 let adActionCount = 0;
+let playProductsCache = null;
+let playProductsPromise = null;
+let playRestoreRan = false;
 let otpCountdownTimer = null;
 let importingDraft = false;
 const DRAFT_STORAGE_KEY = 'kinfolk_draft_v1';
@@ -596,15 +615,19 @@ async function importDraftIfNeeded() {
 }
 
 const isNativeApp = () => Boolean(window.Capacitor?.isNativePlatform?.());
+const isAndroidPlayBilling = () => window.Capacitor?.getPlatform?.() === 'android' && Boolean(window.Capacitor?.Plugins?.PlayBilling);
 const isPremium = () => state.user?.plan === 'premium';
 const isAdFree = () => ['pack', 'premium'].includes(state.user?.plan);
 const treeLimit = () => state.user?.plan === 'premium' ? Infinity : state.user?.plan === 'pack' ? (state.limits.packTrees || 5) : (state.limits.trees || 1);
 const memberCap = () => state.user?.plan === 'premium' ? Infinity : state.user?.plan === 'pack' ? (state.limits.packMembers || 100) : (state.limits.members || 50);
 const tierRingClass = () => state.user?.plan === 'premium' ? 'tier-premium' : state.user?.plan === 'pack' ? 'tier-pack' : 'tier-free';
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const DEFAULT_NATIVE_API_BASE = 'https://aalayam.midhunmoorthiyedam.in';
+const mediaUrl = url => (typeof url === 'string' && url.startsWith('/api/') ? apiBase() + url : url || '');
 function apiBase() {
   const configured = localStorage.getItem('kinfolk_api_base') || window.KINFOLK_API_BASE || '';
-  return configured.replace(/\/+$/, '');
+  if (configured) return configured.replace(/\/+$/, '');
+  return isNativeApp() ? DEFAULT_NATIVE_API_BASE : '';
 }
 let pendingLoads = 0;
 let loaderTimer = null;
@@ -685,40 +708,193 @@ async function api(url, method = 'GET', data, opts = {}) {
     if (!skipLoader) hideLoader();
   }
 }
-async function syncAds() {
-  const AdMob = window.Capacitor?.Plugins?.AdMob;
-  if (!AdMob || !isNativeApp()) return;
-  const shouldShow = state.ads?.enabled !== false && !isAdFree();
-  try {
-    if (!shouldShow) {
-      document.body.classList.remove('native-ads-active');
-      if (adBannerShown) {
-        await AdMob.removeBanner();
-        adBannerShown = false;
+function setBannerReservedHeight(heightPx) {
+  const clean = Math.max(0, Math.round(Number(heightPx) || 0));
+  document.documentElement.style.setProperty('--ad-banner-height', clean ? clean + 'px' : '0px');
+  document.body.classList.toggle('native-ads-active', clean > 0);
+}
+function desiredAdPlacement() {
+  if (!isNativeApp() || !window.Capacitor?.Plugins?.AdMob) return 'none';
+  if (state.ads?.enabled === false || isAdFree()) return 'none';
+  if (!state.user && !state.previewDemo && !state.sharedMode && !state.draftMode) return 'none';
+  if (!state.tree || (state.view !== 'tree' && state.view !== 'members')) return 'none';
+  if (adAppBackgrounded || document.visibilityState !== 'visible') return 'none';
+  if (dialog.open || document.body.classList.contains('keyboard-open')) return 'none';
+  if (document.querySelector('#sidebar.mobile-open') || document.fullscreenElement) return 'none';
+  if (window.innerHeight < 420 || window.innerWidth < 300) return 'none';
+  return 'workspace-banner';
+}
+function attachAdListeners(AdMob) {
+  if (adListenersAttached || !AdMob?.addListener) return;
+  adListenersAttached = true;
+  AdMob.addListener('bannerAdSizeChanged', info => {
+    const height = Math.max(0, Math.round(Number(info?.height) || 0));
+    if (height > 0) {
+      if (desiredAdPlacement() === 'none' || !adConsentState.canRequestAds) {
+        setBannerReservedHeight(0);
+        syncAds();
+        return;
       }
-      return;
+      adBannerState = 'shown';
+      adBannerWidth = window.innerWidth;
+      adLastMeasuredHeight = height;
+      adRetryCount = 0;
+      setBannerReservedHeight(height);
+    } else {
+      if (adBannerState === 'shown') adBannerState = 'hidden';
+      setBannerReservedHeight(0);
     }
-    if (!admobReady) {
-      await AdMob.initialize({ initializeForTesting: Boolean(state.ads?.admobTesting) });
-      admobReady = true;
+  });
+  AdMob.addListener('bannerAdFailedToLoad', () => {
+    adBannerState = 'none';
+    setBannerReservedHeight(0);
+    clearTimeout(adRetryTimer);
+    if (desiredAdPlacement() !== 'none' && adConsentState.canRequestAds && adRetryCount < 2) {
+      const delay = adRetryCount === 0 ? 5000 : 15000;
+      adRetryCount++;
+      adRetryTimer = setTimeout(() => syncAds(), delay);
     }
-    if (!adBannerShown) {
-      await AdMob.showBanner({
-        adId: state.ads?.admobBannerId || 'ca-app-pub-3940256099942544/6300978111',
-        adSize: 'ADAPTIVE_BANNER',
-        position: 'BOTTOM_CENTER',
-        margin: 0,
-        isTesting: Boolean(state.ads?.admobTesting)
-      });
-      adBannerShown = true;
-      document.body.classList.add('native-ads-active');
+  });
+  window.Capacitor?.Plugins?.App?.addListener?.('appStateChange', ({ isActive }) => {
+    adAppBackgrounded = !isActive;
+    syncAds();
+  });
+}
+async function ensureAdConsent(AdMob, forceRefresh = false) {
+  if (adConsentPromise) return adConsentPromise;
+  const now = Date.now();
+  if (!forceRefresh && adConsentState.checked && adConsentState.canRequestAds) return adConsentState.canRequestAds;
+  if (!forceRefresh && !adConsentState.canRequestAds && now - adConsentLastAttempt < 30000) return false;
+  adConsentLastAttempt = now;
+  adConsentPromise = (async () => {
+    try {
+      let info = await AdMob.requestConsentInfo();
+      if (info?.isConsentFormAvailable && !info?.canRequestAds) {
+        if (!dialog.open && !document.body.classList.contains('keyboard-open') && document.visibilityState === 'visible') {
+          info = await AdMob.showConsentForm();
+        }
+      }
+      adConsentState.checked = true;
+      adConsentState.canRequestAds = Boolean(info?.canRequestAds);
+      adConsentState.privacyRequired = info?.privacyOptionsRequirementStatus === 'REQUIRED';
+    } catch (error) {
+      console.warn('AdMob consent:', error?.message || error);
+      adConsentState.checked = true;
+      adConsentState.canRequestAds = false;
+    } finally {
+      adConsentPromise = null;
     }
-  } catch (error) {
-    console.warn('AdMob:', error?.message || error);
+    return adConsentState.canRequestAds;
+  })();
+  return adConsentPromise;
+}
+function syncAds() {
+  const AdMob = window.Capacitor?.Plugins?.AdMob;
+  if (!AdMob || !isNativeApp()) return Promise.resolve();
+  attachAdListeners(AdMob);
+  const gen = ++adGeneration;
+  if (desiredAdPlacement() === 'none') {
+    clearTimeout(adRetryTimer);
+    setBannerReservedHeight(0);
   }
+  adSyncChain = adSyncChain.then(async () => {
+    const stale = () => gen !== adGeneration;
+    try {
+      const hardDisable = state.ads?.enabled === false || isAdFree() || (adConsentState.checked && !adConsentState.canRequestAds);
+      const placement = desiredAdPlacement();
+      if (hardDisable || placement === 'none') {
+        clearTimeout(adRetryTimer);
+        setBannerReservedHeight(0);
+        if (hardDisable) {
+          if (adBannerState !== 'none') {
+            await AdMob.removeBanner().catch(() => {});
+            adBannerState = 'none';
+          }
+          return;
+        }
+        if (adBannerState === 'shown') {
+          await AdMob.hideBanner().catch(() => {});
+          adBannerState = 'hidden';
+        }
+        return;
+      }
+      const allowed = await ensureAdConsent(AdMob);
+      if (stale() || desiredAdPlacement() === 'none' || !allowed) {
+        if (!allowed && adBannerState !== 'none') {
+          await AdMob.removeBanner().catch(() => {});
+          adBannerState = 'none';
+        }
+        setBannerReservedHeight(0);
+        return;
+      }
+      if (!admobReady) {
+        await AdMob.initialize({ initializeForTesting: Boolean(state.ads?.admobTesting) });
+        admobReady = true;
+      }
+      if (stale() || desiredAdPlacement() === 'none') {
+        setBannerReservedHeight(0);
+        return;
+      }
+      const widthChanged = adBannerWidth > 0 && Math.abs(window.innerWidth - adBannerWidth) > 8;
+      if (widthChanged && adBannerState !== 'none') {
+        await AdMob.removeBanner().catch(() => {});
+        adBannerState = 'none';
+        adBannerWidth = 0;
+        setBannerReservedHeight(0);
+        if (stale() || desiredAdPlacement() === 'none') return;
+      }
+      if (adBannerState === 'hidden') {
+        if (adLastMeasuredHeight > 0) setBannerReservedHeight(adLastMeasuredHeight);
+        await AdMob.resumeBanner();
+        if (stale() || desiredAdPlacement() === 'none') {
+          setBannerReservedHeight(0);
+          await AdMob.hideBanner().catch(() => {});
+          adBannerState = 'hidden';
+          return;
+        }
+        adBannerState = 'shown';
+        adBannerWidth = window.innerWidth;
+        return;
+      }
+      if (adBannerState === 'none') {
+        const size = await AdMob.getAdaptiveBannerSize().catch(() => ({ height: 60 }));
+        if (stale() || desiredAdPlacement() === 'none') {
+          setBannerReservedHeight(0);
+          return;
+        }
+        const height = Math.max(0, Math.round(Number(size?.height) || 0));
+        if (!height || height > window.innerHeight * 0.22) {
+          setBannerReservedHeight(0);
+          return;
+        }
+        adLastMeasuredHeight = height;
+        setBannerReservedHeight(height);
+        await AdMob.showBanner({
+          adId: state.ads?.admobBannerId || 'ca-app-pub-3940256099942544/6300978111',
+          adSize: 'ADAPTIVE_BANNER',
+          position: 'BOTTOM_CENTER',
+          margin: 0,
+          isTesting: Boolean(state.ads?.admobTesting)
+        });
+        if (stale() || desiredAdPlacement() === 'none') {
+          setBannerReservedHeight(0);
+          await AdMob.hideBanner().catch(() => {});
+          adBannerState = 'hidden';
+          return;
+        }
+        adBannerState = 'shown';
+        adBannerWidth = window.innerWidth;
+      }
+    } catch (error) {
+      console.warn('AdMob:', error?.message || error);
+      setBannerReservedHeight(0);
+    }
+  });
+  return adSyncChain;
 }
 async function maybeShowInterstitial() {
-  if (state.ads?.enabled === false || isAdFree() || !isNativeApp()) return;
+  if (state.ads?.enabled === false || state.ads?.interstitialsEnabled !== true || isAdFree() || !isNativeApp()) return;
+  if (!adConsentState.canRequestAds) return;
   const AdMob = window.Capacitor?.Plugins?.AdMob;
   if (!AdMob) return;
   adActionCount++;
@@ -769,7 +945,7 @@ function avatar(member, size = '') {
     (photo ? photoImage(photo, '') : '') + '</span>';
 }
 function photoImage(photo, alt, classes = '') {
-  const src = photo.url.startsWith('/api/') ? apiBase() + photo.url : photo.url;
+  const src = mediaUrl(photo.url);
   if (photo.tile === undefined) {
     return '<img class="' + classes + '" src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy">';
   }
@@ -807,7 +983,7 @@ function themeToggleMarkup() {
     '</div>';
 }
 function googleButton() {
-  if (!state.googleEnabled) return '';
+  if (!state.googleEnabled || isNativeApp()) return '';
   const gIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.6 7.3l3.2 2.4C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.9 3.5 14.7 2.5 12 2.5 8.2 2.5 5 4.6 3.6 7.3Z"/><path fill="#FBBC05" d="M12 21.5c2.6 0 4.8-.9 6.4-2.4l-3-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.4 8.8 5.4Z"/><path fill="#4285F4" d="M21.1 12.3c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.3-2.1 3l3 2.4c1.8-1.6 2.7-4 2.7-7.7Z"/></svg>';
   return '<button type="button" class="button google-btn" data-action="google-login">' + gIcon + '<span>' + t('continueGoogle') + '</span></button>';
 }
@@ -1594,6 +1770,7 @@ function modal(title, content, options = {}) {
     '</header><div class="modal-body">' + content + '</div>';
   if (!dialog.open) {
     dialog.showModal();
+    syncAds();
     if (!options.skipAnim && window.gsap && !reducedMotion()) {
       window.gsap.fromTo(dialog,
         { opacity: 0, y: 16, scale: 0.97 },
@@ -1643,6 +1820,7 @@ dialog.addEventListener('close', () => {
   clearInterval(recordTimer);
   recordTimer = null;
   if (dialogReturn?.isConnected) dialogReturn.focus({ preventScroll: true });
+  syncAds();
 });
 function uiDate(label, name, value = '') {
   const display = value ? formatDate(value) : t('selectDate');
@@ -1825,6 +2003,10 @@ async function loadAccount(preferredId = '', opts = {}) {
     }
   }
   layout();
+  if (isAndroidPlayBilling() && state.user && state.playBilling?.enabled && !playRestoreRan) {
+    playRestoreRan = true;
+    restorePlayPurchases(true).catch(() => {});
+  }
 }
 async function loadTree(id, reset = false) {
   const current = ++treeRequest;
@@ -1839,6 +2021,10 @@ async function loadTree(id, reset = false) {
   const members = memberMap();
   state.open = new Set([...state.open].filter(memberId => members.has(memberId)));
   layout();
+  if (isAndroidPlayBilling() && state.user && state.playBilling?.enabled && !playRestoreRan) {
+    playRestoreRan = true;
+    restorePlayPurchases(true).catch(() => {});
+  }
 }
 function treeList() {
   const cap = treeLimit();
@@ -2019,7 +2205,7 @@ function memberDialog(id) {
     ? '<section class="profile-section"><h3>Memory album (' + mems.length + ')</h3>' +
       (mems.length ? '<div class="memory-grid">' + mems.map(mem =>
         '<div class="memory-tile"><button type="button" class="memory-thumb" data-action="view-memory" data-id="' + esc(id + ':' + mem.id) + '">' +
-        '<img src="' + esc(mem.url) + '" alt="' + esc(mem.caption || member.name) + '" loading="lazy">' +
+        '<img src="' + esc(mediaUrl(mem.url)) + '" alt="' + esc(mem.caption || member.name) + '" loading="lazy">' +
         (mem.caption || mem.year ? '<span>' + esc([mem.year, mem.caption].filter(Boolean).join(' · ')) + '</span>' : '') + '</button>' +
         (editable ? '<button type="button" class="memory-del" data-action="delete-memory" data-id="' + esc(id + ':' + mem.id) + '" aria-label="Delete memory">×</button>' : '') +
         '</div>').join('') + '</div>' : '<p class="modal-intro">Save weddings, old family scans, and reunion snapshots.</p>') +
@@ -2039,7 +2225,7 @@ function memberDialog(id) {
         '<div class="voice-item"><div class="voice-head"><strong>' + esc(v.title) + '</strong>' +
         (v.durationSec ? '<small>' + v.durationSec + 's</small>' : '') +
         (editable ? '<button type="button" class="button text-button" data-action="delete-voice" data-id="' + esc(id + ':' + v.id) + '">Remove</button>' : '') +
-        '</div><audio controls preload="none" src="' + esc(v.url) + '"></audio></div>').join('') + '</div>'
+        '</div><audio controls preload="none" src="' + esc(mediaUrl(v.url)) + '"></audio></div>').join('') + '</div>'
         : '<p class="modal-intro">Record or upload short audio stories and blessings from elders.</p>') +
       (editable ? (isPremium()
         ? '<div class="voice-recorder-box" data-member-id="' + esc(id) + '">' +
@@ -2143,7 +2329,7 @@ function showSettings() {
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('users', 20) + '</span><div><h3>' + t('account') + '</h3><p>' +
     (account ? esc(account.name) + ' · ' + esc(account.email) : isDraft() ? t('localDraftNote') : 'Create an account to save a private family tree.') + '</p></div></div>' +
     '<div class="settings-card-actions">' +
-    (account ? act('logout', t('signOut'), 'logout', 'outline') : act('login', t('signIn'), '', 'outline') + (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'primary') : act('register', t('createAccount'), 'plus', 'primary'))) +
+    (account ? act('logout', t('signOut'), 'logout', 'outline') + act('confirm-account', 'Delete account', 'trash', 'danger') : act('login', t('signIn'), '', 'outline') + (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'primary') : act('register', t('createAccount'), 'plus', 'primary'))) +
     '</div></section>' +
     (!account ? '<section class="settings-card">' + signInGate(
       '<div class="settings-card-head"><span class="stat-icon green">' + icon('share', 20) + '</span><div><h3>Cloud Sync &amp; Share Links</h3><p>Back up your tree across Web, Android &amp; iOS and share with relatives.</p></div></div>' +
@@ -2158,12 +2344,14 @@ function showSettings() {
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon rose">' + icon('crown', 20) + '</span><div><h3>' + t('plan') + '</h3><p>' +
     (account?.plan === 'premium' ? t('premiumTitle') + ' · ' + t('adFree') : account?.plan === 'pack' ? 'Heritage Pack · ' + t('adFree') : t('adSupported')) + '</p></div></div>' +
     '<div class="settings-card-actions">' + act('plans', t('viewPlans'), 'crown', 'outline') + '</div></section>' +
+    (isNativeApp() && adConsentState.privacyRequired ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('lock', 20) + '</span><div><h3>Privacy choices</h3><p>Manage ad consent and privacy preferences.</p></div></div>' +
+      '<div class="settings-card-actions">' + act('privacy-choices', 'Privacy choices', 'lock', 'outline') + '</div></section>' : '') +
     (isNativeApp() ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('tree', 20) + '</span><div><h3>Server connection</h3><p>Backend API URL</p></div></div>' +
-      '<form data-form="server-url" data-id=""><input name="apiBase" type="url" placeholder="https://family.example.com" value="' + esc(apiBase()) + '"><p class="form-message" role="status"></p><button type="submit" class="button outline">Save server URL</button></form></section>' : '') +
+      '<form data-form="server-url" data-id=""><input name="apiBase" type="url" placeholder="https://aalayam.midhunmoorthiyedam.in" value="' + esc(apiBase()) + '"><p class="form-message" role="status"></p><button type="submit" class="button outline">Save server URL</button></form></section>' : '') +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('phone', 20) + '</span><div><h3>' + t('mobileApp') + '</h3><p>iPhone & Android</p></div></div>' +
     '<div class="settings-card-actions">' + act('install', t('installKinfolk'), 'phone', 'outline') + '</div></section>' +
-    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('pencil', 20) + '</span><div><h3>Support &amp; Feedback</h3><p>Send a message directly to our team</p></div></div>' +
-    '<div class="settings-card-actions">' + act('support-form', 'Send feedback / Support', 'pencil', 'outline') + '</div></section>' +
+    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('pencil', 20) + '</span><div><h3>Support &amp; Privacy</h3><p>Contact our team or review our privacy policy</p></div></div>' +
+    '<div class="settings-card-actions">' + act('support-form', 'Send feedback / Support', 'pencil', 'outline') + '<a class="button outline" href="/privacy.html">Privacy Policy</a></div></section>' +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('spark', 20) + '</span><div><h3>' + esc(t('whatsNew')) + '</h3><p>See release notes and every feature added in each version.</p></div></div>' +
     '<div class="settings-card-actions"><a class="button outline" href="/updates.html">' + icon('arrow', 16) + '<span>View release history</span></a></div></section>' +
     '</div>');
@@ -2307,6 +2495,10 @@ function plans() {
   const packMembers = state.limits.packMembers || 100;
   const packPhotos = state.limits.packPhotos || 50;
   const packMemories = state.limits.packMemories || 50;
+  const androidBilling = isAndroidPlayBilling();
+  const playReady = androidBilling && Boolean(state.playBilling?.enabled);
+  const packPriceText = androidBilling && playProductsCache?.pack?.price ? esc(playProductsCache.pack.price) : '₹99';
+  const premPriceText = androidBilling && playProductsCache?.premium?.price ? esc(playProductsCache.premium.price) : '₹99';
   const freeCard = '<section class="plan-card' + (state.user && plan === 'free' ? ' plan-current' : '') + '">' +
     '<div class="plan-head"><span class="plan-tier">' + esc(t('freeTitle')) + '</span>' +
     (state.user && plan === 'free' ? '<span class="plan-badge">Current</span>' : '') + '</div>' +
@@ -2321,10 +2513,12 @@ function plans() {
     '</ul>' +
     (!state.user ? '<div class="plan-cta">' + act('register', t('createTree'), 'plus', 'outline') + '</div>' : '') +
     '</section>';
+  const canBuyPack = androidBilling ? playReady : state.packBillingEnabled;
+  const canBuyPrem = androidBilling ? playReady : state.billingEnabled;
   const packCard = '<section class="plan-card plan-pack' + (plan === 'pack' ? ' plan-current' : '') + '">' +
     '<div class="plan-head"><span class="plan-tier">Heritage Pack</span>' +
     '<span class="plan-badge">' + (plan === 'pack' ? 'Current' : 'One-time') + '</span></div>' +
-    '<div class="plan-price"><strong>₹99</strong><span>one-time purchase</span></div>' +
+    '<div class="plan-price"><strong>' + packPriceText + '</strong><span>one-time purchase</span></div>' +
     '<ul class="plan-list">' +
       '<li>Up to ' + packTrees + ' trees · ' + packMembers + ' family members</li>' +
       '<li>' + packPhotos + ' profile photos + ' + packMemories + ' memory album photos / tree</li>' +
@@ -2334,13 +2528,13 @@ function plans() {
       '<li>100% Ad-free experience</li>' +
     '</ul>' +
     '<div class="plan-cta">' + (!state.user ? act('register', t('createTree'), 'plus', 'outline') :
-      plan === 'free' && state.packBillingEnabled ? act('checkout-pack', 'Get Heritage Pack · ₹99', 'plus', 'outline') :
+      plan === 'free' && canBuyPack ? act('checkout-pack', 'Get Heritage Pack · ' + packPriceText, 'plus', 'outline') :
       plan === 'pack' ? '<span class="plan-active-note">Active on your account</span>' : '') + '</div>' +
     '</section>';
   const premiumCard = '<section class="plan-card plan-featured' + (plan === 'premium' ? ' plan-current' : '') + '">' +
     '<div class="plan-head"><span class="plan-tier">' + icon('crown', 16) + ' ' + esc(t('premiumTitle')) + '</span>' +
     '<span class="plan-badge plan-badge-gold">' + (plan === 'premium' ? 'Current' : 'Unlimited') + '</span></div>' +
-    '<div class="plan-price"><strong>₹99</strong><span>/ month</span></div>' +
+    '<div class="plan-price"><strong>' + premPriceText + '</strong><span>/ month</span></div>' +
     '<ul class="plan-list">' +
       '<li>Unlimited trees, members, photos &amp; memory albums</li>' +
       '<li>Co-Editor &amp; Viewer collaboration invites</li>' +
@@ -2351,13 +2545,26 @@ function plans() {
       '<li>' + esc(t('noAdsExp')) + '</li>' +
     '</ul>' +
     '<div class="plan-cta">' + (!state.user ? act('register', t('createTree'), 'crown', 'primary') :
-      plan !== 'premium' && state.billingEnabled ? act('checkout', 'Go Premium · ₹99/mo', 'crown', 'primary') :
+      plan !== 'premium' && canBuyPrem ? act('checkout', 'Go Premium · ' + premPriceText + '/mo', 'crown', 'primary') :
       plan === 'premium' ? '<span class="plan-active-note">Active subscription</span>' : '') + '</div>' +
     '</section>';
-  const footer = (state.user && !state.billingEnabled && !state.packBillingEnabled ?
-    '<p class="modal-intro">Online checkout is being configured for this environment.</p>' : '') +
-    (state.user?.canManageBilling ? '<div class="form-actions">' + act('portal', 'Manage billing', '', 'outline') + '</div>' : '');
+  const footer = androidBilling
+    ? (state.user && playReady
+        ? '<div class="form-actions">' + act('restore-purchases', 'Restore purchases', 'check', 'outline') + '</div>'
+        : state.user
+          ? '<p class="modal-intro">Google Play Billing is being configured for this environment.</p>'
+          : '')
+    : isNativeApp()
+      ? '<p class="modal-intro">In-app purchases are not enabled on this platform.</p>'
+      : (state.user && !state.billingEnabled && !state.packBillingEnabled ?
+        '<p class="modal-intro">Online checkout is being configured for this environment.</p>' : '') +
+        (state.user?.canManageBilling ? '<div class="form-actions">' + act('portal', 'Manage billing', '', 'outline') + '</div>' : '');
   modal('Aalayam plans', '<div class="plan-grid">' + freeCard + packCard + premiumCard + '</div>' + footer, { className: 'pricing-modal' });
+  if (androidBilling && !playProductsCache) {
+    loadPlayProducts().then(loaded => {
+      if (loaded && dialog.open && dialog.querySelector('.pricing-modal')) plans();
+    }).catch(() => {});
+  }
 }
 function showPlanSuccess(tier) {
   const isPrem = tier === 'premium';
@@ -2960,6 +3167,7 @@ const actions = {
   menu(button) {
     const open = document.querySelector('.sidebar').classList.toggle('mobile-open');
     button.setAttribute('aria-expanded', String(open));
+    syncAds();
   },
   'set-lang'(button) {
     const next = button.dataset.id;
@@ -3040,6 +3248,18 @@ const actions = {
   forgot() { authDialog('forgot'); },
   resend() { authDialog('resend'); },
   settings: showSettings,
+  async 'privacy-choices'() {
+    const AdMob = window.Capacitor?.Plugins?.AdMob;
+    if (!AdMob) return;
+    try {
+      await AdMob.showPrivacyOptionsForm();
+      adConsentState.checked = false;
+      await ensureAdConsent(AdMob, true);
+      syncAds();
+    } catch (error) {
+      toast(error?.message || 'Unable to open privacy choices right now.');
+    }
+  },
   'support-form': supportDialog,
   'feature-info'(button) { featureDetailModal(button.dataset.id, button); },
   plans,
@@ -3196,7 +3416,7 @@ const actions = {
     const member = memberMap().get(memberId);
     const mem = member?.memories?.find(m => m.id === memId);
     if (!mem) return;
-    modal(member.name + (mem.year ? ' · ' + mem.year : ''), '<img class="photo-large" src="' + esc(mem.url) + '" alt="' + esc(mem.caption || member.name) + '">' +
+    modal(member.name + (mem.year ? ' · ' + mem.year : ''), '<img class="photo-large" src="' + esc(mediaUrl(mem.url)) + '" alt="' + esc(mem.caption || member.name) + '">' +
       (mem.caption ? '<p class="modal-intro" style="margin-top:10px">' + esc(mem.caption) + '</p>' : '') +
       '<div class="form-actions">' + act('member', 'Back to profile', 'users', 'outline', memberId) + '</div>');
   },
@@ -3368,11 +3588,70 @@ const actions = {
   'zoom-in'() { state.zoom = Math.min(1.6, Math.round((state.zoom + .1) * 100) / 100); drawTree(); document.querySelector('[data-action="zoom-in"]')?.focus({ preventScroll: true }); },
   'zoom-out'() { state.zoom = Math.max(.1, Math.round((state.zoom - .1) * 100) / 100); drawTree(); document.querySelector('[data-action="zoom-out"]')?.focus({ preventScroll: true }); },
   fit() { fitTree(); document.querySelector('[data-action="fit"]')?.focus({ preventScroll: true }); },
-  async logout() { await api('/api/auth/logout', 'POST'); dialog.close(); await loadAccount(); toast('Signed out.'); },
+  'confirm-account'() {
+    modal('Delete account?',
+      '<p class="modal-intro">This permanently deletes your Aalayam account, all family trees you own, member profiles, photos, memories, and voice stories. This cannot be undone.</p>' +
+      form('delete-account', state.user?.id || 'me', '', 'Permanently delete account', act('close', t('cancel'), '', 'outline')),
+      { focus: '[data-action="close"]' });
+  },
+  async logout() { playRestoreRan = false; await api('/api/auth/logout', 'POST'); dialog.close(); await loadAccount(); toast('Signed out.'); },
   async 'checkout-pack'() { await startCheckout('pack'); },
   async checkout() { await startCheckout('premium'); },
+  async 'restore-purchases'() { await restorePlayPurchases(false); },
   async portal() { location.assign((await api('/api/billing/portal', 'POST')).url); }
 };
+async function loadPlayProducts(force = false) {
+  if (!isAndroidPlayBilling()) return null;
+  if (!force && playProductsCache) return playProductsCache;
+  if (playProductsPromise) return playProductsPromise;
+  const PlayBilling = window.Capacitor?.Plugins?.PlayBilling;
+  playProductsPromise = PlayBilling.queryProducts({
+    packProductId: state.playBilling?.packProductId || 'aalayam_heritage_pack',
+    premiumProductId: state.playBilling?.premiumProductId || 'aalayam_premium'
+  }).then(res => {
+    if (res && (res.pack || res.premium)) playProductsCache = res;
+    return playProductsCache;
+  }).catch(err => {
+    console.warn('PlayBilling queryProducts:', err?.message || err);
+    return null;
+  }).finally(() => {
+    playProductsPromise = null;
+  });
+  return playProductsPromise;
+}
+async function restorePlayPurchases(silent = false) {
+  if (!isAndroidPlayBilling() || !state.user) return false;
+  if (!state.playBilling?.enabled) {
+    if (!silent) toast('Google Play Billing is not configured on the server yet.');
+    return false;
+  }
+  const PlayBilling = window.Capacitor?.Plugins?.PlayBilling;
+  try {
+    const res = await PlayBilling.queryPurchases();
+    const purchased = (res?.purchases || []).filter(p => p.purchaseState === 1 && p.purchaseToken);
+    if (!purchased.length) {
+      if (!silent) toast('No active Google Play purchases found for this Google account.');
+      return false;
+    }
+    const result = await api('/api/play/restore', 'POST', { purchases: purchased }, silent ? { silent: true } : {});
+    for (const p of purchased) {
+      if (!p.isAcknowledged) {
+        await PlayBilling.acknowledgePurchase({ purchaseToken: p.purchaseToken }).catch(() => {});
+      }
+    }
+    if (result?.restored?.length) {
+      await loadAccount();
+      if (dialog.open && dialog.querySelector('.pricing-modal')) plans();
+      if (!silent) toast('Google Play purchases restored.');
+      return true;
+    }
+    if (!silent) toast('Your Google Play purchases are already up to date.');
+    return false;
+  } catch (error) {
+    if (!silent) toast(error?.message || 'Could not restore Google Play purchases.');
+    return false;
+  }
+}
 function loadRazorpayScript() {
   if (window.Razorpay) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -3384,6 +3663,71 @@ function loadRazorpayScript() {
   });
 }
 async function startCheckout(tier) {
+  if (isAndroidPlayBilling()) {
+    if (!state.user) { authDialog('login'); return; }
+    if (!state.playBilling?.enabled) {
+      toast('Google Play Billing is being configured for this environment.');
+      return;
+    }
+    const PlayBilling = window.Capacitor?.Plugins?.PlayBilling;
+    const products = await loadPlayProducts();
+    const product = tier === 'pack' ? products?.pack : products?.premium;
+    const productId = product?.productId || (tier === 'pack' ? (state.playBilling?.packProductId || 'aalayam_heritage_pack') : (state.playBilling?.premiumProductId || 'aalayam_premium'));
+    const productType = tier === 'pack' ? 'inapp' : 'subs';
+    try {
+      const res = await PlayBilling.purchase({
+        productId,
+        productType,
+        offerToken: product?.offerToken || '',
+        accountId: state.user.id
+      });
+      const purchases = res?.purchases || [];
+      const match = purchases.find(p => p.productId === productId) || purchases[0];
+      if (!match) {
+        await restorePlayPurchases(false);
+        return;
+      }
+      if (match.purchaseState === 2) {
+        toast('Google Play payment is pending confirmation. Your plan will activate once completed.');
+        return;
+      }
+      if (match.purchaseState !== 1 || !match.purchaseToken) {
+        toast('Google Play purchase was not completed.');
+        return;
+      }
+      const verified = await api('/api/play/verify', 'POST', {
+        tier,
+        productId: match.productId || productId,
+        purchaseToken: match.purchaseToken
+      });
+      if (verified?.pending) {
+        toast('Google Play payment is pending confirmation.');
+        return;
+      }
+      if (!match.isAcknowledged) {
+        await PlayBilling.acknowledgePurchase({ purchaseToken: match.purchaseToken }).catch(() => {});
+      }
+      await loadAccount();
+      showPlanSuccess(tier);
+    } catch (error) {
+      const code = String(error?.code || '');
+      const msg = String(error?.message || '');
+      if (code === 'USER_CANCELED' || /cancel/i.test(msg)) {
+        toast('Purchase cancelled.');
+        return;
+      }
+      if (code === '7' || /already owned/i.test(msg)) {
+        await restorePlayPurchases(false);
+        return;
+      }
+      toast(msg || 'Google Play purchase failed.');
+    }
+    return;
+  }
+  if (isNativeApp()) {
+    toast('In-app purchases are not enabled on this platform.');
+    return;
+  }
   const data = await api('/api/billing/checkout', 'POST', { tier });
   if (data.provider === 'razorpay') {
     await loadRazorpayScript();
@@ -3664,6 +4008,22 @@ async function submit(type, id, input, message) {
     await loadTree(state.tree.id);
     if (dialog.open) memberDialog(id);
     toast('Profile photo updated.');
+    return;
+  }
+  if (type === 'delete-account') {
+    await api('/api/account', 'DELETE');
+    clearDraft();
+    playRestoreRan = false;
+    state.user = null;
+    state.trees = [];
+    state.tree = demo;
+    state.previewDemo = false;
+    state.sharedMode = false;
+    state.draftMode = false;
+    state.open.clear();
+    dialog.close();
+    layout();
+    toast('Your account and family data have been permanently deleted.');
     return;
   }
   if (type === 'delete-tree') {
@@ -4002,6 +4362,7 @@ document.addEventListener('click', event => {
     if (sb) {
       sb.classList.remove('mobile-open');
       document.querySelector('[data-action="menu"]')?.setAttribute('aria-expanded', 'false');
+      syncAds();
     }
   }
 });
@@ -4147,11 +4508,25 @@ function syncViewport() {
   const active = document.activeElement;
   const isField = Boolean(active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && active.type !== 'file' && active.type !== 'hidden');
   const keyboardOpen = window.innerWidth <= 900 && (window.innerHeight - height > 120 || (isField && vv && vv.height < window.innerHeight * 0.85));
-  document.body.classList.toggle('keyboard-open', Boolean(keyboardOpen));
+  const wasKeyboardOpen = document.body.classList.contains('keyboard-open');
+  const nextKeyboardOpen = Boolean(keyboardOpen);
+  document.body.classList.toggle('keyboard-open', nextKeyboardOpen);
+  if (wasKeyboardOpen !== nextKeyboardOpen) syncAds();
 }
+let adResizeTimer = null;
 window.visualViewport?.addEventListener('resize', syncViewport);
 window.visualViewport?.addEventListener('scroll', syncViewport);
-window.addEventListener('resize', syncViewport);
+window.addEventListener('resize', () => {
+  syncViewport();
+  clearTimeout(adResizeTimer);
+  adResizeTimer = setTimeout(() => syncAds(), 160);
+});
+document.addEventListener('visibilitychange', () => {
+  adAppBackgrounded = document.visibilityState !== 'visible';
+  syncAds();
+});
+document.addEventListener('fullscreenchange', () => syncAds());
+window.addEventListener('online', () => syncAds());
 document.addEventListener('focusin', event => {
   const target = event.target;
   if (!(target instanceof HTMLElement) || !target.matches('input:not([type="file"]):not([type="hidden"]), textarea, select')) return;

@@ -4,4 +4,6 @@
     <string name="title_activity_main">Aalayam - The family tree</string>
     <string name="package_name">com.kinfolk.familytree</string>
     <string name="custom_url_scheme">com.kinfolk.familytree</string>
+    <!-- Replace with your production Android AdMob App ID (contains ~) before Play Store release -->
+    <string name="admob_app_id">ca-app-pub-7327073166255147~5547629974</string>
 </resources>
