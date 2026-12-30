@@ -38,7 +38,7 @@ const stripeSubEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID &&
 const stripePackEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PACK_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
 const billingEnabled = razorpaySubEnabled || stripeSubEnabled;
 const packBillingEnabled = razorpayPackEnabled || stripePackEnabled;
-const playPackageName = env.GOOGLE_PLAY_PACKAGE_NAME || 'com.kinfolk.familytree';
+const playPackageName = env.GOOGLE_PLAY_PACKAGE_NAME || 'com.aalayam.familytree';
 const playPackProductId = env.PLAY_PACK_PRODUCT_ID || 'aalayam_heritage_pack';
 const playPremiumProductId = env.PLAY_PREMIUM_PRODUCT_ID || 'aalayam_premium';
 const playServiceAccount = (() => {

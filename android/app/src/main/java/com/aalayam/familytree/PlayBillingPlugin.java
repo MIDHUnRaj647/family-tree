@@ -1,4 +1,4 @@
-package com.kinfolk.familytree;
+package com.aalayam.familytree;
 
 import android.app.Activity;
 import androidx.annotation.NonNull;

@@ -56,7 +56,7 @@ services:
       - key: ADMOB_TESTING
         value: "false"
       - key: GOOGLE_PLAY_PACKAGE_NAME
-        value: com.kinfolk.familytree
+        value: com.aalayam.familytree
       - key: PLAY_PACK_PRODUCT_ID
         value: aalayam_heritage_pack
       - key: PLAY_PREMIUM_PRODUCT_ID

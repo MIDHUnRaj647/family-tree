@@ -1,4 +1,4 @@
-package com.kinfolk.familytree;
+package com.aalayam.familytree;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
