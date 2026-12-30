@@ -1,7 +1,36 @@
 {
   "appName": "Aalayam - The family tree",
-  "latestVersion": "1.4.3",
+  "latestVersion": "1.4.4",
   "releases": [
+    {
+      "version": "1.4.4",
+      "date": "2026-12-30",
+      "tag": "Native Android Navigation & Startup Polish",
+      "summary": "Fixed Android top-bar overlap and bottom blinking strip, added native Android back-button navigation and instant branded startup loading for signed-in users, and cleaned up Android-only Settings.",
+      "sections": [
+        {
+          "title": "Native Android Experience & Fixes",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Added native Android back-button and swipe-back gesture navigation across modals (Settings, Profiles, Auth, Plans), mobile drawer, sub-views, help pages, and double-back to exit."
+            },
+            {
+              "badge": "Improved",
+              "text": "Added a branded Aalayam loading screen immediately on launch for signed-in devices so the dashboard opens smoothly without flashing the landing page first."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed the cream top bar with squished Aalayam splash icons overlapping the top bar on Android 10–16 devices by applying the NoActionBar theme before EdgeToEdge decor setup and removing android:background=@drawable/splash inheritance."
+            },
+            {
+              "badge": "Improved",
+              "text": "Temporarily disabled AdMob and web ad banners plus native WebView banner docking to eliminate bottom-bar blinking, and hid developer Server connection and web-only Download/Install prompts inside the native Android app."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "1.4.3",
       "date": "2026-12-30",

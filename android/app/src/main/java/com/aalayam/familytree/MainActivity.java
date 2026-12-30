@@ -1,28 +1,32 @@
 package com.aalayam.familytree;
 
 import android.os.Bundle;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.ViewParent;
-import android.view.ViewTreeObserver;
+// import android.view.View;
+// import android.view.ViewGroup;
+// import android.view.ViewParent;
+// import android.view.ViewTreeObserver;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
+// import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import android.widget.RelativeLayout;
+// import android.widget.RelativeLayout;
 import androidx.activity.EdgeToEdge;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+import androidx.activity.OnBackPressedCallback;
+// import androidx.core.view.ViewCompat;
+// import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    /* AdMob banner docking temporarily commented out while stabilizing core app layout.
     private volatile boolean bannerDockedTop = false;
     private volatile boolean bannerDockedBottom = false;
     private View rootContainer = null;
     private ViewTreeObserver.OnGlobalLayoutListener bannerLayoutListener = null;
+    */
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        setTheme(R.style.AppTheme_NoActionBar);
         EdgeToEdge.enable(this);
         registerPlugin(PlayBillingPlugin.class);
         super.onCreate(savedInstanceState);
@@ -32,8 +36,40 @@ public class MainActivity extends BridgeActivity {
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);
             cookieManager.setAcceptThirdPartyCookies(webView, true);
-            setupBannerDocking(webView);
+            // setupBannerDocking(webView);
         }
+        setupBackNavigation();
+    }
+
+    private void setupBackNavigation() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView webView = bridge != null ? bridge.getWebView() : null;
+                if (webView == null) {
+                    moveTaskToBack(true);
+                    return;
+                }
+                webView.evaluateJavascript(
+                    "(function(){try{return window.aalayamHandleNativeBack?String(window.aalayamHandleNativeBack()):'false';}catch(e){return 'false';}})()",
+                    value -> {
+                        String result = value == null ? "" : value.replace("\"", "").trim();
+                        if ("true".equals(result)) {
+                            return;
+                        }
+                        if ("exit".equals(result)) {
+                            moveTaskToBack(true);
+                            return;
+                        }
+                        if (webView.canGoBack()) {
+                            webView.goBack();
+                        } else {
+                            moveTaskToBack(true);
+                        }
+                    }
+                );
+            }
+        });
     }
 
     @Override
@@ -42,6 +78,7 @@ public class MainActivity extends BridgeActivity {
         super.onPause();
     }
 
+    /*
     @Override
     public void onDestroy() {
         if (rootContainer != null && bannerLayoutListener != null) {
@@ -133,4 +170,5 @@ public class MainActivity extends BridgeActivity {
 
         container.getViewTreeObserver().addOnGlobalLayoutListener(bannerLayoutListener);
     }
+    */
 }

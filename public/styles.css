@@ -48,6 +48,7 @@ html.native-ad-docked-bottom {
   --ad-banner-height: 0px;
   --ad-strip-space: 0px;
 }
+html.native-app [data-action="android-app"] { display: none; }
 
 :lang(ml) {
   --serif: 'Noto Serif Malayalam', 'Playfair Display', serif;
@@ -141,6 +142,19 @@ svg { flex: none; vertical-align: middle; }
 }
 [data-theme="dark"] .aalayam-loader { background: rgba(7, 11, 9, 0.72); }
 .aalayam-loader.active { opacity: 1; pointer-events: auto; }
+html.app-boot-loading #app {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html.app-boot-loading #aalayam-loader {
+  display: grid !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  background: var(--page) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 .aalayam-loader-card {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 22px 28px; border-radius: 22px;

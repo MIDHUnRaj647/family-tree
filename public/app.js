@@ -726,6 +726,7 @@ async function api(url, method = 'GET', data, opts = {}) {
     if (!skipLoader) hideLoader();
   }
 }
+/* Ads temporarily commented out while stabilizing core app UI.
 const isNativeBannerHostManaged = () => Boolean(window.AalayamAdHost?.isBottomDocked || window.AalayamAdHost?.isTopDocked);
 function syncDockedBannerClasses() {
   const dockedTop = Boolean(window.AalayamAdHost?.isTopDocked?.());
@@ -963,6 +964,21 @@ function renderWebAd() {
     '<span class="ad-copy">' + t('adBannerCopy') + '</span>' +
     act('plans', t('removeAds'), 'crown', 'outline') + '</aside>';
 }
+*/
+function syncDockedBannerClasses() {
+  document.documentElement.classList.remove('native-ad-docked-top', 'native-ad-docked-bottom');
+  return false;
+}
+function setBannerReservedHeight() {
+  document.documentElement.style.setProperty('--ad-banner-height', '0px');
+  document.body.classList.remove('native-ads-active');
+}
+function syncAds() {
+  setBannerReservedHeight();
+  return Promise.resolve();
+}
+async function maybeShowInterstitial() {}
+function renderWebAd() { return ''; }
 function toast(message) {
   const box = document.querySelector('#toast');
   box.textContent = message;
@@ -1231,7 +1247,7 @@ function landingView() {
     '<p class="landing-desc">' + t('heroDesc') + '</p>' +
     '<div class="landing-actions">' +
     act('register', hasSavedDraft() ? t('continueTree') : t('createAccount'), 'arrow', 'primary') +
-    act('android-app', 'Download Android App', 'phone', 'outline') +
+    (isNativeApp() ? '' : act('android-app', 'Download Android App', 'phone', 'outline')) +
     act('preview-demo', t('exploreSample'), 'tree', 'text-button') +
     '</div></section>' +
     '<section class="feature-grid" aria-label="Features">' +
@@ -1259,6 +1275,7 @@ function landingView() {
   syncAds();
 }
 function layout() {
+  document.documentElement.classList.remove('app-boot-loading');
   if (landingLoop) { landingLoop.kill(); landingLoop = null; }
   if (landingRaf) { cancelAnimationFrame(landingRaf); landingRaf = null; }
   const code = getLang();
@@ -1330,9 +1347,11 @@ function layout() {
     window.gsap.fromTo('.stat', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
   }
   syncAds();
+  /*
   if (state.ads?.adsenseClient && !isNativeApp() && !isAdFree()) {
     try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
   }
+  */
 }
 function statCard(symbol, number, label, color) {
   return '<div class="stat"><span class="stat-icon ' + color + '">' + icon(symbol, 22) + '</span><div><strong>' + number + '</strong><span>' + label + '</span></div></div>';
@@ -1947,6 +1966,8 @@ function authDialog(mode, token = '', opts = {}) {
 }
 async function loadAccount(preferredId = '', opts = {}) {
   Object.assign(state, await api('/api/session', 'GET', undefined, opts));
+  if (state.user) localStorage.setItem('kinfolk_has_session', '1');
+  else localStorage.removeItem('kinfolk_has_session');
   if (!state.user && getNativeSessionToken()) setNativeSessionToken('');
   state.view = 'tree';
   state.open.clear();
@@ -2319,12 +2340,16 @@ function showSettings() {
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon rose">' + icon('crown', 20) + '</span><div><h3>' + t('plan') + '</h3><p>' +
     (account?.plan === 'premium' ? t('premiumTitle') + ' · ' + t('adFree') : account?.plan === 'pack' ? 'Heritage Pack · ' + t('adFree') : t('adSupported')) + '</p></div></div>' +
     '<div class="settings-card-actions">' + act('plans', t('viewPlans'), 'crown', 'outline') + '</div></section>' +
+    /*
     (isNativeApp() && adConsentState.privacyRequired ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('lock', 20) + '</span><div><h3>Privacy choices</h3><p>Manage ad consent and privacy preferences.</p></div></div>' +
       '<div class="settings-card-actions">' + act('privacy-choices', 'Privacy choices', 'lock', 'outline') + '</div></section>' : '') +
+    */
+    /* Server connection hidden from end users in Settings.
     (isNativeApp() ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('tree', 20) + '</span><div><h3>Server connection</h3><p>Backend API URL</p></div></div>' +
       '<form data-form="server-url" data-id=""><input name="apiBase" type="url" placeholder="https://aalayam.midhunmoorthiyedam.in" value="' + esc(apiBase()) + '"><p class="form-message" role="status"></p><button type="submit" class="button outline">Save server URL</button></form></section>' : '') +
-    '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('phone', 20) + '</span><div><h3>' + t('mobileApp') + '</h3><p>iPhone & Android</p></div></div>' +
-    '<div class="settings-card-actions">' + act('install', t('installKinfolk'), 'phone', 'outline') + '</div></section>' +
+    */
+    (!isNativeApp() ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('phone', 20) + '</span><div><h3>' + t('mobileApp') + '</h3><p>iPhone & Android</p></div></div>' +
+    '<div class="settings-card-actions">' + act('install', t('installKinfolk'), 'phone', 'outline') + '</div></section>' : '') +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon sand">' + icon('pencil', 20) + '</span><div><h3>Support &amp; Privacy</h3><p>Contact our team or review our privacy policy</p></div></div>' +
     '<div class="settings-card-actions">' + act('support-form', 'Send feedback / Support', 'pencil', 'outline') + '<a class="button outline" href="/privacy.html">Privacy Policy</a></div></section>' +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('spark', 20) + '</span><div><h3>' + esc(t('whatsNew')) + '</h3><p>See release notes and every feature added in each version.</p></div></div>' +
@@ -3567,7 +3592,10 @@ const actions = {
   async logout() {
     playRestoreRan = false;
     try { await api('/api/auth/logout', 'POST'); }
-    finally { setNativeSessionToken(''); }
+    finally {
+      setNativeSessionToken('');
+      localStorage.removeItem('kinfolk_has_session');
+    }
     dialog.close();
     await loadAccount();
     toast('Signed out.');
@@ -3808,6 +3836,7 @@ async function submit(type, id, input, message) {
       authDialog('otp-verify');
       toast(result.message || 'Verification code sent.');
     } else if (result.user) {
+      localStorage.setItem('kinfolk_has_session', '1');
       if (result.sessionToken) setNativeSessionToken(result.sessionToken);
       state.otpPending = null;
       clearInterval(otpCountdownTimer);
@@ -3992,6 +4021,7 @@ async function submit(type, id, input, message) {
   if (type === 'delete-account') {
     await api('/api/account', 'DELETE');
     setNativeSessionToken('');
+    localStorage.removeItem('kinfolk_has_session');
     clearDraft();
     playRestoreRan = false;
     state.user = null;
@@ -4181,11 +4211,13 @@ async function routeLink() {
 async function start() {
   try {
     await loadAccount('', { silent: true });
+    await routeLink().catch(error => toast(error.message));
   } catch {
     layout();
     toast('Aalayam could not connect. You can explore the sample tree.');
+  } finally {
+    document.documentElement.classList.remove('app-boot-loading');
   }
-  await routeLink().catch(error => toast(error.message));
   if ('serviceWorker' in navigator && !isNativeApp()) navigator.serviceWorker.register('/sw.js').catch(console.error);
 }
 window.addEventListener('hashchange', () => routeLink().catch(error => toast(error.message)));
@@ -4493,14 +4525,19 @@ function syncViewport() {
   document.body.classList.toggle('keyboard-open', nextKeyboardOpen);
   if (wasKeyboardOpen !== nextKeyboardOpen) syncAds();
 }
+/*
 let adResizeTimer = null;
+*/
 window.visualViewport?.addEventListener('resize', syncViewport);
 window.visualViewport?.addEventListener('scroll', syncViewport);
 window.addEventListener('resize', () => {
   syncViewport();
+  /*
   clearTimeout(adResizeTimer);
   adResizeTimer = setTimeout(() => syncAds(), 160);
+  */
 });
+/*
 document.addEventListener('visibilitychange', () => {
   adAppBackgrounded = document.visibilityState !== 'visible';
   syncAds();
@@ -4508,6 +4545,7 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('fullscreenchange', () => syncAds());
 window.addEventListener('online', () => syncAds());
 window.addEventListener('aalayam:ad-dock-change', () => setBannerReservedHeight(0));
+*/
 syncDockedBannerClasses();
 document.addEventListener('focusin', event => {
   const target = event.target;
@@ -4521,5 +4559,59 @@ document.addEventListener('focusin', event => {
   }, 240);
 });
 document.addEventListener('focusout', () => setTimeout(syncViewport, 120));
+let lastNativeBackAt = 0;
+window.aalayamHandleNativeBack = function aalayamHandleNativeBack() {
+  if (document.querySelector('.ui-select.open, .ui-date.open')) {
+    closeSelects();
+    return true;
+  }
+  if (dialog.open) {
+    const otpVerifyForm = dialog.querySelector('form[data-form="auth-otp-verify"]');
+    if (otpVerifyForm && state.otpPending) {
+      authDialog(state.otpPending.signup ? 'otp-email' : 'otp', '', { signup: Boolean(state.otpPending.signup) });
+      return true;
+    }
+    closeDialog();
+    return true;
+  }
+  const sidebarEl = document.querySelector('.sidebar.mobile-open');
+  if (sidebarEl) {
+    sidebarEl.classList.remove('mobile-open');
+    document.querySelector('[data-action="menu"]')?.setAttribute('aria-expanded', 'false');
+    return true;
+  }
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.().catch?.(() => {});
+    return true;
+  }
+  if (state.view === 'tree' && state.treeMode !== 'tree') {
+    state.treeMode = 'tree';
+    state.focusMemberId = null;
+    layout();
+    return true;
+  }
+  if (state.view !== 'tree') {
+    state.view = 'tree';
+    layout();
+    return true;
+  }
+  if (!state.user && (state.previewDemo || state.draftMode)) {
+    state.previewDemo = false;
+    state.draftMode = false;
+    layout();
+    return true;
+  }
+  if (location.pathname !== '/' && location.pathname !== '/index.html') {
+    return false;
+  }
+  const now = Date.now();
+  if (now - lastNativeBackAt < 2000) {
+    lastNativeBackAt = 0;
+    return 'exit';
+  }
+  lastNativeBackAt = now;
+  toast('Press back again to exit');
+  return true;
+};
 syncViewport();
 start();
