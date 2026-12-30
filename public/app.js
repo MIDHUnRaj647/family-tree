@@ -1563,31 +1563,191 @@ function drawConnectors() {
   const svg = diagram?.querySelector('.tree-connectors');
   if (!diagram || !svg) return;
   const z = state.zoom || 1;
-  const dRect = diagram.getBoundingClientRect();
-  const pt = rect => ({
-    x: (rect.left - dRect.left) / z + rect.width / (2 * z),
-    left: (rect.left - dRect.left) / z,
-    right: (rect.right - dRect.left) / z,
-    top: (rect.top - dRect.top) / z,
-    bottom: (rect.bottom - dRect.top) / z,
-    cy: (rect.top - dRect.top) / z + rect.height / (2 * z)
+  diagram.style.paddingLeft = '';
+  diagram.style.paddingRight = '';
+  diagram.querySelectorAll('.branch-toggle, ul.children').forEach(el => {
+    el.style.position = '';
+    el.style.left = '';
   });
+  const measurePt = (rect, baseRect) => ({
+    x: (rect.left - baseRect.left) / z + rect.width / (2 * z),
+    left: (rect.left - baseRect.left) / z,
+    right: (rect.right - baseRect.left) / z,
+    top: (rect.top - baseRect.top) / z,
+    bottom: (rect.bottom - baseRect.top) / z,
+    cy: (rect.top - baseRect.top) / z + rect.height / (2 * z)
+  });
+  let dRect = diagram.getBoundingClientRect();
+  let pt = rect => measurePt(rect, dRect);
+  const data = forest();
+  const buildCardMap = () => {
+    const rects = new Map();
+    const els = new Map();
+    diagram.querySelectorAll('.person-card[data-id]').forEach(el => {
+      const id = el.dataset.id;
+      if (!id) return;
+      els.set(id, el);
+      rects.set(id, pt(el.getBoundingClientRect()));
+    });
+    return { rects, els };
+  };
+  let { rects: cardRects, els: cardEls } = buildCardMap();
+  const crossMarriages = [];
+  const seenSpouses = new Set();
+  for (const m of data.members.values()) {
+    if (!m.spouseId) continue;
+    const pairKey = [m.id, m.spouseId].sort().join(':');
+    if (seenSpouses.has(pairKey)) continue;
+    seenSpouses.add(pairKey);
+    const elA = cardEls.get(m.id);
+    const elB = cardEls.get(m.spouseId);
+    if (!elA || !elB) continue;
+    if (elA.closest('.people-row') === elB.closest('.people-row')) continue;
+    const rA = cardRects.get(m.id);
+    const rB = cardRects.get(m.spouseId);
+    const left = rA.x <= rB.x ? rA : rB;
+    const right = rA.x <= rB.x ? rB : rA;
+    const leftId = rA.x <= rB.x ? m.id : m.spouseId;
+    const rightId = rA.x <= rB.x ? m.spouseId : m.id;
+    const sameRowY = (left.cy + right.cy) / 2;
+    let blocked = false;
+    for (const [oid, or] of cardRects) {
+      if (oid === m.id || oid === m.spouseId) continue;
+      if (Math.abs(or.cy - sameRowY) < 42 && or.right > left.right + 4 && or.left < right.left - 4) {
+        blocked = true;
+        break;
+      }
+    }
+    crossMarriages.push({ pairKey, aId: m.id, bId: m.spouseId, leftId, rightId, blocked });
+  }
+  // Center children & toggle directly below the marriage midpoint for adjacent cross-branch couples
+  const centeredToggles = new Map();
+  let extraLeft = 0;
+  let extraRight = 0;
+  const diagWidth = dRect.width / z;
+  for (const cm of crossMarriages) {
+    if (cm.blocked) continue;
+    const elA = cardEls.get(cm.aId);
+    const elB = cardEls.get(cm.bId);
+    const togA = elA?.closest('.branch-top')?.querySelector(':scope > .branch-toggle');
+    const togB = elB?.closest('.branch-top')?.querySelector(':scope > .branch-toggle');
+    const hasA = Boolean(togA && togA.offsetHeight > 0);
+    const hasB = Boolean(togB && togB.offsetHeight > 0);
+    if (hasA === hasB) continue;
+    const primaryId = hasA ? cm.aId : cm.bId;
+    const otherId = hasA ? cm.bId : cm.aId;
+    const toggle = hasA ? togA : togB;
+    const kids = data.branches.get(primaryId) || [];
+    if (!kids.length || !kids.some(k => k.parentId === otherId || k.otherParentId === otherId)) continue;
+    const leftR = cardRects.get(cm.leftId);
+    const rightR = cardRects.get(cm.rightId);
+    const mx = (leftR.right + rightR.left) / 2;
+    const tRect = pt(toggle.getBoundingClientRect());
+    const dx = mx - tRect.x;
+    if (Math.abs(dx) < 2) {
+      centeredToggles.set(toggle, cm.pairKey);
+      continue;
+    }
+    let safeDx = dx;
+    let collides = false;
+    if (ul && !ul.hidden && ul.offsetHeight > 0) {
+      const ulRect = pt(ul.getBoundingClientRect());
+      let minLeftLimit = -Infinity;
+      let maxRightLimit = Infinity;
+      for (const [oid, or] of cardRects) {
+        const oEl = cardEls.get(oid);
+        if (primaryBranch.contains(oEl)) continue;
+        if (or.bottom <= ulRect.top - 4 || or.top >= ulRect.bottom + 4) continue;
+        if (or.left >= ulRect.right - 2) {
+          maxRightLimit = Math.min(maxRightLimit, (or.left - 14) - ulRect.right);
+        } else if (or.right <= ulRect.left + 2) {
+          minLeftLimit = Math.max(minLeftLimit, (or.right + 14) - ulRect.left);
+        } else {
+          collides = true;
+          break;
+        }
+      }
+      if (!collides) {
+        if (dx > 0) safeDx = Math.min(dx, maxRightLimit);
+        else if (dx < 0) safeDx = Math.max(dx, minLeftLimit);
+        if ((dx > 0 && safeDx <= 2) || (dx < 0 && safeDx >= -2)) collides = true;
+      }
+      if (!collides) {
+        extraLeft = Math.max(extraLeft, Math.max(0, 24 - (ulRect.left + safeDx)));
+        extraRight = Math.max(extraRight, Math.max(0, (ulRect.right + safeDx) - (diagWidth - 24)));
+      }
+    }
+    if (!collides) {
+      toggle.style.position = 'relative';
+      toggle.style.left = safeDx.toFixed(1) + 'px';
+      if (ul && !ul.hidden) ul.style.left = safeDx.toFixed(1) + 'px';
+      centeredToggles.set(toggle, { pairKey: cm.pairKey, exactMid: Math.abs(safeDx - dx) < 3 });
+      extraLeft = Math.max(extraLeft, Math.max(0, 24 - (tRect.left + safeDx)));
+      extraRight = Math.max(extraRight, Math.max(0, (tRect.right + safeDx) - (diagWidth - 24)));
+    }
+  }
+  if (extraLeft > 0 || extraRight > 0) {
+    const cs = getComputedStyle(diagram);
+    if (extraLeft > 0) diagram.style.paddingLeft = (parseFloat(cs.paddingLeft || 0) + extraLeft).toFixed(1) + 'px';
+    if (extraRight > 0) diagram.style.paddingRight = (parseFloat(cs.paddingRight || 0) + extraRight).toFixed(1) + 'px';
+  }
+  if (centeredToggles.size || extraLeft > 0 || extraRight > 0) {
+    dRect = diagram.getBoundingClientRect();
+    pt = rect => measurePt(rect, dRect);
+    ({ rects: cardRects, els: cardEls } = buildCardMap());
+  }
   let markup = '';
-  const cardRects = new Map();
-  const cardEls = new Map();
-  diagram.querySelectorAll('.person-card[data-id]').forEach(el => {
-    const id = el.dataset.id;
-    if (!id) return;
-    cardEls.set(id, el);
-    cardRects.set(id, pt(el.getBoundingClientRect()));
-  });
+  const marriageMidpoints = new Map();
+  for (const cm of crossMarriages) {
+    const left = cardRects.get(cm.leftId);
+    const right = cardRects.get(cm.rightId);
+    if (!left || !right) continue;
+    if (!cm.blocked) {
+      const x1 = left.right;
+      const y1 = left.cy;
+      const x2 = right.left;
+      const y2 = right.cy;
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      if (Math.abs(y1 - y2) <= 4) {
+        markup += '<path class="cross-spouse-line" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' L ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+      } else {
+        markup += '<path class="cross-spouse-line" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
+          mx.toFixed(1) + ' ' + y1.toFixed(1) + ', ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+      }
+      markup += '<circle class="marriage-dot" cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="3.5"/>';
+      marriageMidpoints.set(cm.pairKey, { x: mx, y: my, adjacent: true });
+    } else {
+      const x1 = left.x;
+      const y1 = left.top;
+      const x2 = right.x;
+      const y2 = right.top;
+      const mx = (x1 + x2) / 2;
+      const archY = Math.min(y1, y2) - 22;
+      markup += '<path class="cross-spouse-arc" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
+        x1.toFixed(1) + ' ' + archY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + archY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+      markup += '<circle class="marriage-dot" cx="' + mx.toFixed(1) + '" cy="' + (0.25 * ((y1 + y2) / 2) + 0.75 * archY).toFixed(1) + '" r="3"/>';
+    }
+  }
   diagram.querySelectorAll('.branch-top').forEach(topEl => {
     const toggle = topEl.querySelector(':scope > .branch-toggle');
     if (!toggle || toggle.offsetHeight === 0) return;
+    const dst = pt(toggle.getBoundingClientRect());
+    const centeredInfo = centeredToggles.get(toggle);
+    const centeredMid = centeredInfo ? marriageMidpoints.get(centeredInfo.pairKey) : null;
+    if (centeredMid) {
+      if (centeredInfo.exactMid || Math.abs(centeredMid.x - dst.x) <= 4) {
+        markup += '<path d="M ' + centeredMid.x.toFixed(1) + ' ' + centeredMid.y.toFixed(1) + ' L ' + dst.x.toFixed(1) + ' ' + dst.top.toFixed(1) + '"/>';
+      } else {
+        const my = centeredMid.y + (dst.top - centeredMid.y) * 0.52;
+        markup += '<path d="M ' + centeredMid.x.toFixed(1) + ' ' + centeredMid.y.toFixed(1) + ' C ' +
+          centeredMid.x.toFixed(1) + ' ' + my.toFixed(1) + ', ' + dst.x.toFixed(1) + ' ' + my.toFixed(1) + ', ' + dst.x.toFixed(1) + ' ' + dst.top.toFixed(1) + '"/>';
+      }
+      return;
+    }
     const partner = topEl.querySelector('.partner-line');
     const card = topEl.querySelector('.person-card');
     const src = partner ? pt(partner.getBoundingClientRect()) : card ? pt(card.getBoundingClientRect()) : null;
-    const dst = pt(toggle.getBoundingClientRect());
     if (!src) return;
     const y0 = partner ? src.cy : src.bottom;
     markup += '<path d="M ' + src.x.toFixed(1) + ' ' + y0.toFixed(1) + ' L ' + dst.x.toFixed(1) + ' ' + dst.top.toFixed(1) + '"/>';
@@ -1629,59 +1789,6 @@ function drawConnectors() {
       if (dot) markup += '<circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="3"/>';
     });
   });
-  // Cross-branch spouse & co-parent connectors (when both spouses belong to their own ancestor branches)
-  const data = forest();
-  const marriageMidpoints = new Map();
-  const drawnSpouses = new Set();
-  for (const m of data.members.values()) {
-    if (!m.spouseId) continue;
-    const pairKey = [m.id, m.spouseId].sort().join(':');
-    if (drawnSpouses.has(pairKey)) continue;
-    drawnSpouses.add(pairKey);
-    const elA = cardEls.get(m.id);
-    const elB = cardEls.get(m.spouseId);
-    if (!elA || !elB) continue;
-    if (elA.closest('.people-row') === elB.closest('.people-row')) continue;
-    const rA = cardRects.get(m.id);
-    const rB = cardRects.get(m.spouseId);
-    const left = rA.x <= rB.x ? rA : rB;
-    const right = rA.x <= rB.x ? rB : rA;
-    const sameRowY = (left.cy + right.cy) / 2;
-    let blocked = false;
-    for (const [oid, or] of cardRects) {
-      if (oid === m.id || oid === m.spouseId) continue;
-      if (Math.abs(or.cy - sameRowY) < 42 && or.right > left.right + 4 && or.left < right.left - 4) {
-        blocked = true;
-        break;
-      }
-    }
-    if (!blocked) {
-      const x1 = left.right;
-      const y1 = left.cy;
-      const x2 = right.left;
-      const y2 = right.cy;
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      if (Math.abs(y1 - y2) <= 4) {
-        markup += '<path class="cross-spouse-line" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' L ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
-      } else {
-        markup += '<path class="cross-spouse-line" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
-          mx.toFixed(1) + ' ' + y1.toFixed(1) + ', ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
-      }
-      markup += '<circle class="marriage-dot" cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="3.5"/>';
-      marriageMidpoints.set(pairKey, { x: mx, y: my, adjacent: true });
-    } else {
-      const x1 = left.x;
-      const y1 = left.top;
-      const x2 = right.x;
-      const y2 = right.top;
-      const mx = (x1 + x2) / 2;
-      const archY = Math.min(y1, y2) - 22;
-      markup += '<path class="cross-spouse-arc" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
-        x1.toFixed(1) + ' ' + archY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + archY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
-      markup += '<circle class="marriage-dot" cx="' + mx.toFixed(1) + '" cy="' + (0.25 * ((y1 + y2) / 2) + 0.75 * archY).toFixed(1) + '" r="3"/>';
-    }
-  }
   const drawnCoParents = new Set();
   for (const child of data.members.values()) {
     if (!child.parentId || !child.otherParentId) continue;
@@ -1697,6 +1804,7 @@ function drawConnectors() {
     if (primaryEl.closest('.people-row') === otherEl.closest('.people-row')) continue;
     const toggle = primaryEl.closest('.branch-top')?.querySelector(':scope > .branch-toggle');
     if (!toggle || toggle.offsetHeight === 0) continue;
+    if (centeredToggles.has(toggle)) continue;
     const tRect = pt(toggle.getBoundingClientRect());
     const otherRect = cardRects.get(otherId);
     const pairKey = [primaryId, otherId].sort().join(':');
@@ -2056,8 +2164,8 @@ function drawTree(cursor) {
     }
   }
   const visibleRoots = data.roots.filter(member => !paired.has(member.id));
-  if (visibleRoots.length > 1) {
-    const rootOf = new Map();
+  const rootOf = new Map();
+  if (visibleRoots.length > 0) {
     const visibleIds = new Set(visibleRoots.map(r => r.id));
     for (const r of visibleRoots) {
       const stack = [r.id];
@@ -2072,34 +2180,92 @@ function drawTree(cursor) {
         for (const ch of (data.branches.get(cur) || [])) stack.push(ch.id);
       }
     }
-    const adj = new Map(visibleRoots.map(r => [r.id, new Set()]));
-    for (const m of data.members.values()) {
-      const rA = rootOf.get(m.id);
-      if (!rA || !visibleIds.has(rA)) continue;
-      const mates = [...(data.coParents.get(m.id) || []), ...(m.spouseId ? [m.spouseId] : [])];
-      for (const mateId of mates) {
-        const rB = rootOf.get(mateId);
-        if (rB && rB !== rA && visibleIds.has(rB)) {
-          adj.get(rA).add(rB);
-          adj.get(rB).add(rA);
+    if (visibleRoots.length > 1) {
+      const adj = new Map(visibleRoots.map(r => [r.id, new Set()]));
+      for (const m of data.members.values()) {
+        const rA = rootOf.get(m.id);
+        if (!rA || !visibleIds.has(rA)) continue;
+        const mates = [...(data.coParents.get(m.id) || []), ...(m.spouseId ? [m.spouseId] : [])];
+        for (const mateId of mates) {
+          const rB = rootOf.get(mateId);
+          if (rB && rB !== rA && visibleIds.has(rB)) {
+            adj.get(rA).add(rB);
+            adj.get(rB).add(rA);
+          }
         }
       }
+      const ordered = [];
+      const seen = new Set();
+      for (const startRoot of visibleRoots) {
+        if (seen.has(startRoot.id)) continue;
+        // Collect connected component and prefer starting at a degree-1 endpoint so chains align without jumps
+        const comp = [];
+        const cq = [startRoot.id];
+        seen.add(startRoot.id);
+        while (cq.length) {
+          const c = cq.shift();
+          comp.push(c);
+          for (const nb of (adj.get(c) || [])) {
+            if (!seen.has(nb)) { seen.add(nb); cq.push(nb); }
+          }
+        }
+        const endpoint = comp.find(id => adj.get(id).size === 1) || comp[0];
+        const visitedComp = new Set([endpoint]);
+        const bfs = [endpoint];
+        while (bfs.length) {
+          const cur = bfs.shift();
+          ordered.push(data.members.get(cur));
+          for (const nb of (adj.get(cur) || [])) {
+            if (!visitedComp.has(nb)) { visitedComp.add(nb); bfs.push(nb); }
+          }
+        }
+      }
+      visibleRoots.splice(0, visibleRoots.length, ...ordered);
     }
-    const ordered = [];
-    const seen = new Set();
-    for (const r of visibleRoots) {
-      if (seen.has(r.id)) continue;
-      const q = [r.id];
-      seen.add(r.id);
+    // Reorder siblings inside every parent branch so cross-lineage spouses sit on the edge facing each other (avoids dotted bridge arcs)
+    const rootIndex = new Map(visibleRoots.map((r, idx) => [r.id, idx]));
+    const branchPull = (memberId, pRoot, pPos) => {
+      const m = data.members.get(memberId);
+      if (!m) return 0;
+      const mates = [...(m.spouseId ? [m.spouseId] : []), ...(data.coParents.get(memberId) || [])];
+      let directScore = 0;
+      for (const mateId of mates) {
+        const mRoot = rootOf.get(mateId);
+        if (mRoot && mRoot !== pRoot && rootIndex.has(mRoot)) {
+          const diff = rootIndex.get(mRoot) - pPos;
+          directScore += Math.sign(diff) * 1000 + diff;
+        }
+      }
+      if (directScore !== 0) return directScore;
+      let descScore = 0;
+      const q = [...(data.branches.get(memberId) || [])];
+      const visited = new Set([memberId]);
       while (q.length) {
         const cur = q.shift();
-        ordered.push(data.members.get(cur));
-        for (const nb of (adj.get(cur) || [])) {
-          if (!seen.has(nb)) { seen.add(nb); q.push(nb); }
+        if (visited.has(cur.id)) continue;
+        visited.add(cur.id);
+        const curMates = [...(cur.spouseId ? [cur.spouseId] : []), ...(data.coParents.get(cur.id) || [])];
+        for (const mateId of curMates) {
+          const mRoot = rootOf.get(mateId);
+          if (mRoot && mRoot !== pRoot && rootIndex.has(mRoot)) {
+            const diff = rootIndex.get(mRoot) - pPos;
+            descScore += Math.sign(diff) * 10;
+          }
         }
+        for (const ch of (data.branches.get(cur.id) || [])) q.push(ch);
       }
+      return descScore;
+    };
+    for (const [parentId, kids] of data.branches) {
+      if (kids.length <= 1) continue;
+      const pRoot = rootOf.get(parentId);
+      const pPos = rootIndex.get(pRoot);
+      if (pPos === undefined) continue;
+      const ranked = kids.map((k, idx) => ({ k, idx, pull: branchPull(k.id, pRoot, pPos) }));
+      if (ranked.every(r => r.pull === 0)) continue;
+      ranked.sort((a, b) => (a.pull !== b.pull ? a.pull - b.pull : a.idx - b.idx));
+      data.branches.set(parentId, ranked.map(r => r.k));
     }
-    visibleRoots.splice(0, visibleRoots.length, ...ordered);
   }
   const content = document.querySelector('#content');
   if (!state.tree?.members.length) {
@@ -2186,11 +2352,11 @@ function drawTree(cursor) {
     if (entering.length) {
       window.gsap.fromTo(entering,
         { opacity: 0, y: 12 },
-        { opacity: 1, y: 0, duration: 0.25, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity' });
+        { opacity: 1, y: 0, duration: 0.25, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity', onComplete: drawConnectors });
     } else if (!cursor) {
       window.gsap.fromTo(content.querySelectorAll('.roots > .branch > .branch-top .person-card'),
         { opacity: 0, y: 10 },
-        { opacity: 1, y: 0, duration: 0.26, stagger: 0.05, ease: 'power2.out', clearProps: 'transform,opacity' });
+        { opacity: 1, y: 0, duration: 0.26, stagger: 0.05, ease: 'power2.out', clearProps: 'transform,opacity', onComplete: drawConnectors });
     }
   }
   state.animated.clear();
