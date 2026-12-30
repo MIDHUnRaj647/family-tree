@@ -484,7 +484,7 @@ h1 {
 /* Spotlight + Border-Beam Person Cards */
 .person-card {
   position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: 9px; width: 188px; min-height: 62px; padding: 9px;
+  display: flex; align-items: center; gap: 9px; width: 196px; height: 74px; padding: 8px 9px;
   background: var(--surface-elevated);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -508,10 +508,10 @@ h1 {
   animation: beam-spin 7s linear infinite;
   pointer-events: none;
 }
-.person-text { min-width: 0; flex: 1; position: relative; z-index: 1; }
+.person-text { min-width: 0; flex: 1; position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
 .person-text strong, .person-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person-text strong { font-size: 12px; font-weight: 740; }
-.person-text small { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.person-text strong { font-size: 12px; font-weight: 740; line-height: 1.2; }
+.person-text small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
 .person-card > svg { color: var(--muted); position: relative; z-index: 1; }
 .avatar {
   display: inline-grid; place-items: center; position: relative; z-index: 1;
@@ -1063,10 +1063,11 @@ body.keyboard-open .mobile-bottom-nav { display: none !important; }
   .panel-actions .icon-button { min-height: 30px; min-width: 28px; padding: 3px; }
   .canvas { height: max(240px, calc(100dvh - 396px - var(--ad-banner-height, 0px))); }
   .diagram { padding: 38px 14px 93px; }
-  .person-card { width: 148px; min-height: 54px; gap: 6px; padding: 6px; }
+  .person-card { width: 156px; height: 64px; gap: 6px; padding: 6px; }
   .person-card .avatar { width: 32px; height: 32px; }
   .person-text strong { font-size: 10.5px; }
   .person-text small { font-size: 9px; }
+  .me-rel-badge { font-size: 9px; padding: 1px 5px; }
   .partner-line { width: 18px; }
   .partner-line::after { left: 5px; }
 }
@@ -1074,7 +1075,7 @@ body.keyboard-open .mobile-bottom-nav { display: none !important; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 @media (max-width: 350px) {
-  .person-card { width: 130px; }
+  .person-card { width: 136px; height: 64px; }
 }
 
 /* Custom Glassmorphic Dropdowns */
@@ -1640,12 +1641,17 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 }
 .me-rel-badge {
   display: inline-block;
-  margin-top: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 1px;
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--sage);
   color: var(--deep);
-  font-size: 10.5px;
+  font-size: 10px;
+  line-height: 1.35;
   font-weight: 700;
   align-self: flex-start;
 }
