@@ -450,7 +450,7 @@ h1 {
   background-size: 100% 100%, 20px 20px;
 }
 .tree-viewport {
-  position: absolute; inset: 0; overflow: auto;
+  position: absolute; inset: 0; z-index: 1; overflow: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin; scrollbar-color: var(--line-hover) transparent;
 }
@@ -541,7 +541,7 @@ img.sheet { position: absolute; width: 300%; height: 300%; max-width: none; obje
 .entering:nth-child(3n) { animation-delay: .07s; }
 @keyframes emerge { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: none; } }
 
-.canvas-controls, .canvas-note { position: absolute; bottom: 13px; display: flex; align-items: center; gap: 6px; }
+.canvas-controls, .canvas-note { position: absolute; z-index: 5; bottom: 13px; display: flex; align-items: center; gap: 6px; }
 .canvas-controls { left: 14px; }
 .canvas-controls > .icon-button, .zoom-group {
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
