@@ -1645,9 +1645,11 @@ function drawConnectors() {
     const tRect = pt(toggle.getBoundingClientRect());
     const dx = mx - tRect.x;
     if (Math.abs(dx) < 2) {
-      centeredToggles.set(toggle, cm.pairKey);
+      centeredToggles.set(toggle, { pairKey: cm.pairKey, exactMid: true });
       continue;
     }
+    const primaryBranch = toggle.closest('li.branch');
+    const ul = primaryBranch?.querySelector(':scope > ul.children');
     let safeDx = dx;
     let collides = false;
     if (ul && !ul.hidden && ul.offsetHeight > 0) {
