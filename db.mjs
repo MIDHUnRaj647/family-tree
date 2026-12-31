@@ -56,7 +56,9 @@ function buildSchema(client) {
       has_pack INTEGER NOT NULL DEFAULT 0,
       stripe_customer TEXT UNIQUE,
       razorpay_subscription_id TEXT,
-      google_id TEXT UNIQUE
+      google_id TEXT UNIQUE,
+      plan_updated_at ${int64},
+      plan_renews_at ${int64}
     );
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
@@ -75,6 +77,7 @@ function buildSchema(client) {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       share_token TEXT,
+      share_expires ${int64},
       me_member_id TEXT,
       created_at ${int64} NOT NULL
     );
@@ -194,6 +197,13 @@ function buildSchema(client) {
       tier TEXT NOT NULL,
       created_at ${int64} NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS beta_signups (
+      id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      device_note TEXT NOT NULL DEFAULT '',
+      created_at ${int64} NOT NULL
+    );
   `;
 }
 
@@ -238,7 +248,10 @@ export async function createDatabase(env = process.env) {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT UNIQUE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS has_pack INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS razorpay_subscription_id TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at BIGINT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_renews_at BIGINT;
       ALTER TABLE trees ADD COLUMN IF NOT EXISTS share_token TEXT UNIQUE;
+      ALTER TABLE trees ADD COLUMN IF NOT EXISTS share_expires BIGINT;
       ALTER TABLE trees ADD COLUMN IF NOT EXISTS me_member_id TEXT;
       ALTER TABLE members ADD COLUMN IF NOT EXISTS spouse_id TEXT REFERENCES members(id) ON DELETE SET NULL;
       ALTER TABLE members ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
@@ -299,10 +312,19 @@ export async function createDatabase(env = process.env) {
   if (!userCols.has('razorpay_subscription_id')) {
     sqlite.exec('ALTER TABLE users ADD COLUMN razorpay_subscription_id TEXT');
   }
+  if (!userCols.has('plan_updated_at')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN plan_updated_at INTEGER');
+  }
+  if (!userCols.has('plan_renews_at')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN plan_renews_at INTEGER');
+  }
   const treeCols = new Set(sqlite.prepare('PRAGMA table_info(trees)').all().map(col => col.name));
   if (!treeCols.has('share_token')) {
     sqlite.exec('ALTER TABLE trees ADD COLUMN share_token TEXT');
     sqlite.exec('CREATE UNIQUE INDEX IF NOT EXISTS tree_share_token ON trees(share_token) WHERE share_token IS NOT NULL');
+  }
+  if (!treeCols.has('share_expires')) {
+    sqlite.exec('ALTER TABLE trees ADD COLUMN share_expires INTEGER');
   }
   if (!treeCols.has('me_member_id')) {
     sqlite.exec('ALTER TABLE trees ADD COLUMN me_member_id TEXT');

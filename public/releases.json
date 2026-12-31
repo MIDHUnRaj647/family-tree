@@ -1,7 +1,112 @@
 {
   "appName": "Aalayam - The family tree",
-  "latestVersion": "1.4.4",
+  "latestVersion": "1.5.1",
   "releases": [
+    {
+      "version": "1.5.1",
+      "date": "2026-12-31",
+      "tag": "PNG Poster Studio, WhatsApp Card Template & Pre-Launch Fixes",
+      "summary": "Replaced PDF print with an interactive PNG Poster Studio (with diagonal looped watermarks on Free and watermark-free exports on Heritage & Premium), fixed WhatsApp Milestone Cards with profile photos and Google Play template branding, added Photo Crop & Zoom, explicit link creation/revocation, typed DD/MM/YYYY + Year-only dates, and landing page pricing/FAQ/Android Beta capture.",
+      "sections": [
+        {
+          "title": "New & Improved",
+          "items": [
+            {
+              "badge": "New",
+              "text": "PNG Tree Poster Studio: Choose Classic Cream, Royal Emerald, or Minimalist White styles and resolutions up to 4800px with member photos, reliable PNG download, print, and share. Free plan exports carry diagonal looped watermarks; Heritage Pack (₹99 once) and Premium (₹99/month) exports are watermark-free."
+            },
+            {
+              "badge": "New",
+              "text": "WhatsApp Milestone Card Template: Branded 1080×1080 PNG template featuring the Aalayam logo, app name, member profile photo, Available on Google Play badge, and automatic Play Store download link on share."
+            },
+            {
+              "badge": "New",
+              "text": "Interactive Photo Crop & Zoom editor on profile photo upload (JPG, PNG, or WebP · max 2 MB) plus clear Remove photo confirmation."
+            },
+            {
+              "badge": "New",
+              "text": "Android Closed Beta signup form with Google Play opt-in instructions, plus transparent Landing Pricing, FAQ, and honest iOS status."
+            },
+            {
+              "badge": "Improved",
+              "text": "Date picker now supports direct DD/MM/YYYY typing and a Year-only option for historical births and anniversaries."
+            }
+          ]
+        },
+        {
+          "title": "Fixes",
+          "items": [
+            {
+              "badge": "Fix",
+              "text": "Fixed WhatsApp Milestone Card preview broken image (CSP blob URL) and missing member profile photos in card + milestone list rows with cache busting."
+            },
+            {
+              "badge": "Fix",
+              "text": "Prevented Invite-to-update links from auto-creating on open; added explicit Create link, expiry options, revoke controls, and a Settings → Active links manager for share, collaborator, and update links."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed view tabs freezing after poster attempts, persisted last-opened tree across reloads, allowed relationship chips to wrap cleanly, trimmed empty outer Fan Chart rings with + Add placeholders, added step labels to Relationship Finder, added merge undo warning, and fixed Refunds heading overlap."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-12-30",
+      "tag": "Family Timeline, Smart Tree Layout & Date Wheel",
+      "summary": "Added a chronological Family Timeline view, a modern 3-column Year/Month/Day scroll-wheel date picker, seamless intermediate generation insertion & multi-lineage tree connectors, and key fixes for member editing, popups, and zoom controls.",
+      "sections": [
+        {
+          "title": "New Features",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Family Timeline view: Browse births, deduplicated couple weddings, dated memory album photos, and memorials grouped by decade with category filters, chronological sorting, and quick date-completion for undated members."
+            },
+            {
+              "badge": "New",
+              "text": "Three-Column Scroll Wheel Date Picker (Year | Month | Day): Snap-scrolling drum picker with auto-adjusting month/leap-year day counts, instant Year quick-jump input, and clean keyboard/Tab navigation across web and Android."
+            },
+            {
+              "badge": "New",
+              "text": "Intermediate Generation & Flexible Linking: Add parents above existing trees, link existing relatives, insert a generation between already-connected members, pick existing children in the member form, auto-link co-parents as spouses, and auto-expand newly connected branches."
+            }
+          ]
+        },
+        {
+          "title": "Tree Layout & Visual Polish",
+          "items": [
+            {
+              "badge": "Improved",
+              "text": "Multi-lineage tree layout: Automatically orders connected root families and positions cross-branch spouses adjacent to each other so shared children center directly below the marriage midpoint with minimal dotted bridges."
+            },
+            {
+              "badge": "Improved",
+              "text": "Standardized person card heights and single-line relationship badges across desktop and mobile so horizontal spouse connectors stay straight."
+            }
+          ]
+        },
+        {
+          "title": "Fixes",
+          "items": [
+            {
+              "badge": "Fix",
+              "text": "Fixed the Edit Profile button failing silently when opening an existing member's edit dialog (missing top-level initials helper) in both the web app and Android app."
+            },
+            {
+              "badge": "Fix",
+              "text": "Promoted toast notifications into the browser Top Layer (with dialog fallback) so alerts remain visible over open popups and modals."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed tree zoom controls and canvas note appearing underneath person cards by isolating tree viewport and control z-index layers."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "1.4.4",
       "date": "2026-12-30",
