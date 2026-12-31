@@ -1,7 +1,57 @@
 {
   "appName": "Aalayam - The family tree",
-  "latestVersion": "1.5.1",
+  "latestVersion": "1.5.2",
   "releases": [
+    {
+      "version": "1.5.2",
+      "date": "2026-12-31",
+      "tag": "Faster App Load, Tabbed Member Editor & Family Map Polish",
+      "summary": "Modularized and minified frontend bundles with lazy-loaded views & locales for faster mobile startup, upgraded relationship computation to O(N), redesigned the Add/Edit member form with compact tabs & sticky Save bar, improved mobile keyboard/popup handling, and fixed Family Map scrolling, clustering, and quick location editing.",
+      "sections": [
+        {
+          "title": "New & Improved",
+          "items": [
+            {
+              "badge": "Improved",
+              "text": "Faster App Startup & Lazy Loading: Split and minified JS/CSS bundles via esbuild and lazy-loaded heavy modules (Poster Studio, Date Wheel, Alternate Tree Views, Photo Cropper, Milestones, Sharing, Billing, and Malayalam/Hindi dictionaries), reducing initial boot JS size by ~59% raw (~46% gzip)."
+            },
+            {
+              "badge": "Improved",
+              "text": "Streamlined Member Editor: Organized Add/Edit member fields into 4 compact tabs (Basics, Family, Heritage, Contact) with an inline profile photo badge, 1-tap gender pills, a conditional Passed away toggle for Death date, section counts, and a sticky bottom Cancel/Save bar."
+            },
+            {
+              "badge": "Improved",
+              "text": "Faster Tree Rendering: Replaced per-card BFS traversals with a single O(N) relationship pass across Descendant Tree, Pedigree, and Timeline views."
+            },
+            {
+              "badge": "Improved",
+              "text": "Family Map Overview & Quick Edit: Added a location summary bar, case- and whitespace-normalized location grouping, and a one-tap Add location shortcut on unmapped members that opens directly to the Contact tab."
+            }
+          ]
+        },
+        {
+          "title": "Fixes",
+          "items": [
+            {
+              "badge": "Fix",
+              "text": "Fixed Family Map vertical scrolling and narrow-screen card overflow so multi-location trees scroll cleanly inside the workspace on both desktop and mobile."
+            },
+            {
+              "badge": "Fix",
+              "text": "Added a clear privacy message on Family Map for read-only share links where addresses and ancestral house names are hidden."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed desktop Date Picker and select dropdowns clipping inside short modal tabs by anchoring them to the viewport, and fixed the inline photo edit badge stacking behind the avatar."
+            },
+            {
+              "badge": "Fix",
+              "text": "Improved mobile web & Android popup behavior: tapping outside a modal while the keyboard is open now dismisses only the keyboard; popups close only via the Close/Cancel button or Back button."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "1.5.1",
       "date": "2026-12-31",
