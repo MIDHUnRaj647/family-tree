@@ -75,7 +75,7 @@ const i18n = {
     noMatches: 'No matching members.', selectDate: 'Select date', today: 'Today', clear: 'Clear',
     dateDone: 'Done', yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day',
     timelineTab: 'Timeline', timelineAll: 'All', timelineBirths: 'Births', timelineWeddings: 'Weddings',
-    timelineMemories: 'Memories', timelineMemorials: 'Memorials', timelineOldest: 'Oldest first', timelineNewest: 'Newest first',
+    timelineMemories: 'Memories', timelineVoices: 'Voice stories', timelineMemorials: 'Memorials', timelineOldest: 'Oldest first', timelineNewest: 'Newest first',
     timelineBorn: 'Born', timelineMarried: 'Wedding anniversary', timelineEmpty: 'Add birth, wedding, or memorial dates to see your family’s chronological timeline.',
     editMember: 'Edit family member', addNewMember: 'Add a family member', fullName: 'Full name',
     birthDate: 'Birth date', deathDate: 'Death date', gender: 'Gender',
@@ -440,6 +440,56 @@ const activeMeId = () => {
 };
 let activeRecorder = null;
 let recordedAudioBlob = null;
+const voiceBlobCache = new Map();
+function normalizeEpochMs(ts) {
+  const n = Number(ts || 0);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n < 1e11 ? n * 1000 : n;
+}
+function formatDateIST(ts) {
+  const ms = normalizeEpochMs(ts);
+  if (!ms) return '';
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(ms));
+}
+function formatIsoIST(ts) {
+  const ms = normalizeEpochMs(ts);
+  if (!ms) return '';
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(ms));
+}
+async function fetchVoiceBlobUrl(url) {
+  if (!url) return '';
+  if (voiceBlobCache.has(url)) return voiceBlobCache.get(url);
+  const headers = {};
+  if (isNativeApp()) {
+    const token = getNativeSessionToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+  }
+  const resp = await fetch(url, { credentials: 'include', headers });
+  if (!resp.ok) throw new Error('Audio unavailable');
+  const buf = await resp.arrayBuffer();
+  const mime = inferAudioMime({ type: resp.headers.get('content-type') });
+  const blobUrl = URL.createObjectURL(new Blob([buf], { type: mime }));
+  voiceBlobCache.set(url, blobUrl);
+  return blobUrl;
+}
+function hydrateVoicePlayers(root = dialog) {
+  root?.querySelectorAll('audio.voice-audio-player[data-voice-src]').forEach(el => {
+    const src = el.dataset.voiceSrc;
+    if (!src) return;
+    const cached = voiceBlobCache.get(src);
+    if (cached) {
+      if (el.src !== cached) { el.src = cached; el.load?.(); }
+      return;
+    }
+    fetchVoiceBlobUrl(src).then(blobUrl => {
+      if (!el.isConnected || el.dataset.voiceSrc !== src) return;
+      el.src = blobUrl;
+      el.load?.();
+    }).catch(() => {
+      if (el.isConnected && !el.getAttribute('src')) el.src = src;
+    });
+  });
+}
 function inferAudioMime(file) {
   const raw = String(file?.type || '').split(';')[0].trim().toLowerCase();
   const alias = {
@@ -727,7 +777,7 @@ async function importDraftIfNeeded() {
 }
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.aalayam.familytree';
-const DEFAULT_SUPPORT_EMAIL = 'support@aalayam.midhunmoorthiyedam.in';
+const DEFAULT_SUPPORT_EMAIL = 'dhegodcoder@gmail.com';
 const INSTAGRAM_URL = 'https://instagram.com/aalayam.familytree';
 const supportAddress = () => state.supportEmail || DEFAULT_SUPPORT_EMAIL;
 const isNativeApp = () => Boolean(window.Capacitor?.isNativePlatform?.());
@@ -1225,7 +1275,7 @@ function getPlanCatalog() {
       id: 'premium',
       title: t('premiumTitle'),
       price: '₹99',
-      period: '₹99/month',
+      period: '₹99/month or ₹499/year',
       summary: 'Unlimited + Elder Voice + Merging + WhatsApp cards + ad-free + no watermark',
       features: [
         'Unlimited trees, members, profile photos & memory albums',
@@ -1444,7 +1494,7 @@ function landingPricingAndFaqMarkup() {
     ['What is the difference between Guest Draft and a Free account?', 'Guest Draft lets you start immediately on your device with up to 5 members (no sign-in required). Sign in free anytime to unlock cloud sync across devices, up to 50 members, 10 profile photos, and JPEG poster export with a diagonal watermark (ad-supported free tier).'],
     ['Can I export or print my family tree?', 'Yes. Free accounts export a JPEG poster (2400px, Classic Cream) with a diagonal Aalayam watermark. Heritage Pack (₹99 once) and Premium (₹99/month) unlock lossless PNG or JPEG poster export, custom styles, up to 4800px resolution, and zero watermark.'],
     ['What happens if my Premium (₹99/month) subscription lapses?', 'Your family tree, members, photos, memory albums, and voice stories remain completely safe and viewable. Only Premium-only creation and sharing features (such as new Co-Editor invites or Read-only Share Links) pause until you renew.'],
-    ['Who can see my family tree?', 'Your tree is 100% private by default. Nothing is indexed publicly. Only you — plus Co-Editors/Viewers you invite or people with a Read-only Share Link you explicitly create and can revoke anytime — can access it. Addresses, phones, and notes stay hidden on Read-only Share Links.'],
+    ['Who can see my family tree?', 'Your tree is 100% private by default. Nothing is indexed publicly. Only you — plus Co-Editors/Viewers you invite or people with a Read-only Share Link you explicitly create and can revoke anytime — can access it. Addresses, phones, wedding anniversaries, exact dates, occupations, and personal notes stay hidden on Read-only Share Links.'],
     ['When are the Android and iOS apps launching?', 'Android is currently in Google Play Closed Beta — tap Join Android Beta to submit your Gmail and receive an invite. The iOS native app is coming soon; iPhone users can install the Aalayam Web App to their Home Screen today.']
   ];
   return '<section class="landing-proof" aria-label="Highlights">' +
@@ -1454,7 +1504,7 @@ function landingPricingAndFaqMarkup() {
     '</section>' +
     '<section id="landing-pricing" class="landing-pricing" aria-label="Pricing">' +
       '<div class="landing-sec-head"><div class="section-label"><span></span>TRANSPARENT PRICING</div><h2>Start free, upgrade only if you need more</h2>' +
-      '<p>Guest draft includes up to 5 local members. Sign in free for 50 members &amp; cloud sync (ad-supported), or choose ₹99 once / ₹99/month.</p></div>' +
+      '<p>Guest draft includes up to 5 local members. Sign in free for 50 members &amp; cloud sync (ad-supported), or choose Heritage ₹99 once / Premium ₹99/month or ₹499/year.</p></div>' +
       '<div class="plan-grid">' + cards + '</div>' +
     '</section>' +
     '<section class="landing-faq" aria-label="Frequently Asked Questions">' +
@@ -1488,7 +1538,7 @@ function landingView() {
     '<nav class="landing-nav" aria-label="Primary">' +
     act('about', 'About', '', 'text-button') +
     act('contact', 'Contact', '', 'text-button') +
-    act('plans', 'Pricing', '', 'text-button') +
+    '<a class="button text-button" href="#landing-pricing" data-action="plans"><span>Pricing</span></a>' +
     '<a class="button text-button" href="/updates.html"><span>' + t('whatsNew') + '</span></a>' +
     '</nav>' +
     '<div class="top-actions">' + langToggleMarkup(code) +
@@ -1513,7 +1563,7 @@ function landingView() {
     '<button type="button" class="feature-card" data-action="feature-info" data-id="poster"><span class="stat-icon rose">' + icon('print', 22) + '</span><h3>PNG/JPEG Tree Poster</h3><p>Download or print a crisp high-resolution PNG/JPEG keepsake poster of your family tree.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="milestones"><span class="stat-icon green">' + icon('calendar', 22) + '</span><h3>Birthdays &amp; Milestones</h3><p>Track birthdays, anniversaries &amp; remembrances and share WhatsApp cards.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="share"><span class="stat-icon sand">' + icon('share', 22) + '</span><h3>Family Sharing &amp; Invites</h3><p>Invite Co-Editors or share private view-only &amp; Invite-to-update links.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
-    '<button type="button" class="feature-card" data-action="feature-info" data-id="plans"><span class="stat-icon rose">' + icon('crown', 22) + '</span><h3>Transparent ₹99 Plans</h3><p>' + esc(catalog.free.summary) + ' · Heritage ₹99 once · Premium ₹99/month.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
+    '<button type="button" class="feature-card" data-action="feature-info" data-id="plans"><span class="stat-icon rose">' + icon('crown', 22) + '</span><h3>Transparent Plans</h3><p>' + esc(catalog.free.summary) + ' · Heritage ₹99 once · Premium ₹99/month or ₹499/year.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '</section>' +
     landingPricingAndFaqMarkup() +
     '</main>' +
@@ -2184,6 +2234,25 @@ function buildTimelineEvents(members) {
         tags: []
       });
     }
+    for (const v of (m.voices || [])) {
+      const vMs = normalizeEpochMs(v.createdAt);
+      const vDate = vMs ? formatIsoIST(vMs) : '';
+      const vYear = vDate ? Number(vDate.slice(0, 4)) : new Date().getUTCFullYear();
+      datedMemberIds.add(m.id);
+      events.push({
+        type: 'voice',
+        date: vDate || '2026-01-01',
+        year: vYear,
+        dateLabel: vMs ? formatDateIST(vMs) : 'Elder Voice',
+        member: m,
+        voice: v,
+        relTag,
+        title: v.title || (m.name + ' · Voice story'),
+        badge: t('timelineVoices') || 'Voice story',
+        subtitle: m.name + (v.durationSec ? ' · ' + v.durationSec + 's audio' : ' · Elder Voice story'),
+        tags: []
+      });
+    }
     if (flexDateRe.test(m.death || '')) {
       datedMemberIds.add(m.id);
       let ageNote = '';
@@ -2208,7 +2277,7 @@ function buildTimelineEvents(members) {
       });
     }
   }
-  const counts = { all: events.length, birth: 0, wedding: 0, memory: 0, death: 0 };
+  const counts = { all: events.length, birth: 0, wedding: 0, memory: 0, voice: 0, death: 0 };
   let minYear = Infinity;
   let maxYear = -Infinity;
   for (const ev of events) {
@@ -2244,6 +2313,7 @@ function renderTimelineMarkup(members) {
     { id: 'birth', label: t('timelineBirths'), count: counts.birth },
     { id: 'wedding', label: t('timelineWeddings'), count: counts.wedding },
     { id: 'memory', label: t('timelineMemories'), count: counts.memory },
+    { id: 'voice', label: t('timelineVoices') || 'Voice stories', count: counts.voice },
     { id: 'death', label: t('timelineMemorials'), count: counts.death }
   ].filter(f => f.id === 'all' || f.count > 0);
   const spanText = minYear === maxYear
@@ -2298,7 +2368,10 @@ function renderTimelineMarkup(members) {
         (editable ? act('edit', 'Edit', 'pencil', 'outline', m.id) : act('member', 'View', 'users', 'outline', m.id)) + '</div>'
       ).join('') + '</div></details>'
     : '';
-  return '<div class="timeline-scroll">' +
+  const sharedPrivacyNote = state.sharedMode
+    ? '<p class="modal-intro" style="margin:0 0 12px">Read-only share links hide wedding anniversaries, exact dates, occupations, and personal details for family privacy.</p>'
+    : '';
+  return '<div class="timeline-scroll">' + sharedPrivacyNote +
     '<div class="timeline-toolbar">' +
       '<div class="timeline-summary"><strong>' + esc(spanText) + '</strong><small>' + counts.all + (counts.all === 1 ? ' milestone' : ' milestones') + '</small></div>' +
       '<div class="timeline-controls">' +
@@ -3229,12 +3302,17 @@ function memberDialog(id) {
   const voiceSection = state.user
     ? '<section class="profile-section"><h3>Elder voice stories (' + voices.length + ')</h3>' +
       (voices.length ? '<div class="voice-list">' + voices.map(v => {
-        const metaParts = [v.durationSec ? v.durationSec + 's' : '', v.createdAt ? formatRenewalDate(v.createdAt) : ''].filter(Boolean);
+        const recDate = v.createdAt ? 'Recorded ' + formatDateIST(v.createdAt) : '';
+        const metaParts = [v.durationSec ? v.durationSec + 's' : '', recDate].filter(Boolean);
         return '<div class="voice-item"><div class="voice-head"><div><strong>' + esc(v.title) + '</strong>' +
           (metaParts.length ? '<small style="display:block">' + esc(metaParts.join(' · ')) + '</small>' : '') +
           '</div>' +
-          (editable ? '<button type="button" class="button text-button" data-action="delete-voice" data-id="' + esc(id + ':' + v.id) + '">Remove</button>' : '') +
-          '</div><audio controls preload="metadata" src="' + esc(mediaUrl(v.url)) + '"></audio></div>';
+          (editable ? '<span class="voice-head-actions">' +
+            '<button type="button" class="button text-button" data-action="edit-voice" data-id="' + esc(id + ':' + v.id) + '">Edit</button>' +
+            '<button type="button" class="button text-button" data-action="delete-voice" data-id="' + esc(id + ':' + v.id) + '">Remove</button>' +
+            '</span>' : '') +
+          '</div><audio class="voice-audio-player" controls playsinline preload="metadata" data-voice-src="' + esc(mediaUrl(v.url)) + '"></audio>' +
+          (v.transcript ? '<p class="voice-transcript">' + esc(v.transcript) + '</p>' : '') + '</div>';
       }).join('') + '</div>'
         : '<p class="modal-intro">Record (up to 60s) or upload short audio stories and blessings from elders.</p>') +
       (editable ? (isPremium()
@@ -3243,11 +3321,13 @@ function memberDialog(id) {
             '<input id="voice-title-input" type="text" maxlength="100" placeholder="Story title (e.g. Childhood in Thrissur)">' +
             uiSelect('', [{ value: 'English', label: 'English' }, { value: 'Malayalam', label: 'മലയാളം (Malayalam)' }, { value: 'Hindi', label: 'हिन्दी (Hindi)' }, { value: 'Other', label: 'Other language' }], 'English', { id: 'voice-lang-sel', searchable: false, ariaLabel: 'Voice language' }) +
           '</div>' +
+          '<textarea id="voice-transcript-input" maxlength="2000" rows="2" placeholder="Optional transcript or translation notes…"></textarea>' +
           '<div class="form-actions">' +
             '<button type="button" class="button outline" data-action="toggle-record" data-id="' + esc(id) + '">' + icon('mic', 15) + '<span>Record (up to 60s)</span></button>' +
             '<label class="button outline">' + icon('plus', 15) + '<span>Upload audio</span><input class="sr-only" id="voice-file-input" type="file" accept="audio/*" data-member-id="' + esc(id) + '"></label>' +
+            '<button type="button" class="button outline" id="voice-cancel-btn" data-action="cancel-voice-preview" data-id="' + esc(id) + '" hidden>Cancel</button>' +
             '<button type="button" class="button primary" id="voice-save-btn" data-action="save-recorded-voice" data-id="' + esc(id) + '" hidden>Save recording</button>' +
-          '</div><small class="field-note" id="voice-rec-status">Up to 60s live recording or 2 MB audio file (WebM, MP4/M4A, MP3, WAV).</small><audio id="voice-preview" controls hidden></audio></div>'
+          '</div><small class="field-note" id="voice-rec-status">Up to 60s live recording or 2 MB audio file (WebM, MP4/M4A, MP3, WAV).</small><audio id="voice-preview" controls playsinline preload="metadata" hidden></audio></div>'
         : '<div class="plan-upgrade-inline"><small>Elder Voice Stories (60s audio recordings) are included in Aalayam Premium.</small>' + act('plans', 'Upgrade to Premium', 'crown', 'outline') + '</div>') : '') +
       '</section>'
     : '';
@@ -3308,6 +3388,7 @@ function memberDialog(id) {
     tributesSection +
     (editable ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger', id) + '</div>' : ''),
   { className: 'profile-modal' });
+  hydrateVoicePlayers();
 }
 function relationship(label, members, kind = '') {
   return members.length ? '<section class="profile-section"><h3>' + label + '</h3><div class="modal-list">' +
@@ -3341,8 +3422,7 @@ function updateSearch() {
   document.querySelector('#search-results').innerHTML = matches.map(m => personRow(m)).join('') || '<p class="modal-intro">' + t('noMatches') + '</p>';
 }
 function formatRenewalDate(ts) {
-  if (!ts) return '';
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(Number(ts)));
+  return formatDateIST(ts);
 }
 function planUsageHtml() {
   const account = state.user;
@@ -3357,14 +3437,30 @@ function planUsageHtml() {
   const activeAlbums = (state.tree?.members || []).reduce((s, m) => s + (m.memories?.length || 0), 0);
   const activeVoices = (state.tree?.members || []).reduce((s, m) => s + (m.voices?.length || 0), 0);
   const treesUsed = account.treeCount ?? state.trees?.length ?? 0;
-  const fallbackRenewTs = account.planRenewsAt || (plan === 'premium' && account.planUpdatedAt ? (Number(account.planUpdatedAt) + 30 * 86_400_000) : null);
+  const isYearly = account.planCycle === 'yearly';
+  const amountText = account.planAmount ? '₹' + account.planAmount + (isYearly ? '/year' : '/month') : (isYearly ? '₹499/year' : '₹99/month');
+  const startedText = account.planUpdatedAt ? formatDateIST(account.planUpdatedAt) : '';
+  const renewTs = account.planRenewsAt || (plan === 'premium' ? ((normalizeEpochMs(account.planUpdatedAt) || Date.now()) + (isYearly ? 365 : 30) * 86_400_000) : null);
+  const renewText = renewTs ? formatDateIST(renewTs) : '';
   const renewLine = plan === 'premium'
-    ? (fallbackRenewTs ? 'Next billing / renewal: ' + formatRenewalDate(fallbackRenewTs) : 'Active monthly subscription (₹99/month)')
+    ? 'Premium active · ' + (isYearly ? 'Yearly' : 'Monthly') + ' (' + amountText + ')'
     : plan === 'pack'
-      ? 'One-time Heritage Pack (₹99 once · never expires)'
-      : 'Free plan (ad-supported)';
+      ? 'One-time Heritage Pack (₹99 once · Lifetime, no renewal)'
+      : 'Free plan (₹0 · Ad-supported, no renewal)';
+  const billingDetails = plan === 'premium'
+    ? '<div class="plan-billing-details">' +
+        '<span>Cycle: <strong>' + (isYearly ? 'Yearly' : 'Monthly') + ' (' + esc(amountText) + ')</strong></span>' +
+        (startedText ? '<span>Started: <strong>' + esc(startedText) + '</strong></span>' : '') +
+        (renewText ? '<span>Next renewal: <strong>' + esc(renewText) + '</strong></span>' : '') +
+        '<span>Payment: <strong>' + esc(account.planPaymentMethod || 'Razorpay / Stripe / Play') + '</strong></span>' +
+      '</div>' +
+      '<small class="field-note" style="margin:2px 0 0">' +
+      (account.canManageBilling ? 'Manage or cancel anytime via Manage billing below.' : 'Renews automatically until cancelled in Google Play Subscriptions, Razorpay, or by contacting support.') +
+      '</small>'
+    : '';
   return '<div class="plan-usage-summary">' +
     '<div class="plan-usage-status">' + esc(renewLine) + '</div>' +
+    billingDetails +
     '<div class="plan-usage-meters">' +
       '<span>Trees: <strong>' + treesUsed + ' / ' + tCap + '</strong></span>' +
       (state.tree ? '<span>Members (tree): <strong>' + activeMembers + ' / ' + mCap + '</strong></span>' : '') +
@@ -3392,9 +3488,9 @@ function showSettings() {
     '<div class="settings-row">' + langToggleMarkup(getLang()) + themeToggleMarkup() +
     '</div></section>' +
     '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon rose">' + icon('crown', 20) + '</span><div><h3>' + t('plan') + '</h3><p>' +
-    (account?.plan === 'premium' ? t('premiumTitle') + ' (₹99/month) · ' + t('adFree') : account?.plan === 'pack' ? 'Heritage Pack (₹99 once) · ' + t('adFree') : t('adSupported')) + '</p></div></div>' +
+    (account?.plan === 'premium' ? t('premiumTitle') + ' (₹99/month or ₹499/year) · ' + t('adFree') : account?.plan === 'pack' ? 'Heritage Pack (₹99 once) · ' + t('adFree') : t('adSupported')) + '</p></div></div>' +
     planUsageHtml() +
-    '<div class="settings-card-actions">' + act('plans', t('viewPlans'), 'crown', 'outline') + '</div></section>' +
+    '<div class="settings-card-actions">' + act('plans', t('viewPlans'), 'crown', 'outline') + (account?.canManageBilling ? act('portal', 'Manage billing', '', 'outline') : '') + '</div></section>' +
     (account && state.tree?.id && isTreeOwner() ? '<section class="settings-card"><div class="settings-card-head"><span class="stat-icon green">' + icon('link', 20) + '</span><div><h3>Active share &amp; update links</h3><p>View expiry dates or revoke active read-only, collaborator, and Invite-to-update links for ' + esc(state.tree.name) + '.</p></div></div>' +
     '<div class="settings-card-actions">' + act('manage-links', 'Manage active links', 'link', 'outline') + '</div></section>' : '') +
     /*
@@ -3527,7 +3623,7 @@ function featureDetailModal(id, sourceCard = null) {
 }
 function supportDialog() {
   const account = state.user;
-  modal('Support & Feedback', '<p class="modal-intro">Send a message directly to our team and we’ll reply by email.</p>' +
+  modal('Support & Feedback', '<p class="modal-intro">Send a message directly to our team at <a href="mailto:' + esc(supportAddress()) + '"><strong>' + esc(supportAddress()) + '</strong></a> or via the form below — we’ll reply by email.</p>' +
     '<form data-form="support" data-id="">' +
     '<label>Topic' + uiSelect('category', [
       { value: 'Feedback', label: 'Feedback & Suggestions' },
@@ -3570,8 +3666,8 @@ function plans() {
     '</section>';
   const premiumCard = '<section class="plan-card plan-featured' + (plan === 'premium' ? ' plan-current' : '') + '">' +
     '<div class="plan-head"><span class="plan-tier">' + icon('crown', 16) + ' ' + esc(catalog.premium.title) + '</span>' +
-    '<span class="plan-badge plan-badge-gold">' + (plan === 'premium' ? 'Current' : '₹99/month') + '</span></div>' +
-    '<div class="plan-price"><strong>' + premPriceText + '</strong><span>/ month</span></div>' +
+    '<span class="plan-badge plan-badge-gold">' + (plan === 'premium' ? 'Current' : '₹99/mo · ₹499/yr') + '</span></div>' +
+    '<div class="plan-price"><strong>' + premPriceText + '</strong><span>/ month (or ₹499 / year)</span></div>' +
     '<ul class="plan-list">' + catalog.premium.features.map(f => '<li>' + esc(f) + '</li>').join('') + '</ul>' +
     '<div class="plan-cta">' + (!state.user ? act('register', t('createTree'), 'crown', 'primary') :
       plan !== 'premium' && canBuyPrem ? act('checkout', 'Go Premium · ' + premPriceText + '/month', 'crown', 'primary') :
@@ -5542,7 +5638,7 @@ function shareTreeModal() {
     { value: '90', label: '90 days' },
     { value: '0', label: 'No expiry' }
   ];
-  modal('Share family tree', '<div class="share-box"><p class="modal-intro">Create a private read-only link (addresses, phones, personal notes, and poster/card downloads stay hidden or disabled for visitors). You can revoke it anytime.</p>' +
+  modal('Share family tree', '<div class="share-box"><p class="modal-intro">Create a private read-only link (exact birth/anniversary dates, addresses, phones, occupations, personal notes, and poster/card downloads stay hidden or disabled for privacy). You can revoke it anytime.</p>' +
     (shareUrl
       ? '<input class="share-url" type="text" readonly value="' + esc(shareUrl) + '">' +
         '<small class="field-note">' + esc(formatShortExpiry(shareExpires)) + '</small>' +
@@ -6056,6 +6152,52 @@ const actions = {
     memberDialog(memberId);
     toast('Voice story removed.');
   },
+  'edit-voice'(button) {
+    const [memberId, voiceId] = button.dataset.id.split(':');
+    const member = memberMap().get(memberId);
+    const voice = member?.voices?.find(v => v.id === voiceId);
+    if (!voice) return;
+    const langMatch = /\s*\[(English|Malayalam|Hindi|Other)\]\s*$/i.exec(voice.title || '');
+    const baseTitle = langMatch ? voice.title.slice(0, langMatch.index).trim() : (voice.title || '');
+    const curLang = langMatch ? langMatch[1] : 'English';
+    modal('Edit voice story', form('edit-voice', memberId + ':' + voiceId,
+      '<div class="form-pair">' +
+        input('Story title', 'title', baseTitle, { max: 100, required: true }) +
+        '<label>Language' + uiSelect('lang', [{ value: 'English', label: 'English' }, { value: 'Malayalam', label: 'മലയാളം (Malayalam)' }, { value: 'Hindi', label: 'हिन्दी (Hindi)' }, { value: 'Other', label: 'Other language' }], curLang, { searchable: false }) + '</label>' +
+      '</div>' +
+      '<label>Transcript or translation notes (optional)<textarea name="transcript" maxlength="2000" rows="3" placeholder="Optional transcript or notes…">' + esc(voice.transcript || '') + '</textarea></label>',
+      'Save changes', act('member', t('cancel'), '', 'outline', memberId)));
+  },
+  'cancel-voice-preview'(button) {
+    recordedAudioBlob = null;
+    const previewEl = dialog.querySelector('#voice-preview');
+    const saveBtn = dialog.querySelector('#voice-save-btn');
+    const cancelBtn = dialog.querySelector('#voice-cancel-btn');
+    const statusEl = dialog.querySelector('#voice-rec-status');
+    const fileInput = dialog.querySelector('#voice-file-input');
+    const titleInput = dialog.querySelector('#voice-title-input');
+    const trInput = dialog.querySelector('#voice-transcript-input');
+    const recBtnSpan = dialog.querySelector('[data-action="toggle-record"] span');
+    if (previewEl) {
+      previewEl.pause?.();
+      if (previewEl.dataset.blobUrl) URL.revokeObjectURL(previewEl.dataset.blobUrl);
+      delete previewEl.dataset.blobUrl;
+      previewEl.removeAttribute('src');
+      previewEl.hidden = true;
+    }
+    if (fileInput) fileInput.value = '';
+    if (titleInput) titleInput.value = '';
+    if (trInput) trInput.value = '';
+    if (saveBtn) saveBtn.hidden = true;
+    if (cancelBtn) cancelBtn.hidden = true;
+    if (recBtnSpan) recBtnSpan.textContent = 'Record (up to 60s)';
+    if (statusEl) statusEl.textContent = 'Up to 60s live recording or 2 MB audio file (WebM, MP4/M4A, MP3, WAV).';
+  },
+  async 'back-workspace'() {
+    if (dialog.open) dialog.close();
+    if (state.user) await loadAccount();
+    else landingView();
+  },
   async 'delete-tribute'(button) {
     const [memberId, tribId] = button.dataset.id.split(':');
     await api('/api/tributes/' + tribId, 'DELETE');
@@ -6067,6 +6209,7 @@ const actions = {
     const statusEl = dialog.querySelector('#voice-rec-status');
     const previewEl = dialog.querySelector('#voice-preview');
     const saveBtn = dialog.querySelector('#voice-save-btn');
+    const cancelBtn = dialog.querySelector('#voice-cancel-btn');
     if (activeRecorder && activeRecorder.state === 'recording') {
       activeRecorder.stop();
       return;
@@ -6104,12 +6247,14 @@ const actions = {
         previewEl.hidden = false;
       }
       if (saveBtn) saveBtn.hidden = false;
+      if (cancelBtn) cancelBtn.hidden = false;
       if (statusEl) statusEl.textContent = 'Recorded ' + dur + 's · Ready to save';
       button.querySelector('span').textContent = 'Record again';
     };
     activeRecorder.start();
     button.querySelector('span').textContent = 'Stop recording';
     if (saveBtn) saveBtn.hidden = true;
+    if (cancelBtn) cancelBtn.hidden = true;
     recordTimer = setInterval(() => {
       const sec = Math.floor((Date.now() - recordStart) / 1000);
       if (statusEl) statusEl.textContent = 'Recording… ' + sec + 's / 60s';
@@ -6123,10 +6268,11 @@ const actions = {
     const rawTitle = (dialog.querySelector('#voice-title-input')?.value || '').trim() || 'Voice story';
     const lang = (dialog.querySelector('#voice-lang-sel')?.value || '').trim();
     const title = (lang && !rawTitle.includes('[' + lang + ']')) ? (rawTitle + ' [' + lang + ']').slice(0, 120) : rawTitle;
+    const transcript = (dialog.querySelector('#voice-transcript-input')?.value || '').trim().slice(0, 2000);
     const dur = Math.max(0, Math.round(recordedAudioBlob._durationSec || 0));
     const uploadMime = inferAudioMime(recordedAudioBlob);
     const uploadBody = recordedAudioBlob.type === uploadMime ? recordedAudioBlob : new Blob([recordedAudioBlob], { type: uploadMime });
-    await api('/api/members/' + memberId + '/voices?title=' + encodeURIComponent(title) + '&duration=' + dur, 'POST', uploadBody);
+    await api('/api/members/' + memberId + '/voices?title=' + encodeURIComponent(title) + '&duration=' + dur + '&transcript=' + encodeURIComponent(transcript), 'POST', uploadBody);
     recordedAudioBlob = null;
     await loadTree(state.tree.id);
     memberDialog(memberId);
@@ -6456,7 +6602,10 @@ document.addEventListener('keydown', event => {
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const croppedPhotoMap = new WeakMap();
 
-async function openPhotoCropper(file) {
+async function openPhotoCropper(file, opts = {}) {
+  const cropTitle = opts.title || 'Adjust profile photo';
+  const cropIntro = opts.intro || 'Drag the photo and use the slider to center the face inside the circle.';
+  const cropShape = opts.shape === 'square' ? 'square' : 'circle';
   if (file.size > MAX_PHOTO_BYTES) throw new Error(file.name + ' exceeds the 2 MB photo limit.');
   let bitmap;
   try { bitmap = await createImageBitmap(file); }
@@ -6465,12 +6614,12 @@ async function openPhotoCropper(file) {
   return new Promise(resolve => {
     const cropDlg = document.createElement('dialog');
     cropDlg.className = 'crop-dialog';
-    cropDlg.setAttribute('aria-label', 'Crop profile photo');
+    cropDlg.setAttribute('aria-label', cropTitle);
     cropDlg.innerHTML =
-      '<header class="modal-head"><h2>Adjust profile photo</h2>' +
+      '<header class="modal-head"><h2>' + esc(cropTitle) + '</h2>' +
         '<button type="button" class="icon-button" data-crop-cancel aria-label="Cancel crop">' + icon('close', 18) + '</button></header>' +
       '<div class="modal-body">' +
-        '<p class="modal-intro">Drag the photo and use the slider to center the face inside the circle.</p>' +
+        '<p class="modal-intro">' + esc(cropIntro) + '</p>' +
         '<div class="crop-stage-wrap"><canvas class="crop-stage" width="280" height="280"></canvas></div>' +
         '<label class="crop-zoom-row"><span>Zoom</span><input type="range" class="crop-zoom-slider" min="1" max="3" step="0.02" value="1"></label>' +
         '<div class="form-actions">' +
@@ -6511,18 +6660,26 @@ async function openPhotoCropper(file) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(bitmap, dx, dy, drawW, drawH);
 
-      // Circular mask preview
+      // Overlay crop frame preview (circle for profile, rounded square for album memory)
       ctx.save();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
       ctx.beginPath();
       ctx.rect(0, 0, canvas.width, canvas.height);
-      ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2 - 10, 0, Math.PI * 2, true);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2 - 10, 0, Math.PI * 2);
-      ctx.stroke();
+      if (cropShape === 'square') {
+        ctx.rect(canvas.width - 14, 14, -(canvas.width - 28), canvas.height - 28);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
+      } else {
+        ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2 - 10, 0, Math.PI * 2, true);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2 - 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     };
 
@@ -7006,6 +7163,16 @@ async function submit(type, id, input, message) {
     await loadTree(state.tree.id);
     memberDialog(id);
     toast('Added to memory album.');
+  } else if (type === 'edit-voice') {
+    const [memberId, voiceId] = id.split(':');
+    const rawTitle = String(input.title || '').trim() || 'Voice story';
+    const lang = String(input.lang || '').trim();
+    const title = (lang && !rawTitle.includes('[' + lang + ']')) ? (rawTitle + ' [' + lang + ']').slice(0, 120) : rawTitle.slice(0, 120);
+    const transcript = String(input.transcript || '').trim().slice(0, 2000);
+    await api('/api/voices/' + encodeURIComponent(voiceId), 'PATCH', { title, transcript });
+    await loadTree(state.tree.id);
+    memberDialog(memberId);
+    toast('Voice story updated.');
   } else if (type === 'add-tribute') {
     await api('/api/members/' + id + '/tributes', 'POST', { message: input.message });
     await loadTree(state.tree.id);
@@ -7082,18 +7249,32 @@ async function routeLink() {
   if (value === 'google-error') { history.replaceState(null, '', cleanUrl()); toast('Google sign-in could not be completed. Please try again.'); return; }
   if (value.startsWith('share=')) {
     const shareToken = value.slice(6).trim();
-    // Clear any previously loaded shared or workspace tree immediately so invalid tokens never leak prior family data
+    const hadPriorTree = Boolean(state.tree || app.querySelector('.tree-panel'));
+    if (dialog.open) dialog.close();
+    // Immediately wipe any loaded workspace or shared tree from memory and DOM so invalid tokens never expose family data
     state.sharedMode = false;
     state.previewDemo = false;
     state.tree = null;
     state.open.clear();
     state.zoom = 1;
     state.view = 'tree';
-    layout();
-    if (!shareToken) {
+    landingView();
+    const handleShareError = err => {
+      state.sharedMode = false;
+      state.previewDemo = false;
+      state.tree = null;
+      state.open.clear();
       history.replaceState(null, '', cleanUrl());
-      modal('Share link unavailable', '<p class="modal-intro">This family share link is incomplete or invalid.</p>' +
-        '<div class="form-actions">' + act('close', 'Close', '', 'primary') + '</div>');
+      landingView();
+      if (!hadPriorTree) {
+        toast(err?.message || 'This shared link is invalid, expired, or has been revoked.');
+        return;
+      }
+      modal('Share link unavailable', '<p class="modal-intro">' + esc(err?.message || 'This shared link is invalid, expired, or has been revoked.') + '</p>' +
+        '<div class="form-actions">' + (state.user ? act('back-workspace', 'Back to my workspace', '', 'primary') : act('register', 'Start your own tree', 'plus', 'primary') + act('close', 'Close', '', 'outline')) + '</div>');
+    };
+    if (!shareToken) {
+      handleShareError({ message: 'This family share link is incomplete or invalid.' });
       return;
     }
     try {
@@ -7106,15 +7287,7 @@ async function routeLink() {
       state.view = 'tree';
       layout();
     } catch (error) {
-      state.sharedMode = false;
-      state.previewDemo = false;
-      state.tree = null;
-      state.open.clear();
-      history.replaceState(null, '', cleanUrl());
-      layout();
-      if (state.user) await loadAccount('', { silent: true }).catch(() => {});
-      modal('Share link unavailable', '<p class="modal-intro">' + esc(error.message || 'This shared link is invalid, expired, or has been revoked.') + '</p>' +
-        '<div class="form-actions">' + (state.user ? act('close', 'Back to my workspace', '', 'primary') : act('register', 'Start your own tree', 'plus', 'primary') + act('close', 'Close', '', 'outline')) + '</div>');
+      handleShareError(error);
     }
     return;
   }
@@ -7677,6 +7850,7 @@ document.addEventListener('change', async event => {
     recordedAudioBlob._fileName = file.name;
     const previewEl = dialog.querySelector('#voice-preview');
     const saveBtn = dialog.querySelector('#voice-save-btn');
+    const cancelBtn = dialog.querySelector('#voice-cancel-btn');
     const statusEl = dialog.querySelector('#voice-rec-status');
     if (previewEl) {
       if (previewEl.dataset.blobUrl) URL.revokeObjectURL(previewEl.dataset.blobUrl);
@@ -7694,6 +7868,7 @@ document.addEventListener('change', async event => {
       previewEl.hidden = false;
     }
     if (saveBtn) saveBtn.hidden = false;
+    if (cancelBtn) cancelBtn.hidden = false;
     if (statusEl) statusEl.textContent = file.name + ' · Ready to save';
     return;
   }
@@ -7726,8 +7901,11 @@ document.addEventListener('change', async event => {
   }
   let chosenFile = file;
   if (file && isProfileCropTarget) {
+    const isAlbum = formEl?.dataset.form === 'add-memory';
     try {
-      const cropped = await openPhotoCropper(file);
+      const cropped = await openPhotoCropper(file, isAlbum
+        ? { title: 'Adjust album photo', intro: 'Drag the photo and use the slider to frame your memory photo.', shape: 'square' }
+        : { title: 'Adjust profile photo', intro: 'Drag the photo and use the slider to center the face inside the circle.', shape: 'circle' });
       if (!cropped) {
         if (!croppedPhotoMap.has(fileInput)) fileInput.value = '';
         return;

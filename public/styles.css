@@ -597,9 +597,10 @@ dialog {
 }
 dialog::backdrop { background: rgba(4, 8, 6, 0.72); backdrop-filter: blur(6px); }
 .modal-head {
-  position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: sticky; z-index: 10; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 15px 18px; border-bottom: 1px solid var(--line);
-  background: var(--surface); backdrop-filter: blur(16px);
+  background: var(--surface-solid);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 .modal-head h2 { font: 500 24px/1.15 var(--serif); overflow-wrap: anywhere; }
 .modal-body { padding: 16px 18px 20px; scroll-padding-bottom: 28px; }
@@ -1783,6 +1784,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 }
 .timeline-item.type-wedding .timeline-node { background: #d97706; }
 .timeline-item.type-memory .timeline-node { background: #0d9488; }
+.timeline-item.type-voice .timeline-node { background: #10b981; }
 .timeline-item.type-death .timeline-node { background: #b48a4e; }
 .timeline-card {
   padding: 11px 13px; border-radius: 14px; border: 1px solid var(--line);
@@ -1802,6 +1804,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 [data-theme="dark"] .timeline-type-badge.type-wedding { color: #fbbf24; }
 .timeline-type-badge.type-memory { background: rgba(13, 148, 136, 0.14); color: #0f766e; }
 [data-theme="dark"] .timeline-type-badge.type-memory { color: #5eead4; }
+.timeline-type-badge.type-voice { background: rgba(16, 185, 129, 0.15); color: #047857; }
+[data-theme="dark"] .timeline-type-badge.type-voice { color: #6ee7b7; }
 .timeline-type-badge.type-death { background: rgba(180, 138, 78, 0.16); color: #8c6223; }
 [data-theme="dark"] .timeline-type-badge.type-death { color: #e7c98f; }
 .timeline-card-body { display: flex; align-items: center; gap: 10px; }
@@ -1898,9 +1902,18 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
   border: 1px solid var(--line);
   background: var(--surface-elevated);
 }
-.voice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.voice-head strong { font-size: 13px; }
+.voice-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.voice-head > div { min-width: 0; flex: 1; }
+.voice-head strong { font-size: 13px; overflow-wrap: anywhere; }
 .voice-head small { color: var(--muted); }
+.voice-head-actions { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.voice-transcript { margin: 6px 0 2px; font-size: 12.5px; color: var(--muted); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.plan-billing-details {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 12px;
+  font-size: 12px; color: var(--muted); padding: 7px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.plan-billing-details strong { color: var(--ink); }
 .voice-item audio, #voice-preview { width: 100%; height: 36px; margin-top: 4px; }
 .voice-recorder-box { display: grid; gap: 8px; margin-top: 8px; }
 .voice-wave-mock { height: 22px; border-radius: 6px; background: var(--sage); margin-top: 6px; }

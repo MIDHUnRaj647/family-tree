@@ -58,7 +58,9 @@ function buildSchema(client) {
       razorpay_subscription_id TEXT,
       google_id TEXT UNIQUE,
       plan_updated_at ${int64},
-      plan_renews_at ${int64}
+      plan_renews_at ${int64},
+      billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+      billing_amount INTEGER
     );
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
@@ -155,6 +157,7 @@ function buildSchema(client) {
       tree_id TEXT NOT NULL REFERENCES trees(id) ON DELETE CASCADE,
       member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
       title TEXT NOT NULL DEFAULT '',
+      transcript TEXT NOT NULL DEFAULT '',
       mime TEXT NOT NULL,
       duration_sec INTEGER NOT NULL DEFAULT 0,
       created_at ${int64} NOT NULL,
@@ -250,6 +253,9 @@ export async function createDatabase(env = process.env) {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS razorpay_subscription_id TEXT;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at BIGINT;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_renews_at BIGINT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_cycle TEXT NOT NULL DEFAULT 'monthly';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_amount INTEGER;
+      ALTER TABLE voice_stories ADD COLUMN IF NOT EXISTS transcript TEXT NOT NULL DEFAULT '';
       ALTER TABLE trees ADD COLUMN IF NOT EXISTS share_token TEXT UNIQUE;
       ALTER TABLE trees ADD COLUMN IF NOT EXISTS share_expires BIGINT;
       ALTER TABLE trees ADD COLUMN IF NOT EXISTS me_member_id TEXT;
@@ -317,6 +323,16 @@ export async function createDatabase(env = process.env) {
   }
   if (!userCols.has('plan_renews_at')) {
     sqlite.exec('ALTER TABLE users ADD COLUMN plan_renews_at INTEGER');
+  }
+  if (!userCols.has('billing_cycle')) {
+    sqlite.exec("ALTER TABLE users ADD COLUMN billing_cycle TEXT NOT NULL DEFAULT 'monthly'");
+  }
+  if (!userCols.has('billing_amount')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN billing_amount INTEGER');
+  }
+  const voiceCols = new Set(sqlite.prepare('PRAGMA table_info(voice_stories)').all().map(col => col.name));
+  if (!voiceCols.has('transcript')) {
+    sqlite.exec("ALTER TABLE voice_stories ADD COLUMN transcript TEXT NOT NULL DEFAULT ''");
   }
   const treeCols = new Set(sqlite.prepare('PRAGMA table_info(trees)').all().map(col => col.name));
   if (!treeCols.has('share_token')) {

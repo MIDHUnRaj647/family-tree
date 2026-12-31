@@ -31,8 +31,8 @@ function clientIp(req) {
   return peer;
 }
 const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
-const supportEmail = env.SUPPORT_EMAIL || 'support@aalayam.midhunmoorthiyedam.in';
-const publicSupportEmail = env.PUBLIC_SUPPORT_EMAIL || 'support@aalayam.midhunmoorthiyedam.in';
+const supportEmail = env.SUPPORT_EMAIL || 'dhegodcoder@gmail.com';
+const publicSupportEmail = env.PUBLIC_SUPPORT_EMAIL || 'dhegodcoder@gmail.com';
 const razorpayPackEnabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 const razorpaySubEnabled = Boolean(razorpayPackEnabled && env.RAZORPAY_PREMIUM_PLAN_ID);
 const stripeSubEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID && env.STRIPE_WEBHOOK_SECRET);
@@ -205,17 +205,37 @@ async function throttle(key, cap, minutes) {
   if (record.hits > cap) fail(429, 'Too many attempts. Try again in a few minutes.');
 }
 function profile(user) {
+  const plan = user.plan || 'free';
+  const cycle = user.billing_cycle === 'yearly' ? 'yearly' : 'monthly';
+  const amount = user.billing_amount ? Number(user.billing_amount) : (cycle === 'yearly' ? 499 : 99);
+  const startedAt = user.plan_updated_at
+    ? Number(user.plan_updated_at)
+    : (plan === 'premium' && user.created_at ? Number(user.created_at) : null);
+  let renewsAt = user.plan_renews_at ? Number(user.plan_renews_at) : null;
+  if (plan === 'premium' && !renewsAt) {
+    const periodMs = (cycle === 'yearly' ? 365 : 30) * 86_400_000;
+    const base = startedAt || Date.now();
+    const now = Date.now();
+    const periodsElapsed = base <= now ? Math.floor((now - base) / periodMs) + 1 : 1;
+    renewsAt = base + periodsElapsed * periodMs;
+  }
+  const paymentMethod = user.stripe_customer
+    ? 'Card (Stripe)'
+    : user.razorpay_subscription_id
+      ? 'Razorpay (UPI / Card)'
+      : 'Google Play / Subscription';
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    plan: user.plan,
+    plan,
     hasPack: Boolean(user.has_pack),
     canManageBilling: Boolean(user.stripe_customer),
-    planUpdatedAt: user.plan_updated_at ? Number(user.plan_updated_at) : null,
-    planRenewsAt: user.plan_renews_at
-      ? Number(user.plan_renews_at)
-      : (user.plan === 'premium' && user.plan_updated_at ? Number(user.plan_updated_at) + 30 * 86_400_000 : null)
+    planUpdatedAt: startedAt,
+    planRenewsAt: renewsAt,
+    planCycle: cycle,
+    planAmount: amount,
+    planPaymentMethod: paymentMethod
   };
 }
 function defaultNameFromEmail(email) {
@@ -527,7 +547,7 @@ async function treePayload(tree, { readOnly = false, role = 'owner', meMemberId 
   const photos = await all(`SELECT p.id, p.member_id FROM photos p JOIN members m ON m.id = p.member_id
     WHERE m.tree_id = ? ORDER BY p.created_at, p.id`, tree.id);
   const memories = await all('SELECT id, member_id, caption, year, created_at FROM memories WHERE tree_id = ? ORDER BY created_at DESC, id', tree.id);
-  const voices = await all('SELECT id, member_id, title, duration_sec, created_at FROM voice_stories WHERE tree_id = ? ORDER BY created_at DESC, id', tree.id);
+  const voices = await all('SELECT id, member_id, title, transcript, duration_sec, created_at FROM voice_stories WHERE tree_id = ? ORDER BY created_at DESC, id', tree.id);
   const tributes = await all('SELECT id, member_id, author_name, author_id, message, created_at FROM tributes WHERE tree_id = ? ORDER BY created_at DESC, id', tree.id);
   const galleries = new Map(members.map(m => [m.id, []]));
   const memoryMap = new Map(members.map(m => [m.id, []]));
@@ -548,12 +568,14 @@ async function treePayload(tree, { readOnly = false, role = 'owner', meMemberId 
     });
   }
   for (const v of voices) {
+    const rawTs = Number(v.created_at || 0);
     voiceMap.get(v.member_id)?.push({
       id: v.id,
       url: readOnly ? '/api/share-voice/' + v.id + '?token=' + encodeURIComponent(tree.share_token) : '/api/voices/' + v.id,
       title: v.title || 'Voice story',
+      transcript: v.transcript || '',
       durationSec: Number(v.duration_sec || 0),
-      createdAt: Number(v.created_at || 0)
+      createdAt: rawTs > 0 && rawTs < 1e11 ? rawTs * 1000 : rawTs
     });
   }
   for (const tr of tributes) {
@@ -863,7 +885,7 @@ async function verifyAndGrantPlayPurchase(userId, { tier, productId, purchaseTok
   await grantPlanForPayment(userId, 'premium', 'play:' + (sub.latestOrderId || hash(purchaseToken)), null, playRenewMs);
   return { pending: false, tier: 'premium' };
 }
-async function grantPlanForPayment(userId, tier, paymentId = null, subscriptionId = null, renewsAt = null) {
+async function grantPlanForPayment(userId, tier, paymentId = null, subscriptionId = null, renewsAt = null, billingCycle = 'monthly', billingAmount = null) {
   const now = Date.now();
   await transaction(async tx => {
     if (paymentId) {
@@ -876,8 +898,10 @@ async function grantPlanForPayment(userId, tier, paymentId = null, subscriptionI
     if (tier === 'pack') {
       await tx.run("UPDATE users SET has_pack = 1, plan = CASE WHEN plan = 'premium' THEN 'premium' ELSE 'pack' END, plan_updated_at = COALESCE(plan_updated_at, ?) WHERE id = ?", now, userId);
     } else if (tier === 'premium') {
-      const nextRenew = Number.isFinite(Number(renewsAt)) && Number(renewsAt) > now ? Number(renewsAt) : (now + 30 * 86_400_000);
-      await tx.run("UPDATE users SET plan = 'premium', razorpay_subscription_id = COALESCE(?, razorpay_subscription_id), plan_updated_at = ?, plan_renews_at = ? WHERE id = ?", subscriptionId, now, nextRenew, userId);
+      const cycle = billingCycle === 'yearly' ? 'yearly' : 'monthly';
+      const amount = billingAmount || (cycle === 'yearly' ? 499 : 99);
+      const nextRenew = Number.isFinite(Number(renewsAt)) && Number(renewsAt) > now ? Number(renewsAt) : (now + (cycle === 'yearly' ? 365 : 30) * 86_400_000);
+      await tx.run("UPDATE users SET plan = 'premium', razorpay_subscription_id = COALESCE(?, razorpay_subscription_id), plan_updated_at = ?, plan_renews_at = ?, billing_cycle = ?, billing_amount = ? WHERE id = ?", subscriptionId, now, nextRenew, cycle, amount, userId);
     }
   });
 }
@@ -1064,13 +1088,24 @@ function canonicalAudioMime(rawCt, bytes = null) {
   const allowedAudio = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav', 'audio/aac', 'audio/3gpp', 'audio/amr', 'audio/flac'];
   return allowedAudio.includes(ct) ? ct : '';
 }
-function sendAudioRange(req, res, bytes, mime, cacheControl) {
+function sendAudioRange(req, res, bytes, mime, cacheControl, meta = {}) {
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
   const total = buf.length;
   const contentType = canonicalAudioMime(mime, buf) || 'audio/mpeg';
-  const range = String(req.headers.range || '');
-  if (range) {
-    const m = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+  const etag = '"v-' + (meta.id || 'media') + '-' + total + '"';
+  const lastModTs = Number(meta.createdAt || 0);
+  const lastMod = new Date(lastModTs > 0 ? (lastModTs < 1e11 ? lastModTs * 1000 : lastModTs) : 1767139200000).toUTCString();
+  const safeCache = cacheControl + ', no-transform';
+  if (matchesEtag(req, etag) && !req.headers.range) {
+    res.writeHead(304, { ETag: etag, 'Last-Modified': lastMod, 'Accept-Ranges': 'bytes', 'Cache-Control': safeCache, Vary: 'Range' });
+    return res.end();
+  }
+  const rangeHeader = String(req.headers.range || '');
+  const ifRange = String(req.headers['if-range'] || '').trim();
+  const rangeAllowed = !ifRange || ifRange === etag || ifRange === lastMod;
+  if (rangeHeader && rangeAllowed) {
+    const firstPart = rangeHeader.replace(/^bytes=/i, '').split(',')[0].trim();
+    const m = /^(\d*)-(\d*)$/.exec(firstPart);
     if (!m || (!m[1] && !m[2])) {
       res.writeHead(416, { 'Content-Range': 'bytes */' + total });
       return res.end();
@@ -1088,7 +1123,10 @@ function sendAudioRange(req, res, bytes, mime, cacheControl) {
       'Content-Length': chunk.length,
       'Content-Range': 'bytes ' + start + '-' + end + '/' + total,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': cacheControl
+      ETag: etag,
+      'Last-Modified': lastMod,
+      'Cache-Control': safeCache,
+      Vary: 'Range'
     });
     return res.end(req.method === 'HEAD' ? undefined : chunk);
   }
@@ -1096,7 +1134,10 @@ function sendAudioRange(req, res, bytes, mime, cacheControl) {
     'Content-Type': contentType,
     'Content-Length': total,
     'Accept-Ranges': 'bytes',
-    'Cache-Control': cacheControl
+    ETag: etag,
+    'Last-Modified': lastMod,
+    'Cache-Control': safeCache,
+    Vary: 'Range'
   });
   return res.end(req.method === 'HEAD' ? undefined : buf);
 }
@@ -1221,10 +1262,10 @@ const server = createServer(async (req, res) => {
     }
     if (resource === 'share-voice' && id && (method === 'GET' || method === 'HEAD')) {
       const shareToken = field(url.searchParams.get('token'), 64, true);
-      const voice = await get(`SELECT v.bytes, v.mime, t.share_expires FROM voice_stories v JOIN trees t ON t.id = v.tree_id JOIN users u ON u.id = t.user_id
+      const voice = await get(`SELECT v.id, v.bytes, v.mime, v.created_at, t.share_expires FROM voice_stories v JOIN trees t ON t.id = v.tree_id JOIN users u ON u.id = t.user_id
         WHERE v.id = ? AND t.share_token = ? AND u.plan = 'premium'`, id, shareToken);
       if (!voice || (voice.share_expires && Number(voice.share_expires) < Date.now())) fail(404, 'Voice story not found.');
-      return sendAudioRange(req, res, voice.bytes, voice.mime, 'private, max-age=300');
+      return sendAudioRange(req, res, voice.bytes, voice.mime, 'private, max-age=300', { id: voice.id, createdAt: voice.created_at });
     }
     if (resource === 'invite' && id && method === 'GET' && !subresource) {
       const invite = await get(`SELECT i.role, i.label, i.expires, t.name AS tree_name, u.name AS owner_name
@@ -1970,14 +2011,15 @@ const server = createServer(async (req, res) => {
         const canonicalMime = canonicalAudioMime(req.headers['content-type'], bytes);
         if (!canonicalMime) fail(415, 'Upload an audio recording (WebM, MP4/M4A, OGG, MP3, or WAV).');
         const title = field(url.searchParams.get('title') || '', 120) || 'Voice story';
+        const transcript = field(url.searchParams.get('transcript') || '', 2000);
         const durationSec = Math.max(0, Math.min(300, Number.parseInt(url.searchParams.get('duration') || '0', 10) || 0));
         const voiceId = randomUUID();
         const now = Date.now();
         await run(
-          'INSERT INTO voice_stories (id, tree_id, member_id, title, mime, duration_sec, created_at, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          voiceId, tree.id, id, title, canonicalMime, durationSec, now, bytes
+          'INSERT INTO voice_stories (id, tree_id, member_id, title, transcript, mime, duration_sec, created_at, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          voiceId, tree.id, id, title, transcript, canonicalMime, durationSec, now, bytes
         );
-        return send(res, { id: voiceId, url: '/api/voices/' + voiceId, title, durationSec, createdAt: now }, 201);
+        return send(res, { id: voiceId, url: '/api/voices/' + voiceId, title, transcript, durationSec, createdAt: now }, 201);
       }
       if (method === 'POST' && subresource === 'tributes') {
         const input = await body(req);
@@ -2028,11 +2070,19 @@ const server = createServer(async (req, res) => {
         return send(res, {});
       }
     } else if (resource === 'voices' && id) {
-      const voice = await get('SELECT bytes, mime, tree_id FROM voice_stories WHERE id = ?', id);
+      const voice = await get('SELECT id, bytes, mime, tree_id, created_at, title, transcript FROM voice_stories WHERE id = ?', id);
       const access = voice && await getTreeAccess(voice.tree_id, user.id);
       if (!access) fail(404, 'Voice story not found.');
       if (method === 'GET' || method === 'HEAD') {
-        return sendAudioRange(req, res, voice.bytes, voice.mime, 'private, max-age=86400');
+        return sendAudioRange(req, res, voice.bytes, voice.mime, 'private, max-age=86400', { id: voice.id, createdAt: voice.created_at });
+      }
+      if (method === 'PATCH') {
+        if (access.role === 'viewer') fail(403, 'Viewers cannot edit voice stories.');
+        const input = await body(req);
+        const title = field(input.title, 120) || voice.title || 'Voice story';
+        const transcript = input.transcript !== undefined ? field(input.transcript, 2000) : (voice.transcript || '');
+        await run('UPDATE voice_stories SET title = ?, transcript = ? WHERE id = ?', title, transcript, id);
+        return send(res, { id, title, transcript });
       }
       if (method === 'DELETE') {
         if (access.role === 'viewer') fail(403, 'Viewers cannot delete voice stories.');

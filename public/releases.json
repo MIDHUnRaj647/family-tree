@@ -6,7 +6,7 @@
       "version": "1.5.1",
       "date": "2026-12-31",
       "tag": "PNG Poster Studio, WhatsApp Card Template & Pre-Launch Fixes",
-      "summary": "Replaced PDF print with an interactive PNG Poster Studio (with diagonal looped watermarks on Free and watermark-free exports on Heritage & Premium), fixed WhatsApp Milestone Cards with profile photos and Google Play template branding, added Photo Crop & Zoom, explicit link creation/revocation, typed DD/MM/YYYY + Year-only dates, and landing page pricing/FAQ/Android Beta capture.",
+      "summary": "Upgraded Tree Poster Studio with an archival editorial frame, sweeping Aalayam roof canopy, diamond stats pill & scannable Play Store QR code; added Android pinch-to-zoom, branded WhatsApp Milestone Cards, Photo Crop & Zoom (profile & album), fixed Elder Voice playback & HTTP 206 streaming, fixed Dark/Light theme contrast, and completed pre-launch trust & pricing updates.",
       "sections": [
         {
           "title": "New & Improved",
@@ -42,7 +42,11 @@
           "items": [
             {
               "badge": "Fix",
-              "text": "Fixed Elder Voice playback in both pre-save preview and saved profiles (CSP media-src, canonical MP3/MP4 MIME normalization, Permissions-Policy microphone, and HTTP 206 byte-range streaming for iOS/Desktop)."
+              "text": "Fixed invalid/revoked share-token navigation leaving previous family trees visible behind the error modal, and added hydrated Blob audio playback + HTTP 206 ETag/no-transform headers for reliable iPhone Safari MP3/M4A playback."
+            },
+            {
+              "badge": "Improved",
+              "text": "Added Cancel, Edit title/language & transcript notes on Elder Voice stories, consistent Asia/Kolkata recorded dates, Voice story events & filter chip in Timeline, full Premium renewal & billing details in Settings, context-aware album cropper titles, and solid dark sticky headers."
             },
             {
               "badge": "Fix",
