@@ -1177,7 +1177,7 @@ function getPlanCatalog() {
         'Descendant Tree & Pedigree views',
         'Set-as-Me perspective & Cultural profiles',
         'Remembrance Tributes & Smart Suggestions',
-        'Printable Tree Poster PNG (with diagonal watermark)',
+        'Printable Tree Poster (JPEG with diagonal watermark)',
         'Ad-supported free tier (sign in free to sync & export)'
       ]
     },
@@ -1193,7 +1193,7 @@ function getPlanCatalog() {
         'Fan Chart & Family Map views',
         'Relationship Finder',
         'Invite-to-update profile links for relatives',
-        'Printable Tree Poster PNG (no watermark)',
+        'Printable Poster (PNG & JPEG, styles & up to 4800px, no watermark)',
         '100% Ad-free experience'
       ]
     },
@@ -1210,7 +1210,7 @@ function getPlanCatalog() {
         'Tree Merging / Branch Linking',
         'Milestones feed & WhatsApp Milestone Cards',
         'Read-only Share Links (with expiry & revoke)',
-        'Watermark-free PNG Posters & Milestone Cards',
+        'Watermark-free PNG & JPEG Posters (all styles & resolutions)',
         '100% Ad-free experience'
       ]
     }
@@ -1418,7 +1418,7 @@ function landingPricingAndFaqMarkup() {
   }).join('');
   const faqs = [
     ['What is the difference between Guest Draft and a Free account?', 'Guest Draft lets you start immediately on your device with up to 5 members (no sign-in required). Sign in free anytime to unlock cloud sync across devices, up to 50 members, 10 profile photos, and PNG poster export (ad-supported free tier).'],
-    ['Can I export or print my family tree?', 'Yes. All signed-in accounts can download or print a high-resolution PNG Family Tree Poster. Free posters carry a diagonal Aalayam watermark; Heritage Pack (₹99 once) and Premium (₹99/month) posters are 100% watermark-free.'],
+    ['Can I export or print my family tree?', 'Yes. Free accounts can export a JPEG poster (2400px, Classic Cream) with a diagonal Aalayam watermark. Heritage Pack (₹99 once) and Premium (₹99/month) unlock lossless PNG or JPEG, custom poster styles, up to 4800px resolution, and zero watermark.'],
     ['What happens if my Premium (₹99/month) subscription lapses?', 'Your family tree, members, photos, memory albums, and voice stories remain completely safe and viewable. Only Premium-only creation and sharing features (such as new Co-Editor invites or Read-only Share Links) pause until you renew.'],
     ['Who can see my family tree?', 'Your tree is 100% private by default. Nothing is indexed publicly. Only you — plus Co-Editors/Viewers you invite or people with a Read-only Share Link you explicitly create and can revoke anytime — can access it. Addresses, phones, and notes stay hidden on Read-only Share Links.'],
     ['When are the Android and iOS apps launching?', 'Android is currently in Google Play Closed Beta — tap Join Android Beta to submit your Gmail and receive an invite. The iOS native app is coming soon; iPhone users can install the Aalayam Web App to their Home Screen today.']
@@ -2869,7 +2869,7 @@ function relationLabel(member, kind) {
   return '';
 }
 function uiSelect(name, items, selected = '', options = {}) {
-  const current = items.find(item => item.value === selected) || items[0] || { value: '', label: '' };
+  const current = items.find(item => item.value === selected && !item.disabled) || items.find(item => !item.disabled) || items[0] || { value: '', label: '' };
   const searchable = options.searchable ?? items.length > 6;
   return '<div class="ui-select">' +
     '<input type="hidden"' + (name ? ' name="' + esc(name) + '"' : '') + (options.id ? ' id="' + esc(options.id) + '"' : '') + ' value="' + esc(current.value) + '">' +
@@ -2877,9 +2877,15 @@ function uiSelect(name, items, selected = '', options = {}) {
     '<span>' + esc(current.label) + '</span>' + icon('down', 15) + '</button>' +
     '<div class="ui-select-menu" role="listbox" hidden>' +
     (searchable ? '<input type="search" class="ui-select-search" placeholder="Search…" autocomplete="off">' : '') +
-    items.map(item => '<button type="button" class="ui-select-option' + (item.value === current.value ? ' selected' : '') +
-      '" role="option" data-value="' + esc(item.value) + '" aria-selected="' + (item.value === current.value) + '">' +
-      '<span>' + esc(item.label) + '</span>' + (item.value === current.value ? icon('check', 15) : '') + '</button>').join('') +
+    items.map(item => '<button type="button" class="ui-select-option' + (item.value === current.value ? ' selected' : '') + (item.disabled ? ' is-locked' : '') +
+      '" role="option" data-value="' + esc(item.value) + '"' +
+      (item.disabled ? ' aria-disabled="true" data-locked-msg="' + esc(item.lockMsg || ('Available in ' + (item.badge || 'Heritage Pack & Premium') + '.')) + '"' : '') +
+      ' aria-selected="' + (item.value === current.value) + '">' +
+      '<span>' + esc(item.label) + '</span>' +
+      (item.disabled
+        ? '<small class="ui-opt-lock">' + icon('lock', 12) + '<span>' + esc(item.badge || 'Heritage & Premium') + '</span></small>'
+        : (item.value === current.value ? icon('check', 15) : '')) +
+      '</button>').join('') +
     '</div></div>';
 }
 function genderPills(selected = '') {
@@ -3396,16 +3402,16 @@ function featureDetailModal(id, sourceCard = null) {
       ]
     },
     poster: {
-      title: 'Printable PNG Family Tree Poster',
+      title: 'Printable Family Tree Poster',
       icon: 'print',
       tone: 'rose',
-      tier: 'Free (with watermark) · Heritage & Premium (no watermark)',
-      lead: 'Turn your living digital tree into a high-resolution PNG keepsake poster with member photos—ideal for WhatsApp sharing, framing, weddings, and reunions.',
+      tier: 'Free (JPEG) · Heritage & Premium (PNG/JPEG, Styles & HD)',
+      lead: 'Turn your living digital tree into a keepsake poster with member photos—ideal for WhatsApp sharing, framing, weddings, and reunions.',
       points: [
-        'Choose poster style (Classic Cream, Royal Emerald, Minimalist White) and resolution up to 4800px.',
-        'Automatically includes member profile photos and crisp generational branches.',
-        'Download PNG directly or print straight from desktop and mobile.',
-        'Free plan posters carry a diagonal looped Aalayam watermark; Heritage Pack (₹99 once) and Premium (₹99/month) exports have zero watermark.'
+        'Free plan exports Classic Cream 2400px JPEG posters with a diagonal looped Aalayam watermark.',
+        'Heritage Pack (₹99 once) & Premium (₹99/month) unlock lossless PNG or JPEG, Classic Cream / Royal Emerald / Minimalist White styles, and up to 4800px resolution.',
+        'Download directly or print straight from desktop and mobile.',
+        'Zero watermark on Heritage Pack and Premium exports.'
       ]
     },
     milestones: {
@@ -3805,6 +3811,317 @@ function drawGooglePlayBadge(ctx, x, y, width = 230, height = 66) {
   ctx.restore();
 }
 
+// Pure-JS ISO/IEC 18004 Byte-mode QR encoder (Versions 1-6, Error Correction Level M)
+const QR_GF_EXP = new Uint8Array(512);
+const QR_GF_LOG = new Uint8Array(256);
+(() => {
+  let v = 1;
+  for (let i = 0; i < 255; i++) {
+    QR_GF_EXP[i] = v;
+    QR_GF_EXP[i + 255] = v;
+    QR_GF_LOG[v] = i;
+    v = v & 0x80 ? ((v << 1) ^ 0x11d) : (v << 1);
+  }
+})();
+
+function qrBuildMatrix(text) {
+  const bytes = new TextEncoder().encode(String(text || ''));
+  // [version, size, totalDataBytes, ecBytesPerBlock, numBlocks, dataBytesPerBlock]
+  const specs = [
+    [1, 21, 16, 10, 1, 16],
+    [2, 25, 28, 16, 1, 28],
+    [3, 29, 44, 26, 1, 44],
+    [4, 33, 64, 18, 2, 32],
+    [5, 37, 86, 24, 2, 43],
+    [6, 41, 108, 16, 4, 27]
+  ];
+  const spec = specs.find(s => bytes.length + 2 <= s[2]) || specs[specs.length - 1];
+  const [ver, size, totalData, ecPerBlock, numBlocks, dataPerBlock] = spec;
+  const maxBytes = totalData - 2;
+  const payload = bytes.length > maxBytes ? bytes.slice(0, maxBytes) : bytes;
+
+  // Build bit buffer: Mode 0100 (Byte), 8-bit length, payload, 0000 terminator, pad bytes
+  const bits = [];
+  const pushBits = (val, len) => {
+    for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+  };
+  pushBits(0b0100, 4);
+  pushBits(payload.length, 8);
+  for (const b of payload) pushBits(b, 8);
+  const capBits = totalData * 8;
+  pushBits(0, Math.min(4, capBits - bits.length));
+  while (bits.length % 8 !== 0) bits.push(0);
+  const padBytes = [0xec, 0x11];
+  for (let i = 0; bits.length < capBits; i++) pushBits(padBytes[i & 1], 8);
+
+  const dataBytes = new Uint8Array(totalData);
+  for (let i = 0; i < totalData; i++) {
+    let val = 0;
+    for (let b = 0; b < 8; b++) val = (val << 1) | bits[i * 8 + b];
+    dataBytes[i] = val;
+  }
+
+  // Reed-Solomon EC generator polynomial for ecPerBlock
+  let gen = [1];
+  for (let i = 0; i < ecPerBlock; i++) {
+    const next = new Array(gen.length + 1).fill(0);
+    const factor = QR_GF_EXP[i];
+    for (let j = 0; j < gen.length; j++) {
+      next[j] ^= gen[j];
+      if (gen[j] !== 0) next[j + 1] ^= QR_GF_EXP[QR_GF_LOG[gen[j]] + QR_GF_LOG[factor]];
+    }
+    gen = next;
+  }
+  const rsEncode = block => {
+    const res = new Uint8Array(block.length + ecPerBlock);
+    res.set(block);
+    for (let i = 0; i < block.length; i++) {
+      const coef = res[i];
+      if (coef !== 0) {
+        const logCoef = QR_GF_LOG[coef];
+        for (let j = 0; j < gen.length; j++) {
+          if (gen[j] !== 0) res[i + j] ^= QR_GF_EXP[logCoef + QR_GF_LOG[gen[j]]];
+        }
+      }
+    }
+    return res.slice(block.length);
+  };
+
+  const dataBlocks = [];
+  const ecBlocks = [];
+  for (let b = 0; b < numBlocks; b++) {
+    const slice = dataBytes.slice(b * dataPerBlock, (b + 1) * dataPerBlock);
+    dataBlocks.push(slice);
+    ecBlocks.push(rsEncode(slice));
+  }
+  const finalBits = [];
+  for (let i = 0; i < dataPerBlock; i++) {
+    for (let b = 0; b < numBlocks; b++) {
+      const v = dataBlocks[b][i];
+      for (let k = 7; k >= 0; k--) finalBits.push((v >> k) & 1);
+    }
+  }
+  for (let i = 0; i < ecPerBlock; i++) {
+    for (let b = 0; b < numBlocks; b++) {
+      const v = ecBlocks[b][i];
+      for (let k = 7; k >= 0; k--) finalBits.push((v >> k) & 1);
+    }
+  }
+  while (finalBits.length < (totalData + ecPerBlock * numBlocks) * 8 + (ver >= 2 ? 7 : 0)) finalBits.push(0);
+
+  // Module grid (-1 = unset) & fixed mask
+  const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+  const fixed = Array.from({ length: size }, () => new Uint8Array(size));
+  const setFixed = (r, c, val) => {
+    if (r >= 0 && r < size && c >= 0 && c < size) {
+      grid[r][c] = val ? 1 : 0;
+      fixed[r][c] = 1;
+    }
+  };
+  const drawFinder = (r0, c0) => {
+    for (let dr = -1; dr <= 7; dr++) {
+      for (let dc = -1; dc <= 7; dc++) {
+        const r = r0 + dr, c = c0 + dc;
+        if (r < 0 || r >= size || c < 0 || c >= size) continue;
+        const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const dark = inOuter && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+        setFixed(r, c, dark ? 1 : 0);
+      }
+    }
+  };
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+  if (ver >= 2) {
+    const ac = size - 7;
+    for (let dr = -2; dr <= 2; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        const dark = Math.max(Math.abs(dr), Math.abs(dc)) === 2 || (dr === 0 && dc === 0);
+        setFixed(ac + dr, ac + dc, dark ? 1 : 0);
+      }
+    }
+  }
+  for (let i = 8; i < size - 8; i++) {
+    setFixed(6, i, i % 2 === 0 ? 1 : 0);
+    setFixed(i, 6, i % 2 === 0 ? 1 : 0);
+  }
+  setFixed(size - 8, 8, 1); // Dark module
+  // Reserve format info cells
+  for (let i = 0; i < 9; i++) {
+    if (!fixed[8][i]) setFixed(8, i, 0);
+    if (!fixed[i][8]) setFixed(i, 8, 0);
+  }
+  for (let i = 0; i < 8; i++) {
+    if (!fixed[8][size - 1 - i]) setFixed(8, size - 1 - i, 0);
+    if (i < 7 && !fixed[size - 1 - i][8]) setFixed(size - 1 - i, 8, 0);
+  }
+
+  // Zigzag upward/downward placement
+  let bitIdx = 0;
+  let dir = -1;
+  for (let col = size - 1; col >= 1; col -= 2) {
+    if (col === 6) col--;
+    for (let step = 0; step < size; step++) {
+      const r = dir === -1 ? (size - 1 - step) : step;
+      for (let dx = 0; dx < 2; dx++) {
+        const c = col - dx;
+        if (!fixed[r][c]) {
+          grid[r][c] = bitIdx < finalBits.length ? finalBits[bitIdx++] : 0;
+        }
+      }
+    }
+    dir = -dir;
+  }
+
+  const maskFns = [
+    (r, c) => (r + c) % 2 === 0,
+    (r) => r % 2 === 0,
+    (_, c) => c % 3 === 0,
+    (r, c) => (r + c) % 3 === 0,
+    (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+    (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+    (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+    (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+  ];
+  const applyFormat = (g, maskId) => {
+    const data = maskId & 7; // EC M = 00
+    let rem = data << 10;
+    for (let i = 14; i >= 10; i--) {
+      if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
+    }
+    const fmt = ((data << 10) | rem) ^ 0x5412;
+    const coords1 = [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8], [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]];
+    const coords2 = [[size - 1, 8], [size - 2, 8], [size - 3, 8], [size - 4, 8], [size - 5, 8], [size - 6, 8], [size - 7, 8], [8, size - 8], [8, size - 7], [8, size - 6], [8, size - 5], [8, size - 4], [8, size - 3], [8, size - 2], [8, size - 1]];
+    for (let i = 0; i < 15; i++) {
+      const bit = (fmt >> (14 - i)) & 1;
+      g[coords1[i][0]][coords1[i][1]] = bit;
+      g[coords2[i][0]][coords2[i][1]] = bit;
+    }
+  };
+  const penalty = g => {
+    let score = 0;
+    for (let r = 0; r < size; r++) {
+      let runR = 1, runC = 1;
+      for (let c = 1; c < size; c++) {
+        runR = g[r][c] === g[r][c - 1] ? runR + 1 : (score += runR >= 5 ? runR - 2 : 0, 1);
+        runC = g[c][r] === g[c - 1][r] ? runC + 1 : (score += runC >= 5 ? runC - 2 : 0, 1);
+      }
+      if (runR >= 5) score += runR - 2;
+      if (runC >= 5) score += runC - 2;
+    }
+    for (let r = 0; r < size - 1; r++) {
+      for (let c = 0; c < size - 1; c++) {
+        const s = g[r][c] + g[r][c + 1] + g[r + 1][c] + g[r + 1][c + 1];
+        if (s === 0 || s === 4) score += 3;
+      }
+    }
+    return score;
+  };
+
+  let bestGrid = null;
+  let bestScore = Infinity;
+  for (let m = 0; m < 8; m++) {
+    const fn = maskFns[m];
+    const g = grid.map((row, r) => row.map((v, c) => (!fixed[r][c] && fn(r, c)) ? (v ^ 1) : v));
+    applyFormat(g, m);
+    const sc = penalty(g);
+    if (sc < bestScore) {
+      bestScore = sc;
+      bestGrid = g;
+    }
+  }
+  return bestGrid;
+}
+
+function drawQrCode(ctx, text, x, y, size, fg = '#235c3c', bg = '#ffffff') {
+  const matrix = qrBuildMatrix(text);
+  const n = matrix.length;
+  const pad = Math.max(3, Math.round(size * 0.08));
+  const cell = (size - pad * 2) / n;
+  ctx.save();
+  drawRoundedRectPath(ctx, x, y, size, size, Math.max(4, size * 0.08));
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.fillStyle = fg;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (matrix[r][c] === 1) {
+        ctx.fillRect(x + pad + c * cell, y + pad + r * cell, Math.ceil(cell * 100) / 100 + 0.04, Math.ceil(cell * 100) / 100 + 0.04);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawPosterPaperGrain(ctx, w, h, dark = false) {
+  const tile = document.createElement('canvas');
+  tile.width = 128;
+  tile.height = 128;
+  const tctx = tile.getContext('2d');
+  const img = tctx.createImageData(128, 128);
+  let seed = 0x51a9c3;
+  for (let i = 0; i < img.data.length; i += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const n = (seed >>> 24) & 0xff;
+    if (dark) {
+      img.data[i] = 240; img.data[i + 1] = 247; img.data[i + 2] = 240;
+      img.data[i + 3] = n > 140 ? 9 : 0;
+    } else {
+      img.data[i] = 122; img.data[i + 1] = 104; img.data[i + 2] = 72;
+      img.data[i + 3] = n > 135 ? 10 : 0;
+    }
+  }
+  tctx.putImageData(img, 0, 0);
+  const pat = ctx.createPattern(tile, 'repeat');
+  if (!pat) return;
+  ctx.save();
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+function drawPosterWatermarkEmblem(ctx, cx, cy, size, color, alpha = 0.03) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const s = size / 24;
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(s, s);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(2.8, 10.5);
+  ctx.quadraticCurveTo(7.4, 7.2, 12, 3.8);
+  ctx.quadraticCurveTo(16.6, 7.2, 21.2, 10.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(12, 2.5, 0.85, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [rx, ry] of [[9.3, 14.3], [14.7, 14.3], [12, 17.8]]) {
+    ctx.beginPath();
+    ctx.arc(rx, ry, 3.3, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTrackedCenteredText(ctx, text, cx, y, tracking = 2.5) {
+  const chars = Array.from(String(text || ''));
+  if (!chars.length) return;
+  const widths = chars.map(ch => ctx.measureText(ch).width);
+  const totalW = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
+  let curX = cx - totalW / 2;
+  ctx.save();
+  ctx.textAlign = 'left';
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], curX, y);
+    curX += widths[i] + tracking;
+  }
+  ctx.restore();
+}
+
 function drawDiagonalLoopedWatermark(ctx, width, height, label = 'AALAYAM · FREE EDITION · aalayam.midhunmoorthiyedam.in', darkBg = false) {
   ctx.save();
   const diag = Math.hypot(width, height);
@@ -3830,9 +4147,17 @@ function drawDiagonalLoopedWatermark(ctx, width, height, label = 'AALAYAM · FRE
 
 let activePosterBlobUrl = '';
 let activePosterBlob = null;
-const posterConfig = { style: 'cream', width: 3600, includePhotos: true };
+let activePosterMime = 'image/png';
+let activePosterExt = 'png';
+const posterConfig = { style: 'cream', width: 3600, format: 'png', includePhotos: true };
 
-async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, includePhotos = true } = {}) {
+async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format = 'png', includePhotos = true } = {}) {
+  const unlocked = isAdFree();
+  const safeStyle = unlocked ? style : 'cream';
+  const safeWidth = unlocked ? targetWidth : 2400;
+  const safeFormat = unlocked && format === 'png' ? 'png' : (unlocked && format === 'jpeg' ? 'jpeg' : unlocked ? 'png' : 'jpeg');
+  const mime = safeFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+  const ext = safeFormat === 'jpeg' ? 'jpg' : 'png';
   const data = forest();
   const paired = new Set();
   const pairs = new Map();
@@ -3885,23 +4210,26 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, include
   }
 
   try {
+    if (document.fonts?.ready) {
+      await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 400))]);
+    }
     const palettes = {
-      cream: { bg: '#f7f8f3', card: '#ffffff', rootCard: '#fffdf6', border: '#8da394', rootBorder: '#326148', ink: '#202e26', muted: '#56645a', accent: '#b48a4e', line: '#6e8072', frame: '#d5ddd6', badgeBg: '#326148', badgeFg: '#ffffff', dark: false },
-      emerald: { bg: '#13281d', card: '#1b3628', rootCard: '#214231', border: '#46735a', rootBorder: '#fbbf24', ink: '#f4f7f3', muted: '#b5cabd', accent: '#fbbf24', line: '#5d9375', frame: '#2c533e', badgeBg: '#34d399', badgeFg: '#062116', dark: true },
-      white: { bg: '#ffffff', card: '#ffffff', rootCard: '#f9fbf9', border: '#9fb0a4', rootBorder: '#235c3c', ink: '#1b241e', muted: '#5c6a60', accent: '#8f6a32', line: '#7d8f82', frame: '#dde4df', badgeBg: '#235c3c', badgeFg: '#ffffff', dark: false }
+      cream: { bg: '#f7f8f3', card: '#ffffff', rootCard: '#fffdf6', border: '#8da394', rootBorder: '#326148', frameOuter: '#326148', pillBg: '#eef2eb', pillBorder: '#d8cfb8', ink: '#202e26', muted: '#56645a', accent: '#b48a4e', line: '#6e8072', frame: '#d5ddd6', badgeBg: '#326148', badgeFg: '#ffffff', qrFg: '#235c3c', qrBg: '#ffffff', dark: false },
+      emerald: { bg: '#13281d', card: '#1b3628', rootCard: '#214231', border: '#46735a', rootBorder: '#fbbf24', frameOuter: '#4c8868', pillBg: '#193526', pillBorder: '#5a4d2c', ink: '#f4f7f3', muted: '#b5cabd', accent: '#fbbf24', line: '#5d9375', frame: '#2c533e', badgeBg: '#34d399', badgeFg: '#062116', qrFg: '#13281d', qrBg: '#f7f8f3', dark: true },
+      white: { bg: '#ffffff', card: '#ffffff', rootCard: '#f9fbf9', border: '#9fb0a4', rootBorder: '#235c3c', frameOuter: '#235c3c', pillBg: '#f4f6f4', pillBorder: '#ddd3be', ink: '#1b241e', muted: '#5c6a60', accent: '#8f6a32', line: '#7d8f82', frame: '#dde4df', badgeBg: '#235c3c', badgeFg: '#ffffff', qrFg: '#235c3c', qrBg: '#ffffff', dark: false }
     };
-    const pal = palettes[style] || palettes.cream;
+    const pal = palettes[safeStyle] || palettes.cream;
 
     const padX = 96;
-    const headerH = 190;
-    const footerH = 110;
-    const stagePadY = 64;
+    const headerH = 212;
+    const footerH = 114;
+    const stagePadY = 58;
     const naturalW = Math.max(1200, treeW + padX * 2);
-    const scale = targetWidth / naturalW;
+    const scale = safeWidth / naturalW;
     const stageScale = Math.max(1, (naturalW - padX * 2) / treeW);
     const scaledTreeW = treeW * stageScale;
     const scaledTreeH = treeH * stageScale;
-    const canvasW = Math.round(targetWidth);
+    const canvasW = Math.round(safeWidth);
     const canvasH = Math.max(Math.round(canvasW * 0.56), Math.round((headerH + stagePadY * 2 + scaledTreeH + footerH) * scale));
 
     const canvas = document.createElement('canvas');
@@ -3914,47 +4242,172 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, include
 
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, logicalW, logicalH);
+    // Subtle paper grain texture (~2.5% opacity)
+    drawPosterPaperGrain(ctx, logicalW, logicalH, pal.dark);
 
-    // Subtle archival border
-    ctx.strokeStyle = pal.frame;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(28, 28, logicalW - 56, logicalH - 56);
-    ctx.fillStyle = pal.rootBorder;
-    ctx.fillRect(28, 28, logicalW - 56, 7);
+    // Inset Double-Line Archival Frame (outer forest-green + inner hairline gold 6px inside)
+    const outerInset = 24;
+    const innerInset = outerInset + 6;
+    ctx.strokeStyle = pal.frameOuter;
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(outerInset, outerInset, logicalW - outerInset * 2, logicalH - outerInset * 2);
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(innerInset, innerInset, logicalW - innerInset * 2, logicalH - innerInset * 2);
 
-    // Header
-    drawAalayamLogo(ctx, 64, 62, 62, pal.badgeBg, pal.badgeFg);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = pal.ink;
-    ctx.font = '700 32px Georgia, serif';
-    ctx.fillText('Aalayam', 142, 92);
-    ctx.fillStyle = pal.muted;
-    ctx.font = '700 13px system-ui, sans-serif';
-    ctx.fillText('THE FAMILY TREE · FAMILY ARCHIVE', 142, 118);
-
-    const printDate = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-    const genCount = maxDepth + 1;
-    ctx.textAlign = 'right';
+    // Minimalist geometric L-brackets & gold corner ticks inside the border corners
+    const cornerOff = innerInset + 8;
+    const bracketLen = 18;
+    ctx.save();
+    ctx.strokeStyle = pal.accent;
     ctx.fillStyle = pal.accent;
-    ctx.font = '700 13px system-ui, sans-serif';
-    ctx.fillText('FAMILY TREE RECORD', logicalW - 64, 74);
-    ctx.fillStyle = pal.ink;
-    ctx.font = '700 38px Georgia, serif';
-    ctx.fillText(state.tree.name || 'My Family Tree', logicalW - 64, 114);
-    ctx.fillStyle = pal.muted;
-    ctx.font = '600 16px system-ui, sans-serif';
-    ctx.fillText(genCount + (genCount === 1 ? ' Generation' : ' Generations') + '  ·  ' + state.tree.members.length + ' Members  ·  ' + printDate, logicalW - 64, 144);
+    ctx.lineWidth = 1.25;
+    for (const [cx, cy, sx, sy] of [
+      [cornerOff, cornerOff, 1, 1],
+      [logicalW - cornerOff, cornerOff, -1, 1],
+      [cornerOff, logicalH - cornerOff, 1, -1],
+      [logicalW - cornerOff, logicalH - cornerOff, -1, -1]
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * bracketLen, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * bracketLen);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + sx * 4.5, cy + sy * 4.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
-    ctx.strokeStyle = pal.frame;
-    ctx.lineWidth = 1.5;
+    // Centered Editorial Archival Hero Header
+    const centerX = logicalW / 2;
+    ctx.fillStyle = pal.accent;
+    ctx.font = '700 11.5px "Plus Jakarta Sans", system-ui, sans-serif';
+    drawTrackedCenteredText(ctx, 'FAMILY ARCHIVE RECORD', centerX, 68, 3.4);
+
+    const titleText = state.tree.name || 'My Family Tree';
+    let titleSize = 44;
+    const maxTitleW = logicalW - 220;
+    while (titleSize > 26) {
+      ctx.font = '700 ' + titleSize + 'px "Playfair Display", Georgia, serif';
+      if (ctx.measureText(titleText).width <= maxTitleW) break;
+      titleSize -= 2;
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = pal.ink;
+    ctx.fillText(titleText, centerX, 118);
+
+    // Stats pill bar with tiny gold diamonds (◆) flanked by subtle gold lines
+    const shortDate = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const genCount = maxDepth + 1;
+    const statParts = [
+      genCount + (genCount === 1 ? ' Generation' : ' Generations'),
+      state.tree.members.length + (state.tree.members.length === 1 ? ' Member' : ' Members'),
+      'Archived ' + shortDate
+    ];
+    ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif';
+    const sepGap = 16;
+    const diamondR = 3.2;
+    const partWidths = statParts.map(p => ctx.measureText(p).width);
+    const statsContentW = partWidths.reduce((a, b) => a + b, 0) + (statParts.length - 1) * (sepGap * 2 + diamondR * 2);
+    const pillW = statsContentW + 34;
+    const pillH = 28;
+    const pillX = centerX - pillW / 2;
+    const pillY = 136;
+
+    const wingW = Math.min(86, Math.max(24, (logicalW - pillW) / 2 - 90));
+    ctx.save();
+    ctx.strokeStyle = pal.accent;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(64, 168);
-    ctx.lineTo(logicalW - 64, 168);
+    ctx.moveTo(pillX - 14 - wingW, pillY + pillH / 2);
+    ctx.lineTo(pillX - 14, pillY + pillH / 2);
+    ctx.moveTo(pillX + pillW + 14, pillY + pillH / 2);
+    ctx.lineTo(pillX + pillW + 14 + wingW, pillY + pillH / 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 14);
+    ctx.fillStyle = pal.pillBg;
+    ctx.fill();
+    ctx.strokeStyle = pal.pillBorder;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    let sx = centerX - statsContentW / 2;
+    const sy = pillY + pillH / 2 + 0.5;
+    for (let i = 0; i < statParts.length; i++) {
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(statParts[i], sx, sy);
+      sx += partWidths[i];
+      if (i < statParts.length - 1) {
+        const dx = sx + sepGap + diamondR;
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath();
+        ctx.moveTo(dx, sy - diamondR);
+        ctx.lineTo(dx + diamondR, sy);
+        ctx.lineTo(dx, sy + diamondR);
+        ctx.lineTo(dx - diamondR, sy);
+        ctx.closePath();
+        ctx.fill();
+        sx += sepGap * 2 + diamondR * 2;
+      }
+    }
+    ctx.restore();
+
+    // Double hairline header divider (forest-green line + ultra-thin gold line 3px below + centered diamond motif)
+    const divY = 186;
+    const lineLeft = 72;
+    const lineRight = logicalW - 72;
+    const motifGap = 24;
+    ctx.save();
+    ctx.strokeStyle = pal.frameOuter;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lineLeft, divY);
+    ctx.lineTo(centerX - motifGap, divY);
+    ctx.moveTo(centerX + motifGap, divY);
+    ctx.lineTo(lineRight, divY);
     ctx.stroke();
 
-    // Tree Stage
+    ctx.strokeStyle = pal.accent;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(lineLeft + 18, divY + 3.5);
+    ctx.lineTo(centerX - motifGap, divY + 3.5);
+    ctx.moveTo(centerX + motifGap, divY + 3.5);
+    ctx.lineTo(lineRight - 18, divY + 3.5);
+    ctx.stroke();
+
+    // Centered diamond & leaf motif in divider break
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath();
+    ctx.moveTo(centerX, divY - 3.5);
+    ctx.lineTo(centerX + 5.5, divY + 1.5);
+    ctx.lineTo(centerX, divY + 6.5);
+    ctx.lineTo(centerX - 5.5, divY + 1.5);
+    ctx.closePath();
+    ctx.fill();
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(centerX + dir * 12, divY + 1.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Subtle centered house/family emblem behind the tree stage (2.8%-3.5% opacity)
     const stageTop = headerH + (logicalH - headerH - footerH - scaledTreeH) / 2;
     const stageLeft = (logicalW - scaledTreeW) / 2;
+    const emblemSize = Math.min(280, Math.max(170, Math.min(logicalW * 0.28, (logicalH - headerH - footerH) * 0.56)));
+    drawPosterWatermarkEmblem(ctx, centerX, stageTop + scaledTreeH / 2, emblemSize, pal.frameOuter, pal.dark ? 0.045 : 0.032);
+
+    // Tree Stage
     ctx.save();
     ctx.translate(stageLeft, stageTop);
     ctx.scale(stageScale, stageScale);
@@ -4103,31 +4556,64 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, include
     for (const r of rootNodes) drawBranchCards(r);
     ctx.restore();
 
-    // Footer
-    const ftY = logicalH - 68;
-    ctx.strokeStyle = pal.frame;
-    ctx.lineWidth = 1.5;
+    // Archival Seal (bottom-left) & Scannable QR Footer (bottom-right)
+    const ftDivY = logicalH - 102;
+    ctx.save();
+    ctx.strokeStyle = pal.frameOuter;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(64, ftY - 16);
-    ctx.lineTo(logicalW - 64, ftY - 16);
+    ctx.moveTo(64, ftDivY);
+    ctx.lineTo(logicalW - 64, ftDivY);
     ctx.stroke();
+    ctx.strokeStyle = pal.accent;
+    ctx.globalAlpha = 0.48;
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(64, ftDivY + 3);
+    ctx.lineTo(logicalW - 64, ftDivY + 3);
+    ctx.stroke();
+    ctx.restore();
+
+    const sealX = 64;
+    const sealY = logicalH - 86;
+    drawAalayamLogo(ctx, sealX, sealY, 42, pal.badgeBg, pal.badgeFg);
     ctx.textAlign = 'left';
+    ctx.fillStyle = pal.ink;
+    ctx.font = '700 15px "Playfair Display", Georgia, serif';
+    ctx.fillText('Preserved with Aalayam', sealX + 54, sealY + 17);
     ctx.fillStyle = pal.muted;
-    ctx.font = '600 14px system-ui, sans-serif';
-    ctx.fillText('Preserved with Aalayam - The family tree  ·  aalayam.midhunmoorthiyedam.in', 64, ftY + 14);
+    ctx.font = 'italic 500 12.5px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('Digital Family Heritage Archive', sealX + 54, sealY + 35);
+
+    const qrSize = 52;
+    const qrX = logicalW - 64 - qrSize;
+    const qrY = logicalH - 91;
+    drawQrCode(ctx, PLAY_STORE_URL, qrX, qrY, qrSize, pal.qrFg, pal.qrBg);
+    ctx.save();
+    ctx.strokeStyle = pal.accent;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1;
+    drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, Math.max(4, qrSize * 0.08));
+    ctx.stroke();
+    ctx.restore();
+
     ctx.textAlign = 'right';
+    ctx.fillStyle = pal.dark ? pal.ink : pal.rootBorder;
+    ctx.font = '700 13.5px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('Scan to explore & build yours', qrX - 14, qrY + 21);
     ctx.fillStyle = pal.muted;
-    ctx.font = '600 13px system-ui, sans-serif';
-    ctx.fillText('Google Play: com.aalayam.familytree', logicalW - 64, ftY + 14);
+    ctx.font = '500 12px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('aalayam.midhunmoorthiyedam.in', qrX - 14, qrY + 39);
 
     // Diagonal looped watermark ONLY for Free plan; NO watermark for Heritage Pack & Premium
-    if (!isAdFree()) {
+    if (!unlocked) {
       drawDiagonalLoopedWatermark(ctx, logicalW, logicalH, 'AALAYAM · FREE EDITION · aalayam.midhunmoorthiyedam.in', pal.dark);
     }
 
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('Could not generate PNG image.');
-    return blob;
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, safeFormat === 'jpeg' ? 0.92 : undefined));
+    if (!blob) throw new Error('Could not generate ' + safeFormat.toUpperCase() + ' image.');
+    return { blob, mime, ext, formatLabel: safeFormat.toUpperCase() };
   } finally {
     for (const bmp of bitmaps.values()) { try { bmp.close(); } catch {} }
   }
@@ -4139,24 +4625,33 @@ async function refreshPosterPreview() {
   const prBtn = dialog.querySelector('[data-action="poster-print"]');
   const shBtn = dialog.querySelector('[data-action="poster-share"]');
   if (!wrap) return;
-  wrap.innerHTML = '<div class="poster-loading">Rendering high-resolution PNG poster…</div>';
+  const unlocked = isAdFree();
+  const effectiveFmt = unlocked ? (posterConfig.format || 'png') : 'jpeg';
+  const fmtUpper = effectiveFmt.toUpperCase();
+  if (dlBtn) dlBtn.querySelector('span').textContent = 'Download ' + fmtUpper;
+  if (prBtn) prBtn.querySelector('span').textContent = 'Print ' + fmtUpper;
+  if (shBtn) shBtn.querySelector('span').textContent = 'Share ' + fmtUpper;
+  wrap.innerHTML = '<div class="poster-loading">Rendering ' + fmtUpper + ' poster…</div>';
   if (dlBtn) dlBtn.disabled = true;
   if (prBtn) prBtn.disabled = true;
   if (shBtn) shBtn.disabled = true;
   try {
-    const blob = await renderPosterCanvas({
-      style: posterConfig.style,
-      targetWidth: posterConfig.width,
+    const result = await renderPosterCanvas({
+      style: unlocked ? posterConfig.style : 'cream',
+      targetWidth: unlocked ? posterConfig.width : 2400,
+      format: effectiveFmt,
       includePhotos: posterConfig.includePhotos
     });
     if (activePosterBlobUrl) URL.revokeObjectURL(activePosterBlobUrl);
-    activePosterBlob = blob;
-    activePosterBlobUrl = URL.createObjectURL(blob);
-    const kb = Math.round(blob.size / 1024);
+    activePosterBlob = result.blob;
+    activePosterMime = result.mime;
+    activePosterExt = result.ext;
+    activePosterBlobUrl = URL.createObjectURL(result.blob);
+    const kb = Math.round(result.blob.size / 1024);
     const sizeText = kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
-    wrap.innerHTML = '<img class="poster-preview-img" src="' + activePosterBlobUrl + '" alt="Family tree PNG poster preview">' +
-      '<small class="poster-preview-meta">Ready · PNG (' + sizeText + ') · ' +
-      (isAdFree() ? 'No watermark (Heritage / Premium)' : 'Includes Free plan diagonal watermark') + '</small>';
+    wrap.innerHTML = '<img class="poster-preview-img" src="' + activePosterBlobUrl + '" alt="Family tree ' + result.formatLabel + ' poster preview">' +
+      '<small class="poster-preview-meta">Ready · ' + result.formatLabel + ' (' + sizeText + ') · ' +
+      (unlocked ? 'No watermark (Heritage / Premium)' : 'Includes Free plan diagonal watermark') + '</small>';
     if (dlBtn) dlBtn.disabled = false;
     if (prBtn) prBtn.disabled = false;
     if (shBtn) shBtn.disabled = false;
@@ -4169,50 +4664,77 @@ function printTreePoster() {
   if (!state.user) {
     const preview = '<div class="poster-gate-preview"><div class="print-brand"><span class="brand-mark">' + icon('brand', 20) + '</span><div><strong>Aalayam</strong><small>Family Heritage Archive</small></div></div>' +
       '<h3>' + esc(state.tree?.name || 'My Family Tree') + '</h3>' +
-      '<p>' + (state.tree?.members?.length || 0) + ' members · Printable PNG keepsake poster</p>' +
+      '<p>' + (state.tree?.members?.length || 0) + ' members · Printable keepsake poster</p>' +
       '<div class="poster-gate-nodes"><span></span><span></span><span></span></div></div>';
-    modal('Printable Tree Poster (PNG)', signInGate(preview,
-      'Sign in to download or print PNG poster',
-      'Create a crisp high-resolution PNG poster of your family tree after signing in free.',
+    modal('Printable Tree Poster', signInGate(preview,
+      'Sign in to download or print poster',
+      'Create a crisp keepsake poster of your family tree after signing in free (JPEG on Free; PNG/JPEG + styles & resolutions on Heritage/Premium).',
       { btnLabel: 'Sign in to continue' }));
     return;
   }
   if (!state.tree?.members?.length) { toast('Add members to your tree first.'); return; }
+  const unlocked = isAdFree();
+  if (!unlocked) {
+    posterConfig.style = 'cream';
+    posterConfig.width = 2400;
+    posterConfig.format = 'jpeg';
+  } else if (!['png', 'jpeg'].includes(posterConfig.format)) {
+    posterConfig.format = 'png';
+  }
+  const lockMsg = 'Only available in Heritage Pack (₹99 once) & Premium (₹99/month).';
   const styleOpts = [
     { value: 'cream', label: 'Classic Cream (Archival)' },
-    { value: 'emerald', label: 'Royal Emerald & Gold' },
-    { value: 'white', label: 'Minimalist White (Home Print)' }
+    { value: 'emerald', label: 'Royal Emerald & Gold', disabled: !unlocked, badge: 'Heritage & Premium', lockMsg },
+    { value: 'white', label: 'Minimalist White (Home Print)', disabled: !unlocked, badge: 'Heritage & Premium', lockMsg }
   ];
   const sizeOpts = [
-    { value: '2400', label: 'HD (2400px · Fast share)' },
-    { value: '3600', label: 'Poster A3 (3600px · Recommended)' },
-    { value: '4800', label: 'Ultra Crisp (4800px · Large print)' }
+    { value: '2400', label: 'HD (2400px · Standard)' },
+    { value: '3600', label: 'Poster A3 (3600px · Recommended)', disabled: !unlocked, badge: 'Heritage & Premium', lockMsg },
+    { value: '4800', label: 'Ultra Crisp (4800px · Large print)', disabled: !unlocked, badge: 'Heritage & Premium', lockMsg }
   ];
-  const wmBanner = isAdFree()
-    ? '<p class="modal-intro">Export your family tree as a crisp PNG image — <strong>watermark-free</strong> on your ' +
+  const formatOpts = unlocked
+    ? [
+        { value: 'png', label: 'PNG (.png · Lossless)' },
+        { value: 'jpeg', label: 'JPEG / JPG (.jpg · Smaller size)' }
+      ]
+    : [
+        { value: 'jpeg', label: 'JPEG / JPG (.jpg)' },
+        { value: 'png', label: 'PNG (.png · Lossless)', disabled: true, badge: 'Heritage & Premium', lockMsg }
+      ];
+  const wmBanner = unlocked
+    ? '<p class="modal-intro">Export your family tree in <strong>PNG or JPEG</strong> with custom styles &amp; resolutions — <strong>no watermark</strong> on your ' +
       (isPremium() ? 'Premium' : 'Heritage Pack') + ' plan.</p>'
-    : '<p class="modal-intro">Free plan posters include a diagonal Aalayam watermark. ' +
-      '<button type="button" class="button text-button" data-action="plans">Upgrade to Heritage (₹99 once) or Premium</button> to remove watermarks.</p>';
+    : '<p class="modal-intro">Free plan exports <strong>JPEG (2400px, Classic Cream)</strong> with a diagonal watermark. Custom styles, 3600px/4800px resolutions, lossless PNG &amp; watermark-free exports are available in ' +
+      '<button type="button" class="button text-button" data-action="plans">Heritage Pack (₹99 once) &amp; Premium (₹99/month)</button>.</p>';
   const canWebShare = Boolean(navigator.canShare);
-  modal('Download / Print PNG Poster', wmBanner +
-    '<div class="form-pair">' +
-      '<label>Poster style' + uiSelect('', styleOpts, posterConfig.style, { id: 'poster-style-sel', searchable: false }) + '</label>' +
-      '<label>Resolution' + uiSelect('', sizeOpts, String(posterConfig.width), { id: 'poster-size-sel', searchable: false }) + '</label>' +
+  const fmtUpper = (unlocked ? posterConfig.format : 'jpeg').toUpperCase();
+  modal('Download / Print Poster', wmBanner +
+    '<div class="poster-options-grid">' +
+      '<label>Poster style' + uiSelect('', styleOpts, unlocked ? posterConfig.style : 'cream', { id: 'poster-style-sel', searchable: false }) + '</label>' +
+      '<label>Resolution' + uiSelect('', sizeOpts, String(unlocked ? posterConfig.width : 2400), { id: 'poster-size-sel', searchable: false }) + '</label>' +
+      '<label>File format' + uiSelect('', formatOpts, unlocked ? posterConfig.format : 'jpeg', { id: 'poster-format-sel', searchable: false }) + '</label>' +
     '</div>' +
     '<label class="rel-check-row"><input type="checkbox" id="poster-photos-chk"' + (posterConfig.includePhotos ? ' checked' : '') + '>' +
     '<span>Include member profile photos on poster</span></label>' +
     '<div id="poster-preview-wrap" class="poster-preview-wrap"></div>' +
     '<div class="form-actions">' +
-      act('poster-download', 'Download PNG', 'print', 'primary') +
-      act('poster-print', 'Print PNG', 'print', 'outline') +
-      (canWebShare ? act('poster-share', 'Share PNG', 'share', 'outline') : '') +
+      act('poster-download', 'Download ' + fmtUpper, 'print', 'primary') +
+      act('poster-print', 'Print ' + fmtUpper, 'print', 'outline') +
+      (canWebShare ? act('poster-share', 'Share ' + fmtUpper, 'share', 'outline') : '') +
     '</div>', { className: 'pricing-modal' });
   dialog.querySelector('#poster-style-sel')?.addEventListener('change', e => {
+    if (!isAdFree()) return;
     posterConfig.style = e.target.value || 'cream';
     refreshPosterPreview();
   });
   dialog.querySelector('#poster-size-sel')?.addEventListener('change', e => {
+    if (!isAdFree()) return;
     posterConfig.width = Number(e.target.value || 3600);
+    refreshPosterPreview();
+  });
+  dialog.querySelector('#poster-format-sel')?.addEventListener('change', e => {
+    if (!isAdFree()) return;
+    posterConfig.format = e.target.value === 'jpeg' ? 'jpeg' : 'png';
     refreshPosterPreview();
   });
   dialog.querySelector('#poster-photos-chk')?.addEventListener('change', e => {
@@ -4925,7 +5447,7 @@ const actions = {
       act('tree-mode', 'Family timeline', 'clock', 'outline', 'timeline') +
       act('suggestions', 'Smart suggestions', 'spark', 'outline') +
       act('milestones', 'Birthdays & milestones', 'calendar', 'outline') +
-      act('print-tree', 'Download / Print PNG poster', 'print', 'outline') +
+      act('print-tree', 'Download / Print poster', 'print', 'outline') +
       ((state.user || isDraft()) && !state.sharedMode && owner ? act('share-tree', 'Share read-only link', 'share', 'outline') : '') +
       (state.user && !state.sharedMode && owner ? act('manage-collabs', 'Invite collaborators', 'users', 'outline') : '') +
       (state.user && !state.sharedMode && owner ? act('review-claims', 'Pending updates' + (state.tree?.pendingClaimsCount ? ' (' + state.tree.pendingClaimsCount + ')' : ''), 'check', 'outline') : '') +
@@ -5048,14 +5570,14 @@ const actions = {
       return;
     }
     const slug = (state.tree?.name || 'family-tree').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'family-tree';
-    const fileName = slug + '-aalayam-poster.png';
+    const fileName = slug + '-aalayam-poster.' + (activePosterExt || 'png');
     const a = document.createElement('a');
     a.href = activePosterBlobUrl;
     a.download = fileName;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast('Poster PNG downloaded!');
+    toast('Poster ' + (activePosterExt === 'jpg' ? 'JPEG' : 'PNG') + ' downloaded!');
   },
   async 'poster-print'() {
     if (!activePosterBlobUrl) {
@@ -5083,7 +5605,7 @@ const actions = {
       try { window.print(); }
       catch {
         cleanup();
-        toast('Unable to open print dialog on this device. Use Download PNG instead.');
+        toast('Unable to open print dialog on this device. Use Download instead.');
       }
       setTimeout(cleanup, 15000);
     }, 80);
@@ -5091,7 +5613,9 @@ const actions = {
   async 'poster-share'() {
     if (!activePosterBlob) { toast('Poster is still rendering.'); return; }
     const slug = (state.tree?.name || 'family-tree').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'family-tree';
-    const file = new File([activePosterBlob], slug + '-aalayam-poster.png', { type: 'image/png' });
+    const ext = activePosterExt || 'png';
+    const mime = activePosterMime || 'image/png';
+    const file = new File([activePosterBlob], slug + '-aalayam-poster.' + ext, { type: mime });
     const text = (state.tree?.name || 'Our Family Tree') + ' — Created with Aalayam\nDownload on Google Play: ' + PLAY_STORE_URL;
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: state.tree?.name || 'Aalayam Poster', text });
@@ -6512,6 +7036,10 @@ document.addEventListener('click', event => {
   }
   const option = event.target.closest('.ui-select-option');
   if (option) {
+    if (option.classList.contains('is-locked') || option.getAttribute('aria-disabled') === 'true') {
+      toast(option.dataset.lockedMsg || 'This option is only available in Heritage Pack & Premium.');
+      return;
+    }
     const wrap = option.closest('.ui-select');
     const hidden = wrap.querySelector('input[type="hidden"]');
     const triggerLabel = wrap.querySelector('.ui-select-trigger span');

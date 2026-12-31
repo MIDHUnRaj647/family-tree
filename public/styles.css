@@ -1948,6 +1948,19 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 [data-theme="dark"] .item-badge.fix { color: #fca5a5; }
 
 /* PNG Poster Studio, Print Sheet, Cropper, Date Typed Row, Relationship Chips, Landing Proof/Pricing/FAQ */
+.ui-select-option.is-locked { opacity: 0.65; cursor: not-allowed; }
+.ui-select-option.is-locked:hover { background: transparent; color: var(--muted); }
+.ui-opt-lock {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
+  background: var(--gold-bg); color: var(--gold); white-space: nowrap;
+}
+.poster-options-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px;
+}
+@media (max-width: 720px) {
+  .poster-options-grid { grid-template-columns: 1fr; }
+}
 .poster-preview-wrap {
   margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line);
   background: var(--page); text-align: center; min-height: 140px;
