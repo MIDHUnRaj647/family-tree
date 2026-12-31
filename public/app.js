@@ -2289,7 +2289,7 @@ function renderTimelineMarkup(members) {
     undatedHtml +
   '</div>';
 }
-function drawTree(cursor) {
+function prepareOrderedForest() {
   const data = forest();
   data.pairs = new Map();
   const paired = new Set();
@@ -2416,6 +2416,13 @@ function drawTree(cursor) {
       data.branches.set(parentId, ranked.map(r => r.k));
     }
   }
+  data.visibleRoots = visibleRoots;
+  data.rootOf = rootOf;
+  return data;
+}
+function drawTree(cursor) {
+  const data = prepareOrderedForest();
+  const { visibleRoots } = data;
   const content = document.querySelector('#content');
   if (!state.tree?.members.length) {
     content.innerHTML = empty('tree', state.tree ? 'Plant your family tree' : 'Create your first family tree',
@@ -4122,6 +4129,68 @@ function drawTrackedCenteredText(ctx, text, cx, y, tracking = 2.5) {
   ctx.restore();
 }
 
+// Sweeping architectural Aalayam roof arch & finial dot sheltering the starting generation
+function drawAalayamTreeCanopy(ctx, leftX, rightX, baseY, peakH, pal) {
+  const cx = (leftX + rightX) / 2;
+  const span = Math.max(240, rightX - leftX);
+  const apexY = baseY - peakH;
+  const cpOffsetX = span * 0.25;
+  const cpY = baseY - peakH * 0.34;
+  ctx.save();
+  // Soft warm atmospheric wash beneath the eaves
+  const grad = ctx.createLinearGradient(cx, apexY, cx, baseY);
+  grad.addColorStop(0, pal.dark ? 'rgba(251, 191, 36, 0.06)' : 'rgba(180, 138, 78, 0.045)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.beginPath();
+  ctx.moveTo(leftX, baseY);
+  ctx.quadraticCurveTo(cx - cpOffsetX, cpY, cx, apexY);
+  ctx.quadraticCurveTo(cx + cpOffsetX, cpY, rightX, baseY);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Outer primary forest-green swept eaves (matches Aalayam logo curve)
+  ctx.strokeStyle = pal.frameOuter;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(leftX - 8, baseY - 2.5);
+  ctx.quadraticCurveTo(leftX - 2, baseY + 1, leftX, baseY);
+  ctx.quadraticCurveTo(cx - cpOffsetX, cpY, cx, apexY);
+  ctx.quadraticCurveTo(cx + cpOffsetX, cpY, rightX, baseY);
+  ctx.quadraticCurveTo(rightX + 2, baseY + 1, rightX + 8, baseY - 2.5);
+  ctx.stroke();
+
+  // Inner hairline gold soffit trim parallel beneath the roof
+  ctx.strokeStyle = pal.accent;
+  ctx.globalAlpha = 0.8;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(leftX + 12, baseY + 4);
+  ctx.quadraticCurveTo(cx - cpOffsetX, cpY + 4.5, cx, apexY + 5);
+  ctx.quadraticCurveTo(cx + cpOffsetX, cpY + 4.5, rightX - 12, baseY + 4);
+  ctx.stroke();
+
+  // Signature Aalayam apex finial circle (kalasam dot) + tiny spire stem & inner bead
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath();
+  ctx.arc(cx, apexY - 10.5, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(cx, apexY - 5.5);
+  ctx.lineTo(cx, apexY - 1.5);
+  ctx.stroke();
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath();
+  ctx.arc(cx, apexY + 11.5, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawDiagonalLoopedWatermark(ctx, width, height, label = 'AALAYAM · FREE EDITION · aalayam.midhunmoorthiyedam.in', darkBg = false) {
   ctx.save();
   const diag = Math.hypot(width, height);
@@ -4158,31 +4227,26 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
   const safeFormat = unlocked && format === 'png' ? 'png' : (unlocked && format === 'jpeg' ? 'jpeg' : unlocked ? 'png' : 'jpeg');
   const mime = safeFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
   const ext = safeFormat === 'jpeg' ? 'jpg' : 'png';
-  const data = forest();
-  const paired = new Set();
-  const pairs = new Map();
-  for (const m of data.members.values()) {
-    if (paired.has(m.id) || pairs.has(m.id)) continue;
-    const sp = m.spouseId && data.members.get(m.spouseId);
-    if (sp && !sp.parentId && !sp.otherParentId && !paired.has(sp.id) && !data.branches.get(sp.id).length && !pairs.has(sp.id)) {
-      pairs.set(m.id, sp);
-      paired.add(sp.id);
-    }
-  }
-  const CW = 186, CH = 68, CG = 30, SG = 26, LH = 122;
+  const data = prepareOrderedForest();
+  const CW = 186, CH = 68, CG = 30, SG = 26, LH = 122, RG = 56;
   const seen = new Set();
+  const nodeByMember = new Map();
+  const allPlacedNodes = [];
   function buildNode(id, depth) {
     if (seen.has(id)) return null;
     seen.add(id);
     const m = data.members.get(id);
-    const sp = pairs.get(id) || null;
-    const children = (data.branches.get(id) || []).map(c => buildNode(c.id, depth + 1)).filter(Boolean);
-    const ownW = sp ? (CW * 2 + CG) : CW;
-    const kidsW = children.length ? children.reduce((s, c) => s + c.w, 0) + (children.length - 1) * SG : 0;
-    return { m, sp, depth, children, ownW, w: Math.max(ownW, kidsW), cx: 0, y: depth * LH };
+    const sp = data.pairs.get(id) || null;
+    const node = { m, sp, depth, children: [], ownW: sp ? (CW * 2 + CG) : CW, w: 0, cx: 0, y: depth * LH };
+    node.children = (data.branches.get(id) || []).map(c => buildNode(c.id, depth + 1)).filter(Boolean);
+    const kidsW = node.children.length ? node.children.reduce((s, c) => s + c.w, 0) + (node.children.length - 1) * SG : 0;
+    node.w = Math.max(node.ownW, kidsW);
+    nodeByMember.set(m.id, node);
+    if (sp) nodeByMember.set(sp.id, node);
+    allPlacedNodes.push(node);
+    return node;
   }
-  const rootNodes = data.roots.filter(r => !paired.has(r.id)).map(r => buildNode(r.id, 0)).filter(Boolean);
-  const treeW = Math.max(520, rootNodes.reduce((s, n) => s + n.w, 0) + Math.max(0, rootNodes.length - 1) * 48);
+  const rootNodes = data.visibleRoots.map(r => buildNode(r.id, 0)).filter(Boolean);
   let maxDepth = 0;
   function place(node, leftX) {
     node.cx = leftX + node.w / 2;
@@ -4197,7 +4261,151 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
     }
   }
   let rx = 0;
-  for (const r of rootNodes) { place(r, rx); rx += r.w + 48; }
+  for (const r of rootNodes) { place(r, rx); rx += r.w + RG; }
+
+  const cardRectForMember = memberId => {
+    const n = nodeByMember.get(memberId);
+    if (!n) return null;
+    const cy = n.y + CH / 2;
+    if (n.sp) {
+      const left = n.m.id === memberId ? (n.cx - CG / 2 - CW) : (n.cx + CG / 2);
+      return { node: n, left, right: left + CW, cx: left + CW / 2, top: n.y, bottom: n.y + CH, cy };
+    }
+    return { node: n, left: n.cx - CW / 2, right: n.cx + CW / 2, cx: n.cx, top: n.y, bottom: n.y + CH, cy };
+  };
+
+  const collectCrossPairs = () => {
+    const list = [];
+    const seenPairs = new Set();
+    const tryAdd = (aId, bId) => {
+      if (!aId || !bId || aId === bId) return;
+      const nA = nodeByMember.get(aId);
+      const nB = nodeByMember.get(bId);
+      if (!nA || !nB || nA === nB) return;
+      const pairKey = [aId, bId].sort().join(':');
+      if (seenPairs.has(pairKey)) return;
+      seenPairs.add(pairKey);
+      list.push({ pairKey, aId, bId });
+    };
+    for (const m of data.members.values()) {
+      if (m.spouseId) tryAdd(m.id, m.spouseId);
+      if (m.parentId && m.otherParentId) tryAdd(m.parentId, m.otherParentId);
+    }
+    list.sort((p1, p2) => Math.min(nodeByMember.get(p1.aId).depth, nodeByMember.get(p1.bId).depth) -
+      Math.min(nodeByMember.get(p2.aId).depth, nodeByMember.get(p2.bId).depth));
+    return list;
+  };
+
+  const isCrossBlocked = (rA, rB, aId, bId) => {
+    const left = rA.cx <= rB.cx ? rA : rB;
+    const right = rA.cx <= rB.cx ? rB : rA;
+    const sameRowY = (left.cy + right.cy) / 2;
+    for (const n of allPlacedNodes) {
+      const members = n.sp ? [n.m.id, n.sp.id] : [n.m.id];
+      for (const oid of members) {
+        if (oid === aId || oid === bId) continue;
+        const or = cardRectForMember(oid);
+        if (or && Math.abs(or.cy - sameRowY) < 42 && or.right > left.right + 4 && or.left < right.left - 4) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // Shift cross-married branch children horizontally so they sit centered directly below the marriage midpoint (matching live Tree view)
+  const crossPairsRaw = collectCrossPairs();
+  const mergedOriginNode = new Map();
+  const gatherDescendants = (rootN, outSet, boxes) => {
+    for (const c of rootN.children) {
+      outSet.add(c);
+      if (c.sp) {
+        boxes.push(cardRectForMember(c.m.id), cardRectForMember(c.sp.id));
+      } else {
+        boxes.push(cardRectForMember(c.m.id));
+      }
+      gatherDescendants(c, outSet, boxes);
+    }
+  };
+  const shiftDescendants = (rootN, dx) => {
+    for (const c of rootN.children) {
+      c.cx += dx;
+      shiftDescendants(c, dx);
+    }
+  };
+  for (const cp of crossPairsRaw) {
+    const rA = cardRectForMember(cp.aId);
+    const rB = cardRectForMember(cp.bId);
+    if (!rA || !rB || isCrossBlocked(rA, rB, cp.aId, cp.bId)) continue;
+    const nA = rA.node;
+    const nB = rB.node;
+    const hasA = nA.children.length > 0 && !nA.sp;
+    const hasB = nB.children.length > 0 && !nB.sp;
+    if (hasA === hasB) continue;
+    const primaryNode = hasA ? nA : nB;
+    const primaryId = hasA ? cp.aId : cp.bId;
+    const otherId = hasA ? cp.bId : cp.aId;
+    if (!primaryNode.children.some(c => c.m.parentId === otherId || c.m.otherParentId === otherId)) continue;
+
+    const left = rA.cx <= rB.cx ? rA : rB;
+    const right = rA.cx <= rB.cx ? rB : rA;
+    const mx = (left.right + right.left) / 2;
+    const my = (left.cy + right.cy) / 2;
+    const pRect = cardRectForMember(primaryId);
+    const dx = mx - pRect.cx;
+
+    const descNodes = new Set();
+    const descBoxes = [];
+    gatherDescendants(primaryNode, descNodes, descBoxes);
+    if (Math.abs(dx) >= 2 && descBoxes.length) {
+      const descLeft = Math.min(...descBoxes.map(b => b.left));
+      const descRight = Math.max(...descBoxes.map(b => b.right));
+      const descTop = Math.min(...descBoxes.map(b => b.top));
+      const descBottom = Math.max(...descBoxes.map(b => b.bottom));
+      let minLeftLimit = -Infinity;
+      let maxRightLimit = Infinity;
+      let collides = false;
+      for (const n of allPlacedNodes) {
+        if (n === primaryNode || descNodes.has(n)) continue;
+        const members = n.sp ? [n.m.id, n.sp.id] : [n.m.id];
+        for (const oid of members) {
+          const or = cardRectForMember(oid);
+          if (!or || or.bottom <= descTop - 4 || or.top >= descBottom + 4) continue;
+          if (or.left >= descRight - 2) {
+            maxRightLimit = Math.min(maxRightLimit, (or.left - 22) - descRight);
+          } else if (or.right <= descLeft + 2) {
+            minLeftLimit = Math.max(minLeftLimit, (or.right + 22) - descLeft);
+          } else {
+            collides = true;
+            break;
+          }
+        }
+        if (collides) break;
+      }
+      if (!collides) {
+        const safeDx = dx > 0 ? Math.min(dx, maxRightLimit) : Math.max(dx, minLeftLimit);
+        if ((dx > 0 && safeDx > 2) || (dx < 0 && safeDx < -2)) {
+          shiftDescendants(primaryNode, safeDx);
+        }
+      }
+    }
+    mergedOriginNode.set(primaryNode, { aId: cp.aId, bId: cp.bId, pairKey: cp.pairKey });
+  }
+
+  // Normalize horizontal bounds after any cross-marriage subtree shifts so nothing clips
+  let minCardX = Infinity;
+  let maxCardX = -Infinity;
+  for (const n of allPlacedNodes) {
+    const nLeft = n.sp ? (n.cx - CG / 2 - CW) : (n.cx - CW / 2);
+    const nRight = n.sp ? (n.cx + CG / 2 + CW) : (n.cx + CW / 2);
+    if (nLeft < minCardX) minCardX = nLeft;
+    if (nRight > maxCardX) maxCardX = nRight;
+  }
+  if (Number.isFinite(minCardX) && minCardX !== 0) {
+    for (const n of allPlacedNodes) n.cx -= minCardX;
+    maxCardX -= minCardX;
+  }
+  const treeW = Math.max(520, Number.isFinite(maxCardX) ? maxCardX : 520);
   const treeH = Math.max(160, (maxDepth + 1) * LH - 32);
 
   const bitmaps = new Map();
@@ -4221,9 +4429,9 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
     const pal = palettes[safeStyle] || palettes.cream;
 
     const padX = 96;
-    const headerH = 212;
+    const headerH = 198;
     const footerH = 114;
-    const stagePadY = 58;
+    const stagePadY = 82;
     const naturalW = Math.max(1200, treeW + padX * 2);
     const scale = safeWidth / naturalW;
     const stageScale = Math.max(1, (naturalW - padX * 2) / treeW);
@@ -4401,11 +4609,15 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
     }
     ctx.restore();
 
-    // Subtle centered house/family emblem behind the tree stage (2.8%-3.5% opacity)
+    // Subtle centered house/family emblem behind the tree stage + sweeping Aalayam roof canopy over roots
     const stageTop = headerH + (logicalH - headerH - footerH - scaledTreeH) / 2;
     const stageLeft = (logicalW - scaledTreeW) / 2;
-    const emblemSize = Math.min(280, Math.max(170, Math.min(logicalW * 0.28, (logicalH - headerH - footerH) * 0.56)));
-    drawPosterWatermarkEmblem(ctx, centerX, stageTop + scaledTreeH / 2, emblemSize, pal.frameOuter, pal.dark ? 0.045 : 0.032);
+    const emblemSize = Math.min(260, Math.max(160, Math.min(logicalW * 0.25, (logicalH - headerH - footerH) * 0.50)));
+    drawPosterWatermarkEmblem(ctx, centerX, stageTop + scaledTreeH / 2 + 10, emblemSize, pal.frameOuter, pal.dark ? 0.036 : 0.022);
+    const canopyL = Math.max(70, stageLeft - 24);
+    const canopyR = Math.min(logicalW - 70, stageLeft + scaledTreeW + 24);
+    const canopyPeak = Math.min(48, Math.max(32, Math.round((canopyR - canopyL) * 0.042)));
+    drawAalayamTreeCanopy(ctx, canopyL, canopyR, stageTop - 16, canopyPeak, pal);
 
     // Tree Stage
     ctx.save();
@@ -4421,27 +4633,85 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
     };
     const lifeText = m => m.birth ? (m.death ? '🕯 ' + m.birth.slice(0, 4) + '–' + m.death.slice(0, 4) : 'Born ' + m.birth.slice(0, 4)) : '';
 
-    // Draw connectors first
+    // Draw connectors first (inline spouse, cross-branch marriage lines/arches, and parent-child stems)
+    const crossMarriageMid = new Map();
+    for (const cp of crossPairsRaw) {
+      const rA = cardRectForMember(cp.aId);
+      const rB = cardRectForMember(cp.bId);
+      if (!rA || !rB) continue;
+      const blocked = isCrossBlocked(rA, rB, cp.aId, cp.bId);
+      const left = rA.cx <= rB.cx ? rA : rB;
+      const right = rA.cx <= rB.cx ? rB : rA;
+      if (!blocked) {
+        const x1 = left.right;
+        const y1 = left.cy;
+        const x2 = right.left;
+        const y2 = right.cy;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        ctx.save();
+        ctx.strokeStyle = pal.line;
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        if (Math.abs(y1 - y2) <= 4) {
+          ctx.lineTo(x2, y2);
+        } else {
+          ctx.bezierCurveTo(mx, y1, mx, y2, x2, y2);
+        }
+        ctx.stroke();
+        ctx.restore();
+        crossMarriageMid.set(cp.pairKey, { x: mx, y: my, blocked: false });
+      } else {
+        const x1 = left.cx;
+        const y1 = left.top;
+        const x2 = right.cx;
+        const y2 = right.top;
+        const mx = (x1 + x2) / 2;
+        const archY = Math.min(y1, y2) - 22;
+        const dotY = 0.25 * ((y1 + y2) / 2) + 0.75 * archY;
+        ctx.save();
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.bezierCurveTo(x1, archY, x2, archY, x2, y2);
+        ctx.stroke();
+        ctx.restore();
+        crossMarriageMid.set(cp.pairKey, { x: mx, y: dotY, blocked: true });
+      }
+    }
+
     function drawBranchLines(node) {
       if (node.sp) {
         const yMid = node.y + CH / 2;
+        ctx.save();
         ctx.strokeStyle = pal.line;
-        ctx.lineWidth = 2.2;
+        ctx.globalAlpha = 0.78;
+        ctx.lineWidth = 1.45;
         ctx.beginPath();
         ctx.moveTo(node.cx - CG / 2, yMid);
         ctx.lineTo(node.cx + CG / 2, yMid);
         ctx.stroke();
+        ctx.restore();
       }
-      const x1 = node.cx;
-      const yDock1 = node.sp ? (node.y + CH / 2) : (node.y + CH);
-      const yTurn1 = node.sp ? (node.y + CH + 14) : (node.y + CH);
+      const merged = mergedOriginNode.get(node);
+      const midPt = merged ? crossMarriageMid.get(merged.pairKey) : null;
+      const x1 = (midPt && !midPt.blocked) ? midPt.x : node.cx;
+      const yDock1 = (midPt && !midPt.blocked) ? midPt.y : (node.sp ? (node.y + CH / 2) : (node.y + CH));
+      const yTurn1 = (midPt && !midPt.blocked) ? (node.y + CH + 14) : (node.sp ? (node.y + CH + 14) : (node.y + CH));
       for (const c of node.children) {
         const x2 = c.cx;
         const yDock2 = c.sp ? (c.y + CH / 2) : c.y;
         const yTurn2 = c.sp ? (c.y - 14) : c.y;
         const midY = (yTurn1 + yTurn2) / 2;
+        ctx.save();
         ctx.strokeStyle = pal.line;
-        ctx.lineWidth = 2.1;
+        ctx.globalAlpha = 0.78;
+        ctx.lineWidth = 1.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(x1, yDock1);
@@ -4449,36 +4719,34 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
         ctx.bezierCurveTo(x1, midY, x2, midY, x2, yTurn2);
         if (yDock2 !== yTurn2) ctx.lineTo(x2, yDock2);
         ctx.stroke();
+        ctx.restore();
         drawBranchLines(c);
       }
     }
     for (const r of rootNodes) drawBranchLines(r);
 
-    // Draw member cards
+    // Draw clean minimal editorial member cards
     function drawCard(m, x, y, isRoot) {
       ctx.save();
-      ctx.shadowColor = pal.dark ? 'rgba(0,0,0,0.38)' : 'rgba(32,46,38,0.10)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 3;
-      drawRoundedRectPath(ctx, x, y, CW, CH, 13);
+      ctx.shadowColor = pal.dark ? 'rgba(0,0,0,0.22)' : 'rgba(32,46,38,0.045)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1.5;
+      drawRoundedRectPath(ctx, x, y, CW, CH, 10);
       ctx.fillStyle = isRoot ? pal.rootCard : pal.card;
       ctx.fill();
       ctx.restore();
 
-      drawRoundedRectPath(ctx, x, y, CW, CH, 13);
+      ctx.save();
+      drawRoundedRectPath(ctx, x, y, CW, CH, 10);
       ctx.strokeStyle = isRoot ? pal.rootBorder : pal.border;
-      ctx.lineWidth = isRoot ? 2 : 1.3;
+      ctx.globalAlpha = isRoot ? 0.82 : 0.65;
+      ctx.lineWidth = isRoot ? 1.25 : 0.9;
       ctx.stroke();
+      ctx.restore();
 
-      if (isRoot) {
-        drawRoundedRectPath(ctx, x + 16, y + 1.5, CW - 32, 3, 1.5);
-        ctx.fillStyle = pal.accent;
-        ctx.fill();
-      }
-
-      const avCx = x + 28;
+      const avCx = x + 26;
       const avCy = y + CH / 2;
-      const avR = 19;
+      const avR = 17;
       const bmp = bitmaps.get(m.id);
       if (bmp) {
         ctx.save();
@@ -4490,37 +4758,46 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
         const sy = (bmp.height - minSide) / 2;
         ctx.drawImage(bmp, sx, sy, minSide, minSide, avCx - avR, avCy - avR, avR * 2, avR * 2);
         ctx.restore();
+        ctx.save();
         ctx.beginPath();
         ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
         ctx.strokeStyle = isRoot ? pal.accent : pal.border;
-        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 0.9;
         ctx.stroke();
+        ctx.restore();
       } else {
+        ctx.save();
         ctx.beginPath();
         ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
-        ctx.fillStyle = pal.dark ? 'rgba(52,211,153,0.18)' : (isRoot ? '#f4ebdc' : '#e7efe5');
+        ctx.fillStyle = pal.dark ? 'rgba(52,211,153,0.14)' : (isRoot ? '#f6efe3' : '#edf3ec');
         ctx.fill();
         ctx.strokeStyle = isRoot ? pal.accent : pal.border;
-        ctx.lineWidth = 1.2;
+        ctx.globalAlpha = isRoot ? 0.65 : 0.45;
+        ctx.lineWidth = 0.85;
         ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = isRoot ? pal.accent : pal.ink;
-        ctx.font = '700 12px Georgia, serif';
+        ctx.font = '600 11.5px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.fillText(initialsOf(m.name), avCx, avCy + 0.5);
+        ctx.restore();
       }
 
+      const life = lifeText(m);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = pal.ink;
-      ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
-      const maxTextW = CW - 64;
-      ctx.fillText(shortText(m.name, maxTextW), x + 55, y + 30);
-      const life = lifeText(m);
+      ctx.font = '600 12.2px "Plus Jakarta Sans", system-ui, sans-serif';
+      const maxTextW = CW - 60;
       if (life) {
+        ctx.fillText(shortText(m.name, maxTextW), x + 51, y + 29);
         ctx.fillStyle = pal.muted;
-        ctx.font = '500 10.5px system-ui, -apple-system, sans-serif';
-        ctx.fillText(life, x + 55, y + 47);
+        ctx.font = '500 10.2px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(life, x + 51, y + 45);
+      } else {
+        ctx.fillText(shortText(m.name, maxTextW), x + 51, y + CH / 2 + 4);
       }
     }
 
@@ -4530,14 +4807,14 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
         drawCard(node.sp, node.cx + CG / 2, node.y, node.depth === 0);
         const yMid = node.y + CH / 2;
         ctx.beginPath();
-        ctx.arc(node.cx, yMid, 5.5, 0, Math.PI * 2);
+        ctx.arc(node.cx, yMid, 4.2, 0, Math.PI * 2);
         ctx.fillStyle = pal.rootCard;
         ctx.fill();
         ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.25;
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(node.cx, yMid, 2.2, 0, Math.PI * 2);
+        ctx.arc(node.cx, yMid, 1.6, 0, Math.PI * 2);
         ctx.fillStyle = pal.rootBorder;
         ctx.fill();
       } else {
@@ -4546,7 +4823,7 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
       for (const c of node.children) {
         if (!c.sp) {
           ctx.beginPath();
-          ctx.arc(c.cx, c.y, 3.5, 0, Math.PI * 2);
+          ctx.arc(c.cx, c.y, 2.4, 0, Math.PI * 2);
           ctx.fillStyle = pal.accent;
           ctx.fill();
         }
@@ -4554,6 +4831,20 @@ async function renderPosterCanvas({ style = 'cream', targetWidth = 3600, format 
       }
     }
     for (const r of rootNodes) drawBranchCards(r);
+    // Marriage rings on cross-branch spouse connectors
+    for (const pt of crossMarriageMid.values()) {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.blocked ? 3.5 : 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = pal.rootCard;
+      ctx.fill();
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = pal.rootBorder;
+      ctx.fill();
+    }
     ctx.restore();
 
     // Archival Seal (bottom-left) & Scannable QR Footer (bottom-right)
