@@ -1195,7 +1195,11 @@ const server = createServer(async (req, res) => {
         entry = { mtimeMs: info.mtimeMs, size: info.size, raw: rawContent, gzipped, etag };
         if (rawContent.length <= maxCachedBytes) staticCache.set(cacheKey, entry);
       }
-      const cacheControl = imageExts.has(ext) ? 'public, max-age=3600' : 'no-cache';
+      const cacheControl = imageExts.has(ext)
+        ? 'public, max-age=3600'
+        : /^chunk-[A-Za-z0-9_-]+\.js$/.test(name)
+          ? 'public, max-age=31536000, immutable'
+          : 'no-cache';
       if (matchesEtag(req, entry.etag)) {
         const headers = { ETag: entry.etag, 'Cache-Control': cacheControl };
         if (entry.gzipped) headers.Vary = varyHeader(res, 'Accept-Encoding');

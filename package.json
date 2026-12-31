@@ -7,14 +7,16 @@
     "node": ">=24.15"
   },
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:watch": "node scripts/build.mjs --watch",
     "start": "node --env-file-if-exists=.env server.mjs",
-    "cap:sync": "npx cap sync",
-    "cap:sync:android": "npx cap sync android",
-    "cap:sync:ios": "npx cap sync ios",
+    "cap:sync": "npm run build && npx cap sync",
+    "cap:sync:android": "npm run build && npx cap sync android",
+    "cap:sync:ios": "npm run build && npx cap sync ios",
     "cap:open": "npx cap open android",
     "cap:open:ios": "npx cap open ios",
-    "android:assemble": "npx cap sync android && cd android && gradlew assembleDebug",
-    "android:bundle": "npx cap sync android && cd android && gradlew bundleRelease"
+    "android:assemble": "npm run build && npx cap sync android && cd android && gradlew assembleDebug",
+    "android:bundle": "npm run build && npx cap sync android && cd android && gradlew bundleRelease"
   },
   "dependencies": {
     "@capacitor-community/admob": "^9.1.0",
@@ -27,6 +29,7 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.2.0"
+    "@capacitor/cli": "^9.2.0",
+    "esbuild": "^0.28.2"
   }
 }
