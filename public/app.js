@@ -3173,10 +3173,10 @@ function memberForm(id, preset = {}) {
     activeRelPreset = null;
   }
   const cap = isDraft() ? DRAFT_MEMBER_LIMIT : memberCap();
-  const used = isDraft() ? membersList.length : (state.user.memberCount ?? membersList.length);
+  const used = membersList.length;
   const planLabel = isDraft() ? t('draftWs') : state.user.plan === 'pack' ? 'Heritage Pack' : 'Free plan';
   const usageNote = !current && cap !== Infinity
-    ? '<div class="member-usage-pill' + (used >= cap ? ' at-limit' : '') + '"><span><strong>' + used + ' / ' + cap + '</strong> members used · ' + planLabel + '</span>' +
+    ? '<div class="member-usage-pill' + (used >= cap ? ' at-limit' : '') + '"><span><strong>' + used + ' / ' + cap + '</strong> members in this tree · ' + planLabel + '</span>' +
       (isDraft() ? act('save-account', t('saveAndSync'), 'arrow', 'outline') : (used >= cap ? act('plans', 'Upgrade', 'crown', 'outline') : '')) + '</div>'
     : '';
   const photoCap = state.user ? (state.user.plan === 'premium' ? Infinity : state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) : 0;
