@@ -31,7 +31,7 @@ function clientIp(req) {
   return peer;
 }
 const emailEnabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
-const supportEmail = env.SUPPORT_EMAIL || 'dhegodcoder@gmail.com';
+const supportEmail = env.SUPPORT_EMAIL || 'support@aalayam.midhunmoorthiyedam.in';
 const publicSupportEmail = env.PUBLIC_SUPPORT_EMAIL || 'support@aalayam.midhunmoorthiyedam.in';
 const razorpayPackEnabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 const razorpaySubEnabled = Boolean(razorpayPackEnabled && env.RAZORPAY_PREMIUM_PLAN_ID);
@@ -213,7 +213,9 @@ function profile(user) {
     hasPack: Boolean(user.has_pack),
     canManageBilling: Boolean(user.stripe_customer),
     planUpdatedAt: user.plan_updated_at ? Number(user.plan_updated_at) : null,
-    planRenewsAt: user.plan_renews_at ? Number(user.plan_renews_at) : null
+    planRenewsAt: user.plan_renews_at
+      ? Number(user.plan_renews_at)
+      : (user.plan === 'premium' && user.plan_updated_at ? Number(user.plan_updated_at) + 30 * 86_400_000 : null)
   };
 }
 function defaultNameFromEmail(email) {
@@ -550,7 +552,8 @@ async function treePayload(tree, { readOnly = false, role = 'owner', meMemberId 
       id: v.id,
       url: readOnly ? '/api/share-voice/' + v.id + '?token=' + encodeURIComponent(tree.share_token) : '/api/voices/' + v.id,
       title: v.title || 'Voice story',
-      durationSec: Number(v.duration_sec || 0)
+      durationSec: Number(v.duration_sec || 0),
+      createdAt: Number(v.created_at || 0)
     });
   }
   for (const tr of tributes) {
@@ -854,7 +857,9 @@ async function verifyAndGrantPlayPurchase(userId, { tier, productId, purchaseTok
   if (sub.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING') {
     await googlePlayApi('purchases/subscriptions/' + encodeURIComponent(expectedProductId) + '/tokens/' + encodeURIComponent(purchaseToken) + ':acknowledge', 'POST', { developerPayload: userId }).catch(() => {});
   }
-  const playRenewMs = Number(sub.lineItems?.[0]?.expiryTime || 0) || (Date.now() + 30 * 86_400_000);
+  const rawExp = sub.lineItems?.[0]?.expiryTime;
+  const parsedPlayRenew = typeof rawExp === 'string' ? Date.parse(rawExp) : Number(rawExp || 0);
+  const playRenewMs = Number.isFinite(parsedPlayRenew) && parsedPlayRenew > Date.now() ? parsedPlayRenew : (Date.now() + 30 * 86_400_000);
   await grantPlanForPayment(userId, 'premium', 'play:' + (sub.latestOrderId || hash(purchaseToken)), null, playRenewMs);
   return { pending: false, tier: 'premium' };
 }
@@ -1035,13 +1040,73 @@ function localizeIndexHtml(html, lang) {
     .replace('<h3>All Relationships</h3><p>Husband, Wife, Son, Daughter, Father, Mother, Brother &amp; Sister.</p>',
       '<h3>' + loc.featRelTitle + '</h3><p>' + loc.featRelDesc + '</p>');
 }
+function canonicalAudioMime(rawCt, bytes = null) {
+  const ct = String(rawCt || '').split(';')[0].trim().toLowerCase();
+  const alias = {
+    'video/webm': 'audio/webm',
+    'audio/mp3': 'audio/mpeg',
+    'audio/x-mpeg': 'audio/mpeg',
+    'audio/x-m4a': 'audio/mp4',
+    'audio/m4a': 'audio/mp4',
+    'audio/mp4a-latm': 'audio/mp4',
+    'audio/x-wav': 'audio/wav',
+    'audio/wave': 'audio/wav'
+  };
+  if (alias[ct]) return alias[ct];
+  if (bytes && bytes.length >= 12) {
+    if ((bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return 'audio/mpeg';
+    if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) return 'audio/mp4';
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x41) return 'audio/wav';
+    if (bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53) return 'audio/ogg';
+    if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'audio/webm';
+    if (bytes[0] === 0x66 && bytes[1] === 0x4c && bytes[2] === 0x61 && bytes[3] === 0x43) return 'audio/flac';
+  }
+  const allowedAudio = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav', 'audio/aac', 'audio/3gpp', 'audio/amr', 'audio/flac'];
+  return allowedAudio.includes(ct) ? ct : '';
+}
+function sendAudioRange(req, res, bytes, mime, cacheControl) {
+  const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+  const total = buf.length;
+  const contentType = canonicalAudioMime(mime, buf) || 'audio/mpeg';
+  const range = String(req.headers.range || '');
+  if (range) {
+    const m = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+    if (!m || (!m[1] && !m[2])) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + total });
+      return res.end();
+    }
+    let start = m[1] ? Number.parseInt(m[1], 10) : Math.max(0, total - Number.parseInt(m[2], 10));
+    let end = m[1] && m[2] ? Number.parseInt(m[2], 10) : (total - 1);
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + total });
+      return res.end();
+    }
+    end = Math.min(end, total - 1);
+    const chunk = buf.subarray(start, end + 1);
+    res.writeHead(206, {
+      'Content-Type': contentType,
+      'Content-Length': chunk.length,
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + total,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': cacheControl
+    });
+    return res.end(req.method === 'HEAD' ? undefined : chunk);
+  }
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': total,
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': cacheControl
+  });
+  return res.end(req.method === 'HEAD' ? undefined : buf);
+}
 const server = createServer(async (req, res) => {
   res._acceptGzip = acceptsGzip(req);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; img-src 'self' blob: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://cdn.razorpay.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://pagead2.googlesyndication.com; frame-src https://api.razorpay.com https://checkout.razorpay.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; img-src 'self' blob: https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://cdn.razorpay.com; media-src 'self' blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://pagead2.googlesyndication.com; frame-src https://api.razorpay.com https://checkout.razorpay.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (production) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const reqOrigin = req.headers.origin;
   if (reqOrigin && allowedOrigins.has(reqOrigin)) {
@@ -1154,13 +1219,12 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300' });
       return res.end(mem.bytes);
     }
-    if (resource === 'share-voice' && id && method === 'GET') {
+    if (resource === 'share-voice' && id && (method === 'GET' || method === 'HEAD')) {
       const shareToken = field(url.searchParams.get('token'), 64, true);
       const voice = await get(`SELECT v.bytes, v.mime, t.share_expires FROM voice_stories v JOIN trees t ON t.id = v.tree_id JOIN users u ON u.id = t.user_id
         WHERE v.id = ? AND t.share_token = ? AND u.plan = 'premium'`, id, shareToken);
       if (!voice || (voice.share_expires && Number(voice.share_expires) < Date.now())) fail(404, 'Voice story not found.');
-      res.writeHead(200, { 'Content-Type': voice.mime || 'audio/webm', 'Cache-Control': 'private, max-age=300' });
-      return res.end(voice.bytes);
+      return sendAudioRange(req, res, voice.bytes, voice.mime, 'private, max-age=300');
     }
     if (resource === 'invite' && id && method === 'GET' && !subresource) {
       const invite = await get(`SELECT i.role, i.label, i.expires, t.name AS tree_name, u.name AS owner_name
@@ -1554,12 +1618,14 @@ const server = createServer(async (req, res) => {
           const input = await body(req);
           const invRole = input.role === 'editor' ? 'editor' : 'viewer';
           const label = field(input.label, 80);
+          const days = Math.min(90, Math.max(1, Number.parseInt(input.expiresInDays || '14', 10) || 14));
+          const expires = Date.now() + days * 86_400_000;
           const tokenStr = randomBytes(16).toString('base64url');
           await run(
             'INSERT INTO tree_invites (token, tree_id, role, label, created_by, created_at, expires) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            tokenStr, id, invRole, label, user.id, Date.now(), Date.now() + 7 * 86_400_000
+            tokenStr, id, invRole, label, user.id, Date.now(), expires
           );
-          return send(res, { token: tokenStr, role: invRole, label }, 201);
+          return send(res, { token: tokenStr, role: invRole, label, expires }, 201);
         }
         if (method === 'DELETE' && subid) {
           await run('DELETE FROM tree_invites WHERE token = ? AND tree_id = ?', subid, id);
@@ -1899,19 +1965,19 @@ const server = createServer(async (req, res) => {
         if (role === 'viewer') fail(403, 'Viewers cannot upload voice stories.');
         const ownerPlan = (await get('SELECT plan FROM users WHERE id = ?', tree.user_id))?.plan || 'free';
         if (ownerPlan !== 'premium') fail(403, 'Elder Voice Stories require Premium.');
-        const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-        const allowedAudio = ['audio/webm', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/ogg', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/aac', 'audio/3gpp', 'audio/amr', 'audio/flac', 'video/webm'];
-        if (!allowedAudio.includes(ct)) fail(415, 'Upload an audio recording (WebM, MP4, OGG, MP3, or WAV).');
         const bytes = await raw(req, 2 * 1024 * 1024);
         if (bytes.length < 16) fail(400, 'Recording is empty.');
+        const canonicalMime = canonicalAudioMime(req.headers['content-type'], bytes);
+        if (!canonicalMime) fail(415, 'Upload an audio recording (WebM, MP4/M4A, OGG, MP3, or WAV).');
         const title = field(url.searchParams.get('title') || '', 120) || 'Voice story';
         const durationSec = Math.max(0, Math.min(300, Number.parseInt(url.searchParams.get('duration') || '0', 10) || 0));
         const voiceId = randomUUID();
+        const now = Date.now();
         await run(
           'INSERT INTO voice_stories (id, tree_id, member_id, title, mime, duration_sec, created_at, bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          voiceId, tree.id, id, title, ct === 'video/webm' ? 'audio/webm' : ct, durationSec, Date.now(), bytes
+          voiceId, tree.id, id, title, canonicalMime, durationSec, now, bytes
         );
-        return send(res, { id: voiceId, url: '/api/voices/' + voiceId, title, durationSec }, 201);
+        return send(res, { id: voiceId, url: '/api/voices/' + voiceId, title, durationSec, createdAt: now }, 201);
       }
       if (method === 'POST' && subresource === 'tributes') {
         const input = await body(req);
@@ -1965,9 +2031,8 @@ const server = createServer(async (req, res) => {
       const voice = await get('SELECT bytes, mime, tree_id FROM voice_stories WHERE id = ?', id);
       const access = voice && await getTreeAccess(voice.tree_id, user.id);
       if (!access) fail(404, 'Voice story not found.');
-      if (method === 'GET') {
-        res.writeHead(200, { 'Content-Type': voice.mime || 'audio/webm', 'Content-Length': voice.bytes.length, 'Cache-Control': 'private, max-age=86400' });
-        return res.end(voice.bytes);
+      if (method === 'GET' || method === 'HEAD') {
+        return sendAudioRange(req, res, voice.bytes, voice.mime, 'private, max-age=86400');
       }
       if (method === 'DELETE') {
         if (access.role === 'viewer') fail(403, 'Viewers cannot delete voice stories.');

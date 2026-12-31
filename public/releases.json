@@ -30,12 +30,24 @@
             {
               "badge": "Improved",
               "text": "Date picker now supports direct DD/MM/YYYY typing and a Year-only option for historical births and anniversaries."
+            },
+            {
+              "badge": "New",
+              "text": "Pinch-to-zoom on Android & touch devices (plus trackpad Ctrl+scroll zoom) anchored smoothly between your fingers in the Family Tree canvas."
             }
           ]
         },
         {
           "title": "Fixes",
           "items": [
+            {
+              "badge": "Fix",
+              "text": "Fixed Elder Voice playback in both pre-save preview and saved profiles (CSP media-src, canonical MP3/MP4 MIME normalization, Permissions-Policy microphone, and HTTP 206 byte-range streaming for iOS/Desktop)."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed Dark/Light theme contrast and workspace wash overlays, invalid share-token tree clearing, Date Picker wheel contrast, album photo preview + cropper + overflow, read-only share download gating, collaborator invite expiry display, Voice stories usage meter & Premium renewal date."
+            },
             {
               "badge": "Fix",
               "text": "Fixed WhatsApp Milestone Card preview broken image (CSP blob URL) and missing member profile photos in card + milestone list rows with cache busting."

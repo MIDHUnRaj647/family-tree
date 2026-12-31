@@ -440,6 +440,30 @@ const activeMeId = () => {
 };
 let activeRecorder = null;
 let recordedAudioBlob = null;
+function inferAudioMime(file) {
+  const raw = String(file?.type || '').split(';')[0].trim().toLowerCase();
+  const alias = {
+    'video/webm': 'audio/webm',
+    'audio/mp3': 'audio/mpeg',
+    'audio/x-mpeg': 'audio/mpeg',
+    'audio/x-m4a': 'audio/mp4',
+    'audio/m4a': 'audio/mp4',
+    'audio/mp4a-latm': 'audio/mp4',
+    'audio/x-wav': 'audio/wav',
+    'audio/wave': 'audio/wav'
+  };
+  if (alias[raw]) return alias[raw];
+  if (raw.startsWith('audio/')) return raw;
+  const name = String(file?.name || '').toLowerCase();
+  if (name.endsWith('.mp3')) return 'audio/mpeg';
+  if (name.endsWith('.m4a') || name.endsWith('.mp4')) return 'audio/mp4';
+  if (name.endsWith('.wav')) return 'audio/wav';
+  if (name.endsWith('.ogg') || name.endsWith('.opus')) return 'audio/ogg';
+  if (name.endsWith('.webm')) return 'audio/webm';
+  if (name.endsWith('.aac')) return 'audio/aac';
+  if (name.endsWith('.flac')) return 'audio/flac';
+  return 'audio/mpeg';
+}
 let recordTimer = null;
 let recordStart = 0;
 function loadDraft() {
@@ -1177,7 +1201,7 @@ function getPlanCatalog() {
         'Descendant Tree & Pedigree views',
         'Set-as-Me perspective & Cultural profiles',
         'Remembrance Tributes & Smart Suggestions',
-        'Printable Tree Poster (JPEG with diagonal watermark)',
+        'Printable JPEG Tree Poster (with diagonal watermark)',
         'Ad-supported free tier (sign in free to sync & export)'
       ]
     },
@@ -1193,7 +1217,7 @@ function getPlanCatalog() {
         'Fan Chart & Family Map views',
         'Relationship Finder',
         'Invite-to-update profile links for relatives',
-        'Printable Poster (PNG & JPEG, styles & up to 4800px, no watermark)',
+        'Export PNG/JPEG Tree Poster (styles & up to 4800px, no watermark)',
         '100% Ad-free experience'
       ]
     },
@@ -1417,8 +1441,8 @@ function landingPricingAndFaqMarkup() {
       '</article>';
   }).join('');
   const faqs = [
-    ['What is the difference between Guest Draft and a Free account?', 'Guest Draft lets you start immediately on your device with up to 5 members (no sign-in required). Sign in free anytime to unlock cloud sync across devices, up to 50 members, 10 profile photos, and PNG poster export (ad-supported free tier).'],
-    ['Can I export or print my family tree?', 'Yes. Free accounts can export a JPEG poster (2400px, Classic Cream) with a diagonal Aalayam watermark. Heritage Pack (₹99 once) and Premium (₹99/month) unlock lossless PNG or JPEG, custom poster styles, up to 4800px resolution, and zero watermark.'],
+    ['What is the difference between Guest Draft and a Free account?', 'Guest Draft lets you start immediately on your device with up to 5 members (no sign-in required). Sign in free anytime to unlock cloud sync across devices, up to 50 members, 10 profile photos, and JPEG poster export with a diagonal watermark (ad-supported free tier).'],
+    ['Can I export or print my family tree?', 'Yes. Free accounts export a JPEG poster (2400px, Classic Cream) with a diagonal Aalayam watermark. Heritage Pack (₹99 once) and Premium (₹99/month) unlock lossless PNG or JPEG poster export, custom styles, up to 4800px resolution, and zero watermark.'],
     ['What happens if my Premium (₹99/month) subscription lapses?', 'Your family tree, members, photos, memory albums, and voice stories remain completely safe and viewable. Only Premium-only creation and sharing features (such as new Co-Editor invites or Read-only Share Links) pause until you renew.'],
     ['Who can see my family tree?', 'Your tree is 100% private by default. Nothing is indexed publicly. Only you — plus Co-Editors/Viewers you invite or people with a Read-only Share Link you explicitly create and can revoke anytime — can access it. Addresses, phones, and notes stay hidden on Read-only Share Links.'],
     ['When are the Android and iOS apps launching?', 'Android is currently in Google Play Closed Beta — tap Join Android Beta to submit your Gmail and receive an invite. The iOS native app is coming soon; iPhone users can install the Aalayam Web App to their Home Screen today.']
@@ -1481,12 +1505,12 @@ function landingView() {
     (isNativeApp() ? '' : act('android-app', 'Join Android Beta', 'phone', 'outline')) +
     act('preview-demo', t('exploreSample'), 'tree', 'text-button') +
     '</div>' +
-    '<p class="landing-gate-note">Try Guest Draft (up to 5 members on this device) or sign in free for 50 members, cloud sync, photos &amp; PNG poster export.</p>' +
+    '<p class="landing-gate-note">Try Guest Draft (up to 5 members on this device) or sign in free for 50 members, cloud sync, photos &amp; JPEG poster export.</p>' +
     '</section>' +
     '<section class="feature-grid" aria-label="Features">' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="relationships"><span class="stat-icon green">' + icon('users', 22) + '</span><h3>' + t('featRelTitle') + '</h3><p>' + t('featRelDesc') + '</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="finder"><span class="stat-icon sand">' + icon('search', 22) + '</span><h3>Relationship Finder</h3><p>Pick any two members to trace how they are connected across generations.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
-    '<button type="button" class="feature-card" data-action="feature-info" data-id="poster"><span class="stat-icon rose">' + icon('print', 22) + '</span><h3>Printable PNG Poster</h3><p>Download or print a crisp high-resolution PNG keepsake poster of your family tree.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
+    '<button type="button" class="feature-card" data-action="feature-info" data-id="poster"><span class="stat-icon rose">' + icon('print', 22) + '</span><h3>PNG/JPEG Tree Poster</h3><p>Download or print a crisp high-resolution PNG/JPEG keepsake poster of your family tree.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="milestones"><span class="stat-icon green">' + icon('calendar', 22) + '</span><h3>Birthdays &amp; Milestones</h3><p>Track birthdays, anniversaries &amp; remembrances and share WhatsApp cards.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="share"><span class="stat-icon sand">' + icon('share', 22) + '</span><h3>Family Sharing &amp; Invites</h3><p>Invite Co-Editors or share private view-only &amp; Invite-to-update links.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
     '<button type="button" class="feature-card" data-action="feature-info" data-id="plans"><span class="stat-icon rose">' + icon('crown', 22) + '</span><h3>Transparent ₹99 Plans</h3><p>' + esc(catalog.free.summary) + ' · Heritage ₹99 once · Premium ₹99/month.</p><span class="feature-more">Learn more ' + icon('arrow', 14) + '</span></button>' +
@@ -1666,13 +1690,14 @@ function node(member, depth) {
   const meId = activeMeId();
   const meRel = meId ? (meId === member.id ? t('youBadge') : computeRelation(meId, member.id)?.label || '') : '';
   const isMemorial = Boolean(member.death);
+  const voiceDot = member.voices?.length ? '<span class="person-voice-dot" title="Includes Elder Voice story">' + icon('mic', 11) + '</span>' : '';
   const sub = isMemorial
     ? '🕯 ' + (date ? date + ' – ' + member.death.slice(0, 4) : t('inMemory'))
     : (date ? t('born') + ' ' + date : t('viewProfile'));
   return '<button type="button" class="person-card ' + (depth === 0 ? 'root-card ' : '') + (isMemorial ? 'memorial-card ' : '') + (meId === member.id ? 'is-me-card' : '') + '" data-action="member" data-id="' + esc(member.id) + '">' +
     avatar(member) + '<span class="person-text"><strong>' + esc(member.name) + '</strong>' +
     (meRel && !/^(\d+-step|Not directly|Same person)/.test(meRel) ? '<span class="me-rel-badge" title="' + esc(meRel) + '">' + esc(meRel) + '</span>' : '') +
-    '<small>' + esc(sub) + '</small></span>' +
+    '<small>' + voiceDot + '<span>' + esc(sub) + '</span></small></span>' +
     icon('chevron', 13) + '</button>';
 }
 function drawConnectors() {
@@ -2522,8 +2547,9 @@ function empty(symbol, title, description, actions = '') {
 }
 function personRow(member, role = '') {
   const subtitle = member.birth ? t('born') + ' ' + member.birth.slice(0, 4) : t('familyMember');
+  const voiceTag = member.voices?.length ? ' · 🎙 ' + member.voices.length : '';
   return '<button type="button" class="person-row" data-action="member" data-id="' + esc(member.id) + '">' + avatar(member, 'small') +
-    '<span><strong>' + esc(member.name) + '</strong><small>' + esc(role ? role + ' · ' + subtitle : subtitle) +
+    '<span><strong>' + esc(member.name) + '</strong><small>' + esc((role ? role + ' · ' + subtitle : subtitle) + voiceTag) +
     '</small></span>' + icon('chevron', 17) + '</button>';
 }
 function renderContent() {
@@ -3192,20 +3218,24 @@ function memberDialog(id) {
         ? '<form class="compact-media-form" data-form="add-memory" data-id="' + esc(id) + '">' +
           '<div class="form-pair"><input name="caption" type="text" maxlength="200" placeholder="Caption (e.g. Onam 1998)">' +
           '<input name="year" type="text" maxlength="12" placeholder="Year (e.g. 1998)"></div>' +
-          '<small class="field-note" style="margin:4px 0 6px">JPG, PNG, or WebP · Max 2 MB</small>' +
-          '<div class="form-actions"><label class="button outline">' + icon('photos', 15) + '<span>Choose memory photo</span><input class="sr-only" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/*" required></label>' +
-          '<button type="submit" class="button primary">Add to album</button></div><p class="form-message" role="status"></p></form>'
+          '<label class="dropzone" id="memory-dropzone"><input class="sr-only" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/*" required>' +
+          '<span class="dropzone-icon">' + icon('photos', 20) + '</span>' +
+          '<span class="dropzone-text"><strong>Choose memory photo</strong><small>JPG, PNG, or WebP · Max 2 MB · Tap to preview &amp; crop</small></span></label>' +
+          '<div class="form-actions"><button type="submit" class="button primary">Add to album</button></div><p class="form-message" role="status"></p></form>'
         : '<div class="plan-upgrade-inline"><small>Multi-photo Memory Albums are included in Heritage Pack (₹99 once) &amp; Premium.</small>' + act('plans', 'Upgrade to add memories', 'crown', 'outline') + '</div>') : '') +
       '</section>'
     : '';
   const voices = member.voices || [];
   const voiceSection = state.user
     ? '<section class="profile-section"><h3>Elder voice stories (' + voices.length + ')</h3>' +
-      (voices.length ? '<div class="voice-list">' + voices.map(v =>
-        '<div class="voice-item"><div class="voice-head"><strong>' + esc(v.title) + '</strong>' +
-        (v.durationSec ? '<small>' + v.durationSec + 's</small>' : '') +
-        (editable ? '<button type="button" class="button text-button" data-action="delete-voice" data-id="' + esc(id + ':' + v.id) + '">Remove</button>' : '') +
-        '</div><audio controls preload="none" src="' + esc(mediaUrl(v.url)) + '"></audio></div>').join('') + '</div>'
+      (voices.length ? '<div class="voice-list">' + voices.map(v => {
+        const metaParts = [v.durationSec ? v.durationSec + 's' : '', v.createdAt ? formatRenewalDate(v.createdAt) : ''].filter(Boolean);
+        return '<div class="voice-item"><div class="voice-head"><div><strong>' + esc(v.title) + '</strong>' +
+          (metaParts.length ? '<small style="display:block">' + esc(metaParts.join(' · ')) + '</small>' : '') +
+          '</div>' +
+          (editable ? '<button type="button" class="button text-button" data-action="delete-voice" data-id="' + esc(id + ':' + v.id) + '">Remove</button>' : '') +
+          '</div><audio controls preload="metadata" src="' + esc(mediaUrl(v.url)) + '"></audio></div>';
+      }).join('') + '</div>'
         : '<p class="modal-intro">Record (up to 60s) or upload short audio stories and blessings from elders.</p>') +
       (editable ? (isPremium()
         ? '<div class="voice-recorder-box" data-member-id="' + esc(id) + '">' +
@@ -3325,9 +3355,11 @@ function planUsageHtml() {
   const activeMembers = state.tree?.members?.length || 0;
   const activePhotos = (state.tree?.members || []).filter(m => m.photos?.length).length;
   const activeAlbums = (state.tree?.members || []).reduce((s, m) => s + (m.memories?.length || 0), 0);
+  const activeVoices = (state.tree?.members || []).reduce((s, m) => s + (m.voices?.length || 0), 0);
   const treesUsed = account.treeCount ?? state.trees?.length ?? 0;
+  const fallbackRenewTs = account.planRenewsAt || (plan === 'premium' && account.planUpdatedAt ? (Number(account.planUpdatedAt) + 30 * 86_400_000) : null);
   const renewLine = plan === 'premium'
-    ? (account.planRenewsAt ? 'Renews on ' + formatRenewalDate(account.planRenewsAt) : 'Active monthly subscription (₹99/month)')
+    ? (fallbackRenewTs ? 'Next billing / renewal: ' + formatRenewalDate(fallbackRenewTs) : 'Active monthly subscription (₹99/month)')
     : plan === 'pack'
       ? 'One-time Heritage Pack (₹99 once · never expires)'
       : 'Free plan (ad-supported)';
@@ -3338,6 +3370,7 @@ function planUsageHtml() {
       (state.tree ? '<span>Members (tree): <strong>' + activeMembers + ' / ' + mCap + '</strong></span>' : '') +
       (state.tree ? '<span>Profile photos: <strong>' + activePhotos + ' / ' + pCap + '</strong></span>' : '') +
       (state.tree && aCap !== 0 ? '<span>Album photos: <strong>' + activeAlbums + ' / ' + aCap + '</strong></span>' : '') +
+      (state.tree ? '<span>Voice stories: <strong>' + (plan === 'premium' ? activeVoices + ' / Unlimited' : 'Premium only') + '</strong></span>' : '') +
     '</div></div>';
 }
 function showSettings() {
@@ -3409,15 +3442,15 @@ function featureDetailModal(id, sourceCard = null) {
       ]
     },
     poster: {
-      title: 'Printable Family Tree Poster',
+      title: 'PNG/JPEG Family Tree Poster',
       icon: 'print',
       tone: 'rose',
       tier: 'Free (JPEG) · Heritage & Premium (PNG/JPEG, Styles & HD)',
-      lead: 'Turn your living digital tree into a keepsake poster with member photos—ideal for WhatsApp sharing, framing, weddings, and reunions.',
+      lead: 'Turn your living digital tree into a keepsake PNG/JPEG poster with member photos—ideal for WhatsApp sharing, framing, weddings, and reunions.',
       points: [
         'Free plan exports Classic Cream 2400px JPEG posters with a diagonal looped Aalayam watermark.',
-        'Heritage Pack (₹99 once) & Premium (₹99/month) unlock lossless PNG or JPEG, Classic Cream / Royal Emerald / Minimalist White styles, and up to 4800px resolution.',
-        'Download directly or print straight from desktop and mobile.',
+        'Heritage Pack (₹99 once) & Premium (₹99/month) unlock lossless PNG or JPEG poster export, Classic Cream / Royal Emerald / Minimalist White styles, and up to 4800px resolution.',
+        'Download PNG/JPEG files or print straight from desktop and mobile.',
         'Zero watermark on Heritage Pack and Premium exports.'
       ]
     },
@@ -3544,7 +3577,7 @@ function plans() {
       plan !== 'premium' && canBuyPrem ? act('checkout', 'Go Premium · ' + premPriceText + '/month', 'crown', 'primary') :
       plan === 'premium' ? '<span class="plan-active-note">' + (state.user?.planRenewsAt ? 'Active · Renews ' + esc(formatRenewalDate(state.user.planRenewsAt)) : 'Active subscription') + '</span>' : '') + '</div>' +
     '</section>';
-  const gateNote = '<p class="modal-intro" style="margin-bottom:10px">Guest draft allows up to 5 members on this device without sign-in. Sign in free for 50 members, cloud sync, photos &amp; PNG poster export (ad-supported).</p>';
+  const gateNote = '<p class="modal-intro" style="margin-bottom:10px">Guest draft allows up to 5 members on this device without sign-in. Sign in free for 50 members, cloud sync, photos &amp; JPEG poster export (ad-supported).</p>';
   const footer = androidBilling
     ? (state.user && playReady
         ? '<div class="form-actions">' + act('restore-purchases', 'Restore purchases', 'check', 'outline') + '</div>'
@@ -4952,14 +4985,19 @@ async function refreshPosterPreview() {
 }
 
 function printTreePoster() {
+  if (state.sharedMode) {
+    modal('PNG/JPEG Poster Studio', '<p class="modal-intro">Downloads and poster exports are disabled on read-only share links. Ask the tree owner or start your own tree to export posters.</p>' +
+      '<div class="form-actions">' + act('register', 'Start your own tree', 'plus', 'primary') + act('close', 'Close', '', 'outline') + '</div>');
+    return;
+  }
   if (!state.user) {
     const preview = '<div class="poster-gate-preview"><div class="print-brand"><span class="brand-mark">' + icon('brand', 20) + '</span><div><strong>Aalayam</strong><small>Family Heritage Archive</small></div></div>' +
       '<h3>' + esc(state.tree?.name || 'My Family Tree') + '</h3>' +
-      '<p>' + (state.tree?.members?.length || 0) + ' members · Printable keepsake poster</p>' +
+      '<p>' + (state.tree?.members?.length || 0) + ' members · High-resolution PNG/JPEG keepsake poster</p>' +
       '<div class="poster-gate-nodes"><span></span><span></span><span></span></div></div>';
-    modal('Printable Tree Poster', signInGate(preview,
-      'Sign in to download or print poster',
-      'Create a crisp keepsake poster of your family tree after signing in free (JPEG on Free; PNG/JPEG + styles & resolutions on Heritage/Premium).',
+    modal('PNG/JPEG Tree Poster', signInGate(preview,
+      'Sign in to export PNG/JPEG poster',
+      'Create a crisp PNG/JPEG keepsake poster of your family tree after signing in free (JPEG on Free; PNG/JPEG + styles & resolutions on Heritage/Premium).',
       { btnLabel: 'Sign in to continue' }));
     return;
   }
@@ -4999,7 +5037,7 @@ function printTreePoster() {
       '<button type="button" class="button text-button" data-action="plans">Heritage Pack (₹99 once) &amp; Premium (₹99/month)</button>.</p>';
   const canWebShare = Boolean(navigator.canShare);
   const fmtUpper = (unlocked ? posterConfig.format : 'jpeg').toUpperCase();
-  modal('Download / Print Poster', wmBanner +
+  modal('PNG/JPEG Poster Studio', wmBanner +
     '<div class="poster-options-grid">' +
       '<label>Poster style' + uiSelect('', styleOpts, unlocked ? posterConfig.style : 'cream', { id: 'poster-style-sel', searchable: false }) + '</label>' +
       '<label>Resolution' + uiSelect('', sizeOpts, String(unlocked ? posterConfig.width : 2400), { id: 'poster-size-sel', searchable: false }) + '</label>' +
@@ -5103,6 +5141,11 @@ function suggestionsModal() {
     : '<p class="modal-intro">Everything looks great! All co-parents are linked and profiles are complete.</p>');
 }
 function milestonesModal() {
+  if (state.sharedMode) {
+    modal('Birthdays & milestones', '<p class="modal-intro">Milestone card exports and downloads are disabled on read-only share links.</p>' +
+      '<div class="form-actions">' + act('register', 'Start your own tree', 'plus', 'primary') + act('close', 'Close', '', 'outline') + '</div>');
+    return;
+  }
   if (state.user && !isPremium()) {
     plans();
     toast('Birthdays & Milestones is a Premium feature.');
@@ -5140,6 +5183,10 @@ function milestonesModal() {
 let lastMilestonePngBlob = null;
 let lastMilestoneBlobUrl = '';
 async function milestoneCardModal(spec) {
+  if (state.sharedMode) {
+    toast('Card downloads are disabled in read-only share links.');
+    return;
+  }
   const [memberId, kind = 'Birthday', yrsRaw = '0', date = ''] = String(spec || '').split('|');
   const member = memberId === '__tree__' ? null : memberMap().get(memberId);
   const titleName = member ? member.name : (state.tree?.name || 'Our Family');
@@ -5356,18 +5403,25 @@ async function collaboratorsModal() {
         act('remove-collab', 'Remove', 'trash', 'danger', c.id) + '</div>').join('')
     : '<p class="modal-intro">No collaborators yet. Invite family members below so they can edit or view this tree.</p>';
   const invitesHtml = data.invites.length
-    ? '<section class="profile-section"><h3>Active invite links</h3><div class="modal-list">' +
+    ? '<section class="profile-section"><h3>Active invite links (' + data.invites.length + ')</h3><div class="modal-list">' +
       data.invites.map(inv => {
         const url = location.origin + '/#invite=' + encodeURIComponent(inv.token);
         return '<div class="invite-row"><div><strong>' + esc(inv.role === 'editor' ? 'Co-Editor' : 'Viewer') + (inv.label ? ' · ' + esc(inv.label) : '') + '</strong>' +
+          '<small style="display:block;color:var(--muted)">' + esc(formatShortExpiry(inv.expires)) + '</small>' +
           '<input class="share-url" type="text" readonly value="' + esc(url) + '"></div>' +
           '<div class="form-actions">' + act('copy-text', 'Copy link', 'share', 'outline', url) + act('revoke-invite', 'Revoke', 'trash', 'danger', inv.token) + '</div></div>';
       }).join('') + '</div></section>'
     : '';
+  const invExpiryOpts = [
+    { value: '7', label: '7 days' },
+    { value: '14', label: '14 days (Recommended)' },
+    { value: '30', label: '30 days' }
+  ];
   modal('Family collaborators', '<p class="modal-intro">Invite a spouse, sibling, or cousin as a <strong>Co-Editor</strong> to add relatives together, or as a <strong>Viewer</strong>.</p>' +
     form('create-invite', state.tree.id,
       '<div class="form-pair"><label>Role' + uiSelect('role', [{ value: 'editor', label: 'Co-Editor (can add & edit)' }, { value: 'viewer', label: 'Viewer (read-only)' }], 'editor', { searchable: false }) + '</label>' +
-      input('Label (optional)', 'label', '', { max: 80, placeholder: 'e.g. For Cousins' }) + '</div>',
+      '<label>Link expiry' + uiSelect('expiresInDays', invExpiryOpts, '14', { searchable: false }) + '</label></div>' +
+      input('Label (optional)', 'label', '', { max: 80, placeholder: 'e.g. For Cousins' }),
       'Create invite link') +
     '<section class="profile-section"><h3>Current members with access</h3><div class="modal-list">' + collabsHtml + '</div></section>' +
     invitesHtml);
@@ -5488,7 +5542,7 @@ function shareTreeModal() {
     { value: '90', label: '90 days' },
     { value: '0', label: 'No expiry' }
   ];
-  modal('Share family tree', '<div class="share-box"><p class="modal-intro">Create a private read-only link (addresses, phones, and personal notes stay hidden). You can revoke it anytime.</p>' +
+  modal('Share family tree', '<div class="share-box"><p class="modal-intro">Create a private read-only link (addresses, phones, personal notes, and poster/card downloads stay hidden or disabled for visitors). You can revoke it anytime.</p>' +
     (shareUrl
       ? '<input class="share-url" type="text" readonly value="' + esc(shareUrl) + '">' +
         '<small class="field-note">' + esc(formatShortExpiry(shareExpires)) + '</small>' +
@@ -5737,8 +5791,8 @@ const actions = {
     const tools = act('find-relation', 'Relationship finder', 'search', 'outline') +
       act('tree-mode', 'Family timeline', 'clock', 'outline', 'timeline') +
       act('suggestions', 'Smart suggestions', 'spark', 'outline') +
-      act('milestones', 'Birthdays & milestones', 'calendar', 'outline') +
-      act('print-tree', 'Download / Print poster', 'print', 'outline') +
+      (!state.sharedMode ? act('milestones', 'Birthdays & milestones', 'calendar', 'outline') : '') +
+      (!state.sharedMode ? act('print-tree', 'PNG/JPEG poster', 'print', 'outline') : '') +
       ((state.user || isDraft()) && !state.sharedMode && owner ? act('share-tree', 'Share read-only link', 'share', 'outline') : '') +
       (state.user && !state.sharedMode && owner ? act('manage-collabs', 'Invite collaborators', 'users', 'outline') : '') +
       (state.user && !state.sharedMode && owner ? act('review-claims', 'Pending updates' + (state.tree?.pendingClaimsCount ? ' (' + state.tree.pendingClaimsCount + ')' : ''), 'check', 'outline') : '') +
@@ -6041,7 +6095,14 @@ const actions = {
       recordedAudioBlob = new Blob(chunks, { type: mime });
       const dur = Math.max(1, Math.round((Date.now() - recordStart) / 1000));
       recordedAudioBlob._durationSec = dur;
-      if (previewEl) { previewEl.src = URL.createObjectURL(recordedAudioBlob); previewEl.hidden = false; }
+      if (previewEl) {
+        if (previewEl.dataset.blobUrl) URL.revokeObjectURL(previewEl.dataset.blobUrl);
+        const u = URL.createObjectURL(recordedAudioBlob);
+        previewEl.dataset.blobUrl = u;
+        previewEl.src = u;
+        previewEl.load?.();
+        previewEl.hidden = false;
+      }
       if (saveBtn) saveBtn.hidden = false;
       if (statusEl) statusEl.textContent = 'Recorded ' + dur + 's · Ready to save';
       button.querySelector('span').textContent = 'Record again';
@@ -6062,8 +6123,10 @@ const actions = {
     const rawTitle = (dialog.querySelector('#voice-title-input')?.value || '').trim() || 'Voice story';
     const lang = (dialog.querySelector('#voice-lang-sel')?.value || '').trim();
     const title = (lang && !rawTitle.includes('[' + lang + ']')) ? (rawTitle + ' [' + lang + ']').slice(0, 120) : rawTitle;
-    const dur = recordedAudioBlob._durationSec || 0;
-    await api('/api/members/' + memberId + '/voices?title=' + encodeURIComponent(title) + '&duration=' + dur, 'POST', recordedAudioBlob);
+    const dur = Math.max(0, Math.round(recordedAudioBlob._durationSec || 0));
+    const uploadMime = inferAudioMime(recordedAudioBlob);
+    const uploadBody = recordedAudioBlob.type === uploadMime ? recordedAudioBlob : new Blob([recordedAudioBlob], { type: uploadMime });
+    await api('/api/members/' + memberId + '/voices?title=' + encodeURIComponent(title) + '&duration=' + dur, 'POST', uploadBody);
     recordedAudioBlob = null;
     await loadTree(state.tree.id);
     memberDialog(memberId);
@@ -6173,8 +6236,14 @@ const actions = {
     document.querySelector('[data-action="collapse"]')?.focus();
   },
   collapse() { state.open.clear(); state.zoom = 1; drawTree(); document.querySelector('[data-action="expand"]')?.focus(); },
-  'zoom-in'() { state.zoom = Math.min(1.6, Math.round((state.zoom + .1) * 100) / 100); drawTree(); document.querySelector('[data-action="zoom-in"]')?.focus({ preventScroll: true }); },
-  'zoom-out'() { state.zoom = Math.max(.1, Math.round((state.zoom - .1) * 100) / 100); drawTree(); document.querySelector('[data-action="zoom-out"]')?.focus({ preventScroll: true }); },
+  'zoom-in'() {
+    setTreeZoom(Math.round(((state.zoom || 1) + 0.1) * 100) / 100);
+    document.querySelector('[data-action="zoom-in"]')?.focus({ preventScroll: true });
+  },
+  'zoom-out'() {
+    setTreeZoom(Math.round(((state.zoom || 1) - 0.1) * 100) / 100);
+    document.querySelector('[data-action="zoom-out"]')?.focus({ preventScroll: true });
+  },
   fit() { fitTree(); document.querySelector('[data-action="fit"]')?.focus({ preventScroll: true }); },
   'confirm-account'() {
     modal('Delete account?',
@@ -6927,7 +6996,9 @@ async function submit(type, id, input, message) {
     memberDialog(memberId);
     toast('Photo deleted.');
   } else if (type === 'add-memory') {
-    const file = input.photo instanceof File && input.photo.size > 0 ? input.photo : null;
+    const memInputEl = dialog.querySelector('form[data-form="add-memory"] input[name="photo"]');
+    const rawFile = input.photo instanceof File && input.photo.size > 0 ? input.photo : null;
+    const file = (memInputEl && croppedPhotoMap.get(memInputEl)) || rawFile;
     if (!file) throw new Error('Choose a photo to add.');
     message.textContent = 'Uploading memory…';
     const qs = 'caption=' + encodeURIComponent(String(input.caption || '').trim()) + '&year=' + encodeURIComponent(String(input.year || '').trim());
@@ -7010,8 +7081,21 @@ async function routeLink() {
   if (value === 'google-unavailable') { history.replaceState(null, '', cleanUrl()); toast('Google sign-in is not configured in .env yet.'); return; }
   if (value === 'google-error') { history.replaceState(null, '', cleanUrl()); toast('Google sign-in could not be completed. Please try again.'); return; }
   if (value.startsWith('share=')) {
-    const shareToken = value.slice(6);
-    if (!shareToken) return;
+    const shareToken = value.slice(6).trim();
+    // Clear any previously loaded shared or workspace tree immediately so invalid tokens never leak prior family data
+    state.sharedMode = false;
+    state.previewDemo = false;
+    state.tree = null;
+    state.open.clear();
+    state.zoom = 1;
+    state.view = 'tree';
+    layout();
+    if (!shareToken) {
+      history.replaceState(null, '', cleanUrl());
+      modal('Share link unavailable', '<p class="modal-intro">This family share link is incomplete or invalid.</p>' +
+        '<div class="form-actions">' + act('close', 'Close', '', 'primary') + '</div>');
+      return;
+    }
     try {
       const shared = await api('/api/share/' + encodeURIComponent(shareToken));
       state.sharedMode = true;
@@ -7022,7 +7106,15 @@ async function routeLink() {
       state.view = 'tree';
       layout();
     } catch (error) {
-      toast(error.message);
+      state.sharedMode = false;
+      state.previewDemo = false;
+      state.tree = null;
+      state.open.clear();
+      history.replaceState(null, '', cleanUrl());
+      layout();
+      if (state.user) await loadAccount('', { silent: true }).catch(() => {});
+      modal('Share link unavailable', '<p class="modal-intro">' + esc(error.message || 'This shared link is invalid, expired, or has been revoked.') + '</p>' +
+        '<div class="form-actions">' + (state.user ? act('close', 'Back to my workspace', '', 'primary') : act('register', 'Start your own tree', 'plus', 'primary') + act('close', 'Close', '', 'outline')) + '</div>');
     }
     return;
   }
@@ -7580,11 +7672,27 @@ document.addEventListener('change', async event => {
       toast('Audio file must be 2 MB or smaller.');
       return;
     }
-    recordedAudioBlob = file;
+    const mime = inferAudioMime(file);
+    recordedAudioBlob = file.type === mime ? file : new Blob([file], { type: mime });
+    recordedAudioBlob._fileName = file.name;
     const previewEl = dialog.querySelector('#voice-preview');
     const saveBtn = dialog.querySelector('#voice-save-btn');
     const statusEl = dialog.querySelector('#voice-rec-status');
-    if (previewEl) { previewEl.src = URL.createObjectURL(file); previewEl.hidden = false; }
+    if (previewEl) {
+      if (previewEl.dataset.blobUrl) URL.revokeObjectURL(previewEl.dataset.blobUrl);
+      const u = URL.createObjectURL(recordedAudioBlob);
+      previewEl.dataset.blobUrl = u;
+      previewEl.onloadedmetadata = () => {
+        if (Number.isFinite(previewEl.duration) && previewEl.duration > 0) {
+          const secs = Math.max(1, Math.round(previewEl.duration));
+          if (recordedAudioBlob) recordedAudioBlob._durationSec = secs;
+          if (statusEl) statusEl.textContent = file.name + ' (' + secs + 's) · Ready to save';
+        }
+      };
+      previewEl.src = u;
+      previewEl.load?.();
+      previewEl.hidden = false;
+    }
     if (saveBtn) saveBtn.hidden = false;
     if (statusEl) statusEl.textContent = file.name + ' · Ready to save';
     return;
@@ -7594,7 +7702,7 @@ document.addEventListener('change', async event => {
   const file = fileInput.files?.[0];
   const picker = fileInput.closest('.form-photo-picker');
   const formEl = fileInput.closest('form');
-  const isProfileCropTarget = Boolean(picker || formEl?.dataset.form === 'upload' || formEl?.dataset.form === 'claim-submit');
+  const isProfileCropTarget = Boolean(picker || formEl?.dataset.form === 'upload' || formEl?.dataset.form === 'claim-submit' || formEl?.dataset.form === 'add-memory');
   if (file && file.size > MAX_PHOTO_BYTES) {
     croppedPhotoMap.delete(fileInput);
     fileInput.value = '';
@@ -7682,7 +7790,89 @@ document.addEventListener('drop', event => {
     fileInput.dispatchEvent(new Event('change', { bubbles: true }));
   }
 });
+function setTreeZoom(nextZoom, clientX = null, clientY = null, fixedDoc = null, redrawSvg = true) {
+  const viewport = document.querySelector('.tree-viewport');
+  const diagram = viewport?.querySelector('.diagram');
+  const clamped = Math.min(2.0, Math.max(0.2, Number(nextZoom) || 1));
+  const prevZoom = state.zoom || 1;
+  state.zoom = clamped;
+  if (!viewport || !diagram) { drawTree(); return; }
+
+  const rect = viewport.getBoundingClientRect();
+  const hasPoint = Number.isFinite(clientX) && Number.isFinite(clientY);
+  const viewX = hasPoint ? (clientX - rect.left) : (viewport.clientWidth / 2);
+  const viewY = hasPoint ? (clientY - rect.top) : (viewport.clientHeight / 2);
+  const docX = fixedDoc ? fixedDoc.docX : ((viewport.scrollLeft + viewX) / prevZoom);
+  const docY = fixedDoc ? fixedDoc.docY : ((viewport.scrollTop + viewY) / prevZoom);
+
+  diagram.style.zoom = String(clamped);
+  const out = document.querySelector('.zoom-group output');
+  if (out) out.textContent = Math.round(clamped * 100) + '%';
+
+  viewport.scrollLeft = Math.max(0, docX * clamped - viewX);
+  viewport.scrollTop = Math.max(0, docY * clamped - viewY);
+  if (redrawSvg) requestAnimationFrame(drawConnectors);
+}
+
 let panState = null;
+let pinchState = null;
+document.addEventListener('touchstart', event => {
+  if (event.touches.length !== 2) {
+    pinchState = null;
+    return;
+  }
+  const viewport = event.target.closest?.('.tree-viewport');
+  const diagram = viewport?.querySelector('.diagram');
+  if (!viewport || !diagram) return;
+  const [t1, t2] = event.touches;
+  const startDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+  if (startDist < 8) return;
+  event.preventDefault();
+  const startZoom = state.zoom || 1;
+  const rect = viewport.getBoundingClientRect();
+  const midX = (t1.clientX + t2.clientX) / 2;
+  const midY = (t1.clientY + t2.clientY) / 2;
+  pinchState = {
+    viewport,
+    startDist,
+    startZoom,
+    docX: (viewport.scrollLeft + (midX - rect.left)) / startZoom,
+    docY: (viewport.scrollTop + (midY - rect.top)) / startZoom
+  };
+}, { passive: false });
+document.addEventListener('touchmove', event => {
+  if (!pinchState || event.touches.length < 2) return;
+  const [t1, t2] = event.touches;
+  const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+  if (dist < 4) return;
+  event.preventDefault();
+  const ratio = dist / pinchState.startDist;
+  const nextZoom = Math.min(2.0, Math.max(0.2, Math.round(pinchState.startZoom * ratio * 100) / 100));
+  const midX = (t1.clientX + t2.clientX) / 2;
+  const midY = (t1.clientY + t2.clientY) / 2;
+  setTreeZoom(nextZoom, midX, midY, { docX: pinchState.docX, docY: pinchState.docY }, false);
+}, { passive: false });
+document.addEventListener('touchend', event => {
+  if (!pinchState) return;
+  if (event.touches.length < 2) {
+    pinchState = null;
+    requestAnimationFrame(drawConnectors);
+  }
+});
+document.addEventListener('touchcancel', () => {
+  if (!pinchState) return;
+  pinchState = null;
+  requestAnimationFrame(drawConnectors);
+});
+document.addEventListener('wheel', event => {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  const viewport = event.target.closest?.('.tree-viewport');
+  if (!viewport) return;
+  event.preventDefault();
+  const factor = event.deltaY < 0 ? 1.08 : 0.92;
+  const nextZoom = Math.round((state.zoom || 1) * factor * 100) / 100;
+  setTreeZoom(nextZoom, event.clientX, event.clientY);
+}, { passive: false });
 document.addEventListener('pointerdown', event => {
   if (event.button !== 0 || event.pointerType === 'touch') return;
   if (event.target.closest('button, a, input, select, textarea, .ui-select, .ui-date')) return;
