@@ -474,15 +474,19 @@ export function memberForm(id, preset = {}) {
   const familyCount = [initSpouseId, initParentId, initOtherParentId].filter(Boolean).length + preselectedChildren.length;
   const heritageCount = [current?.anniversary, current?.nakshatra, current?.houseName, current?.occupation].filter(Boolean).length;
   const contactCount = [current?.phone, current?.address, current?.note].filter(Boolean).length;
+  const activeTab = ['basics', 'family', 'heritage', 'contact'].includes(preset.initialTab) ? preset.initialTab : 'basics';
+
+  const tabBtn = (tabId, label) => '<button type="button" role="tab" aria-selected="' + (activeTab === tabId) +
+    '" class="rel-mode-tab' + (activeTab === tabId ? ' active' : '') + '" data-member-tab="' + tabId + '">' + label + '</button>';
 
   const memberTabsMarkup = '<div class="rel-mode-tabs member-form-tabs" role="tablist" aria-label="Member details sections">' +
-    '<button type="button" role="tab" aria-selected="true" class="rel-mode-tab active" data-member-tab="basics">Basics</button>' +
-    '<button type="button" role="tab" aria-selected="false" class="rel-mode-tab" data-member-tab="family">Family' + (familyCount ? ' (' + familyCount + ')' : '') + '</button>' +
-    '<button type="button" role="tab" aria-selected="false" class="rel-mode-tab" data-member-tab="heritage">Heritage' + (heritageCount ? ' (' + heritageCount + ')' : '') + '</button>' +
-    '<button type="button" role="tab" aria-selected="false" class="rel-mode-tab" data-member-tab="contact">Contact' + (contactCount ? ' (' + contactCount + ')' : '') + '</button>' +
+    tabBtn('basics', 'Basics') +
+    tabBtn('family', 'Family' + (familyCount ? ' (' + familyCount + ')' : '')) +
+    tabBtn('heritage', 'Heritage' + (heritageCount ? ' (' + heritageCount + ')' : '')) +
+    tabBtn('contact', 'Contact' + (contactCount ? ' (' + contactCount + ')' : '')) +
   '</div>';
 
-  const basicsPanel = '<div class="member-tab-panel" data-member-panel="basics">' +
+  const basicsPanel = '<div class="member-tab-panel" data-member-panel="basics"' + (activeTab === 'basics' ? '' : ' hidden') + '>' +
     '<div class="member-identity-row">' +
       inlinePhotoPicker +
       '<div class="member-identity-name">' +
@@ -499,7 +503,7 @@ export function memberForm(id, preset = {}) {
     '</div>' +
   '</div>';
 
-  const familyPanel = '<div class="member-tab-panel" data-member-panel="family" hidden>' +
+  const familyPanel = '<div class="member-tab-panel" data-member-panel="family"' + (activeTab === 'family' ? '' : ' hidden') + '>' +
     '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), initSpouseId) + '</label>' +
     '<div class="form-pair">' +
       '<label>' + t('parentInTree') + uiSelect('parentId', memberItems(t('noParent')), initParentId) + '</label>' +
@@ -508,7 +512,7 @@ export function memberForm(id, preset = {}) {
     childrenPicker +
   '</div>';
 
-  const heritagePanel = '<div class="member-tab-panel" data-member-panel="heritage" hidden>' +
+  const heritagePanel = '<div class="member-tab-panel" data-member-panel="heritage"' + (activeTab === 'heritage' ? '' : ' hidden') + '>' +
     '<div class="form-pair">' +
       input(t('anniversaryLabel'), 'anniversary', current?.anniversary, { type: 'date' }) +
       input(t('nakshatraLabel'), 'nakshatra', current?.nakshatra, { max: 60, placeholder: 'e.g. Rohini / രോഹിണി' }) +
@@ -519,7 +523,7 @@ export function memberForm(id, preset = {}) {
     '</div>' +
   '</div>';
 
-  const contactPanel = '<div class="member-tab-panel" data-member-panel="contact" hidden>' +
+  const contactPanel = '<div class="member-tab-panel" data-member-panel="contact"' + (activeTab === 'contact' ? '' : ' hidden') + '>' +
     '<div class="form-pair">' +
       input(t('phoneLabel'), 'phone', current?.phone, { type: 'tel', max: 40 }) +
       input(t('addressLabel'), 'address', current?.address, { max: 500, auto: 'off' }) +
@@ -538,7 +542,7 @@ export function memberForm(id, preset = {}) {
   modal(current ? t('editMember') : (preset.title || t('addNewMember')),
     modeTabsMarkup + usageNote + form('save-member', id, bodyFields,
       current ? t('saveChanges') : t('addMember'), act('close', t('cancel'), '', 'outline'), { stickyFooter: true }),
-    { focus: 'input[name="name"]', className: 'member-form-modal' });
+    { focus: activeTab === 'contact' ? 'input[name="address"]' : 'input[name="name"]', className: 'member-form-modal' });
 }
 
 export function relationship(label, members, kind = '') {

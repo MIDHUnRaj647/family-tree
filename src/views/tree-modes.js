@@ -117,25 +117,66 @@ export function renderFanChartMarkup(members, focus) {
 }
 
 export function renderFamilyMapMarkup(members) {
+  if (state.sharedMode) {
+    return '<div class="family-map-scroll"><div class="timeline-empty">' +
+      empty('lock', 'Locations hidden on share links',
+        'Addresses and ancestral house locations are hidden on read-only share links to protect family privacy.') +
+      '</div></div>';
+  }
+  const normalizeLoc = raw => String(raw || '').trim().replace(/\s+/g, ' ');
   const groups = new Map();
   for (const m of members) {
-    const loc = (m.address || m.houseName || '').trim() || 'Location not added yet';
-    if (!groups.has(loc)) groups.set(loc, []);
-    groups.get(loc).push(m);
+    const rawLoc = normalizeLoc(m.address || m.houseName);
+    const key = rawLoc ? rawLoc.toLowerCase() : '__missing__';
+    if (!groups.has(key)) {
+      groups.set(key, { key, label: rawLoc || 'Location not added yet', list: [], isMissing: !rawLoc });
+    } else if (rawLoc && /[A-Z]/.test(rawLoc) && !/[A-Z]/.test(groups.get(key).label)) {
+      groups.get(key).label = rawLoc;
+    }
+    groups.get(key).list.push(m);
   }
-  const sorted = [...groups.entries()].sort((a, b) => {
-    if (a[0] === 'Location not added yet') return 1;
-    if (b[0] === 'Location not added yet') return -1;
-    return b[1].length - a[1].length;
+  const sorted = [...groups.values()].sort((a, b) => {
+    if (a.isMissing !== b.isMissing) return a.isMissing ? 1 : -1;
+    if (b.list.length !== a.list.length) return b.list.length - a.list.length;
+    return a.label.localeCompare(b.label);
   });
-  return '<div class="family-map-grid">' + sorted.map(([loc, list]) => {
-    const isMissing = loc === 'Location not added yet';
-    return '<section class="map-cluster' + (isMissing ? ' is-missing' : '') + '">' +
-      '<header class="map-cluster-head"><span class="stat-icon ' + (isMissing ? 'sand' : 'green') + '">' + icon('pin', 18) + '</span>' +
-      '<div><h3>' + esc(loc) + '</h3><small>' + list.length + (list.length === 1 ? ' member' : ' members') + '</small></div></header>' +
-      '<div class="map-cluster-list">' + list.map(m => personRow(m, m.houseName && m.address && m.houseName !== m.address ? m.houseName : '')).join('') + '</div>' +
+  const mappedGroups = sorted.filter(g => !g.isMissing);
+  const mappedCount = mappedGroups.reduce((sum, g) => sum + g.list.length, 0);
+  const editable = canEditTree();
+  const toolbar = '<div class="timeline-toolbar map-toolbar">' +
+    '<div class="timeline-summary">' +
+      '<strong>' + mappedGroups.length + (mappedGroups.length === 1 ? ' location' : ' locations') + '</strong>' +
+      '<small>' + mappedCount + ' of ' + members.length + (members.length === 1 ? ' member' : ' members') + ' mapped · Grouped by Address or Ancestral house</small>' +
+    '</div>' +
+  '</div>';
+
+  const cardsHtml = sorted.map(group => {
+    const listHtml = group.isMissing && editable
+      ? group.list.map(m =>
+          '<div class="map-unmapped-row">' +
+            '<button type="button" class="person-row" data-action="member" data-id="' + esc(m.id) + '">' +
+              avatar(m, 'small') +
+              '<span><strong>' + esc(m.name) + '</strong><small>No address or ancestral house</small></span>' +
+            '</button>' +
+            '<button type="button" class="button outline map-add-loc-btn" data-action="edit-location" data-id="' + esc(m.id) + '">' +
+              icon('pin', 14) + '<span>Add</span>' +
+            '</button>' +
+          '</div>'
+        ).join('')
+      : group.list.map(m => {
+          const addr = normalizeLoc(m.address);
+          const house = normalizeLoc(m.houseName);
+          const sub = house && addr && house.toLowerCase() !== addr.toLowerCase() ? house : '';
+          return personRow(m, sub);
+        }).join('');
+    return '<section class="map-cluster' + (group.isMissing ? ' is-missing' : '') + '">' +
+      '<header class="map-cluster-head"><span class="stat-icon ' + (group.isMissing ? 'sand' : 'green') + '">' + icon('pin', 18) + '</span>' +
+      '<div><h3>' + esc(group.label) + '</h3><small>' + group.list.length + (group.list.length === 1 ? ' member' : ' members') + '</small></div></header>' +
+      '<div class="map-cluster-list">' + listHtml + '</div>' +
     '</section>';
-  }).join('') + '</div>';
+  }).join('');
+
+  return '<div class="family-map-scroll">' + toolbar + '<div class="family-map-grid">' + cardsHtml + '</div></div>';
 }
 
 export function buildTimelineEvents(members, relMap = null) {

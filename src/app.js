@@ -661,6 +661,7 @@ const actions = {
     actions['quick-relative'](button, mapped[kind] || 'child');
   },
   edit(button) { memberForm(button.dataset.id); },
+  'edit-location'(button) { memberForm(button.dataset.id, { initialTab: 'contact' }); },
   'clear-picked-photo'(button) {
     const picker = button.closest('.form-photo-picker');
     const fileInput = picker?.querySelector('input[type="file"]');
