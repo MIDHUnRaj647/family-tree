@@ -147,6 +147,20 @@ export function branch(member, data, depth) {
     (open ? children.map(child => branch(child, data, depth + 1)).join('') : '') + '</ul>' : '') + '</li>';
 }
 
+function applyDiagramZoom(diagram, z = state.zoom || 1) {
+  if (!diagram) return { w: 1, h: 1, scale: 1 };
+  const scale = Math.min(2.0, Math.max(0.2, Number(z) || 1));
+  const w = Math.max(1, diagram.offsetWidth);
+  const h = Math.max(1, diagram.offsetHeight);
+  const stage = diagram.closest('.tree-stage');
+  if (stage) {
+    stage.style.width = (w * scale).toFixed(1) + 'px';
+    stage.style.height = (h * scale).toFixed(1) + 'px';
+  }
+  diagram.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
+  return { w, h, scale };
+}
+
 export function drawConnectors() {
   const diagram = document.querySelector('.diagram');
   const svg = diagram?.querySelector('.tree-connectors');
@@ -158,15 +172,27 @@ export function drawConnectors() {
     el.style.position = '';
     el.style.left = '';
   });
-  const measurePt = (rect, baseRect) => ({
-    x: (rect.left - baseRect.left) / z + rect.width / (2 * z),
-    left: (rect.left - baseRect.left) / z,
-    right: (rect.right - baseRect.left) / z,
-    top: (rect.top - baseRect.top) / z,
-    bottom: (rect.bottom - baseRect.top) / z,
-    cy: (rect.top - baseRect.top) / z + rect.height / (2 * z)
-  });
+  let baseW = 1;
+  let baseH = 1;
   let dRect = diagram.getBoundingClientRect();
+  let sx = z;
+  let sy = z;
+  const syncScale = () => {
+    baseW = Math.max(1, diagram.offsetWidth);
+    baseH = Math.max(1, diagram.offsetHeight);
+    dRect = diagram.getBoundingClientRect();
+    sx = dRect.width ? (dRect.width / baseW) : z;
+    sy = dRect.height ? (dRect.height / baseH) : z;
+  };
+  syncScale();
+  const measurePt = (rect, baseRect) => ({
+    x: (rect.left - baseRect.left) / sx + rect.width / (2 * sx),
+    left: (rect.left - baseRect.left) / sx,
+    right: (rect.right - baseRect.left) / sx,
+    top: (rect.top - baseRect.top) / sy,
+    bottom: (rect.bottom - baseRect.top) / sy,
+    cy: (rect.top - baseRect.top) / sy + rect.height / (2 * sy)
+  });
   let pt = rect => measurePt(rect, dRect);
   const data = forest();
   const buildCardMap = () => {
@@ -212,7 +238,7 @@ export function drawConnectors() {
   const centeredToggles = new Map();
   let extraLeft = 0;
   let extraRight = 0;
-  const diagWidth = dRect.width / z;
+  const diagWidth = baseW;
   for (const cm of crossMarriages) {
     if (cm.blocked) continue;
     const elA = cardEls.get(cm.aId);
@@ -282,8 +308,8 @@ export function drawConnectors() {
     if (extraRight > 0) diagram.style.paddingRight = (parseFloat(cs.paddingRight || 0) + extraRight).toFixed(1) + 'px';
   }
   if (centeredToggles.size || extraLeft > 0 || extraRight > 0) {
-    dRect = diagram.getBoundingClientRect();
-    pt = rect => measurePt(rect, dRect);
+    if (extraLeft > 0 || extraRight > 0) applyDiagramZoom(diagram, z);
+    syncScale();
     ({ rects: cardRects, els: cardEls } = buildCardMap());
   }
   let markup = '';
@@ -408,7 +434,8 @@ export function drawConnectors() {
     markup += '<path class="co-parent-link" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' +
       x1.toFixed(1) + ' ' + midY.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ', ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
   }
-  svg.setAttribute('viewBox', '0 0 ' + Math.max(1, diagram.offsetWidth) + ' ' + Math.max(1, diagram.offsetHeight));
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('viewBox', '0 0 ' + baseW + ' ' + baseH);
   svg.innerHTML = markup;
 }
 
@@ -606,10 +633,10 @@ export function drawTree(cursor) {
       stageMarkup = '<div class="canvas">' + treeModesMod.renderTimelineMarkup(state.tree.members, data.relMap) + '</div>';
     }
   } else {
-    stageMarkup = '<div class="canvas">' + printWatermark + '<div class="tree-viewport" tabindex="0" aria-label="Scrollable tree diagram"><div class="diagram" style="zoom:' + state.zoom + '">' +
-      '<svg class="tree-connectors" aria-hidden="true"></svg>' +
+    stageMarkup = '<div class="canvas">' + printWatermark + '<div class="tree-viewport" tabindex="0" aria-label="Scrollable tree diagram"><div class="tree-stage"><div class="diagram">' +
+      '<svg class="tree-connectors" preserveAspectRatio="none" aria-hidden="true"></svg>' +
       '<div class="generation-label"><span></span> ' + t('rootGen') + ' <span></span></div><ul class="roots">' +
-      visibleRoots.map(member => branch(member, data, 0)).join('') + '</ul></div></div>' +
+      visibleRoots.map(member => branch(member, data, 0)).join('') + '</ul></div></div></div>' +
       '<div class="canvas-controls"><div class="zoom-group">' + tool('zoom-out', 'Zoom out', 'minus') +
       '<output aria-label="Zoom level">' + Math.round(state.zoom * 100) + '%</output>' + tool('zoom-in', 'Zoom in', 'plus') +
       '</div>' + tool('fit', 'Fit tree to view', 'fit') + tool('roots', 'Return to roots', 'up') + '</div>' +
@@ -641,6 +668,7 @@ export function drawTree(cursor) {
   }
   if (state.treeMode !== 'tree') return;
   const viewport = content.querySelector('.tree-viewport');
+  applyDiagramZoom(content.querySelector('.diagram'), state.zoom || 1);
   if (cursor) {
     const replacement = content.querySelector('[data-action="toggle"][data-id="' + CSS.escape(cursor.id) + '"]');
     if (replacement) {
@@ -794,7 +822,9 @@ export function fitTree() {
   const viewport = document.querySelector('.tree-viewport');
   const diagram = document.querySelector('.diagram, .banyan-stage');
   if (!viewport || !diagram) return;
-  state.zoom = Math.min(1, Math.max(.1, Math.min(viewport.clientWidth / diagram.scrollWidth, viewport.clientHeight / diagram.scrollHeight)));
+  const w = Math.max(1, diagram.offsetWidth || diagram.scrollWidth);
+  const h = Math.max(1, diagram.offsetHeight || diagram.scrollHeight);
+  state.zoom = Math.min(1, Math.max(0.2, Math.min(viewport.clientWidth / w, viewport.clientHeight / h)));
   drawTree();
 }
 
@@ -807,13 +837,14 @@ export function setTreeZoom(nextZoom, clientX = null, clientY = null, fixedDoc =
   if (!viewport || !diagram) { drawTree(); return; }
 
   const rect = viewport.getBoundingClientRect();
+  const dRect = diagram.getBoundingClientRect();
   const hasPoint = Number.isFinite(clientX) && Number.isFinite(clientY);
   const viewX = hasPoint ? (clientX - rect.left) : (viewport.clientWidth / 2);
   const viewY = hasPoint ? (clientY - rect.top) : (viewport.clientHeight / 2);
-  const docX = fixedDoc ? fixedDoc.docX : ((viewport.scrollLeft + viewX) / prevZoom);
-  const docY = fixedDoc ? fixedDoc.docY : ((viewport.scrollTop + viewY) / prevZoom);
+  const docX = fixedDoc ? fixedDoc.docX : (((hasPoint ? clientX : rect.left + viewX) - dRect.left) / prevZoom);
+  const docY = fixedDoc ? fixedDoc.docY : (((hasPoint ? clientY : rect.top + viewY) - dRect.top) / prevZoom);
 
-  diagram.style.zoom = String(clamped);
+  applyDiagramZoom(diagram, clamped);
   const out = document.querySelector('.zoom-group output');
   if (out) out.textContent = Math.round(clamped * 100) + '%';
 

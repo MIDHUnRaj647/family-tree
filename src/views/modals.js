@@ -4,6 +4,7 @@ import {
   DRAFT_MEMBER_LIMIT,
   activeMeId,
   canEditTree,
+  croppedPhotoMap,
   demo,
   dialog,
   isAdFree,
@@ -20,7 +21,7 @@ import {
 } from '../core/state.js';
 import { api, mediaUrl, setNativeSessionToken, getNativeSessionToken, toast } from '../core/api.js';
 import { formatDate, formatDateIST, initials } from '../core/format.js';
-import { ancestorsOfMap, memberMap, relationLabel } from '../core/relations.js';
+import { ancestorsOfMap, computeRelationsFrom, memberMap, relationLabel } from '../core/relations.js';
 import { hasSavedDraft, importDraftIfNeeded, loadDraft, showDraftLimitGate, signInGate } from '../core/draft.js';
 import {
   act,
@@ -35,6 +36,7 @@ import {
   personRow,
   photoImage,
   themeToggleMarkup,
+  tool,
   uiSelect
 } from '../core/ui.js';
 import { enterDraftMode, layout } from './tree.js';
@@ -331,9 +333,9 @@ export function memberForm(id, preset = {}) {
     if (canLink) tabs.push({ id: 'link', label: 'Link existing' });
     if (canInsert) tabs.push({ id: 'insert', label: 'Insert between' });
     if (tabs.length > 1) {
-      modeTabsMarkup = '<div class="rel-mode-tabs" role="tablist">' +
-        tabs.map(tb => '<button type="button" role="tab" aria-selected="' + (mode === tb.id) + '" class="rel-mode-tab' +
-          (mode === tb.id ? ' active' : '') + '" data-action="rel-mode" data-mode="' + tb.id + '">' + tb.label + '</button>').join('') +
+      modeTabsMarkup = '<div class="rel-mode-tabs" role="tablist" aria-label="How to connect relative">' +
+        tabs.map(tb => '<button type="button" role="tab" aria-selected="' + (mode === tb.id) + '" tabindex="' + (mode === tb.id ? '0' : '-1') +
+          '" class="rel-mode-tab' + (mode === tb.id ? ' active' : '') + '" data-action="rel-mode" data-mode="' + tb.id + '">' + tb.label + '</button>').join('') +
         '</div>';
     }
     if (relKind === 'parent' && existingParents.length === 1 && !existingParents[0].spouseId && mode !== 'insert') {
@@ -476,7 +478,8 @@ export function memberForm(id, preset = {}) {
   const contactCount = [current?.phone, current?.address, current?.note].filter(Boolean).length;
   const activeTab = ['basics', 'family', 'heritage', 'contact'].includes(preset.initialTab) ? preset.initialTab : 'basics';
 
-  const tabBtn = (tabId, label) => '<button type="button" role="tab" aria-selected="' + (activeTab === tabId) +
+  const tabBtn = (tabId, label) => '<button type="button" role="tab" id="member-tab-' + tabId + '" aria-controls="member-panel-' + tabId +
+    '" aria-selected="' + (activeTab === tabId) + '" tabindex="' + (activeTab === tabId ? '0' : '-1') +
     '" class="rel-mode-tab' + (activeTab === tabId ? ' active' : '') + '" data-member-tab="' + tabId + '">' + label + '</button>';
 
   const memberTabsMarkup = '<div class="rel-mode-tabs member-form-tabs" role="tablist" aria-label="Member details sections">' +
@@ -486,14 +489,43 @@ export function memberForm(id, preset = {}) {
     tabBtn('contact', 'Contact' + (contactCount ? ' (' + contactCount + ')' : '')) +
   '</div>';
 
-  const basicsPanel = '<div class="member-tab-panel" data-member-panel="basics"' + (activeTab === 'basics' ? '' : ' hidden') + '>' +
-    '<div class="member-identity-row">' +
-      inlinePhotoPicker +
-      '<div class="member-identity-name">' +
-        input(t('fullName'), 'name', current?.name, { max: 120, required: true, placeholder: 'e.g. Meera Nair' }) +
-        '<small class="form-photo-status">' + esc(photoHint) + '</small>' +
+  const headerMeta = '';
+  const hasProfileReturn = Boolean(runtime.profileReturn?.id || (dialog.open && dialog.classList.contains('profile-modal') && runtime.profileMemberId));
+  const emptyHeroTitle = current ? t('editMember') : (preset.title || t('addNewMember'));
+  const editComp = computeMemberCompletion(current || { name: '', gender: genderValue, photos: [], memories: [], voices: [] }, {
+    spouse: initSpouseId ? { id: initSpouseId } : null,
+    parents: [initParentId, initOtherParentId].filter(Boolean).map(pid => ({ id: pid })),
+    children: preselectedChildren.map(cid => ({ id: cid }))
+  });
+  const editRingC = 226.19;
+  const editRingOffset = +(editRingC * (1 - editComp.percent / 100)).toFixed(2);
+  const editCoverEyebrow = current ? 'Editing profile' : (preset.title || t('addNewMember'));
+  const editBackBtn = hasProfileReturn ? tool('modal-back', 'Back to profile', 'back') : '';
+  const editHeroMarkup = '<div class="edit-hero-wrap" data-empty-title="' + esc(emptyHeroTitle) + '">' +
+    '<div class="profile-hero-cover edit-hero-cover">' +
+      '<div class="edit-cover-left">' + editBackBtn + '<span class="modal-eyebrow">' + esc(editCoverEyebrow) + '</span></div>' +
+      '<div class="profile-cover-actions">' +
+        '<span class="hero-cover-pill edit-completion-pill' + (editComp.percent === 100 ? ' is-complete' : '') + '" title="' + esc(editComp.planName) + '">' +
+          '<span class="completion-dot"></span><span class="edit-pct-text">' + editComp.percent + '%</span>' +
+        '</span>' +
+        '<button type="button" class="hero-cover-icon" data-action="dismiss-dialog" aria-label="Close dialog" title="Close">' + icon('close', 17) + '</button>' +
       '</div>' +
     '</div>' +
+    '<div class="profile-hero-avatar-ring edit-hero-avatar-ring">' +
+      '<svg class="avatar-progress-ring' + (editComp.percent === 100 ? ' is-complete' : '') + '" data-ring-c="' + editRingC + '" viewBox="0 0 80 80" aria-hidden="true">' +
+        '<circle class="completion-track" cx="40" cy="40" r="36"/>' +
+        '<circle class="completion-fill" cx="40" cy="40" r="36" stroke-dasharray="' + editRingC + '" stroke-dashoffset="' + editRingOffset + '"/>' +
+      '</svg>' +
+      inlinePhotoPicker +
+    '</div>' +
+    '<div class="edit-hero-identity">' +
+      '<h2 id="dialog-title" class="profile-hero-name edit-hero-name">' + esc(current?.name || emptyHeroTitle) + '</h2>' +
+      '<small class="form-photo-status edit-photo-status" data-default-hint="' + esc(photoHint) + '">' + esc(photoHint) + '</small>' +
+    '</div>' +
+  '</div>';
+
+  const basicsPanel = '<div class="member-tab-panel" role="tabpanel" id="member-panel-basics" aria-labelledby="member-tab-basics" data-member-panel="basics"' + (activeTab === 'basics' ? '' : ' hidden') + '>' +
+    input(t('fullName'), 'name', current?.name, { max: 120, required: true, placeholder: 'e.g. Meera Nair' }) +
     genderPills(genderValue) +
     input(t('birthDate'), 'birth', current?.birth, { type: 'date' }) +
     '<label class="rel-check-row memorial-toggle-row"><input type="checkbox" data-memorial-toggle' + (hasDeath ? ' checked' : '') + '>' +
@@ -503,7 +535,7 @@ export function memberForm(id, preset = {}) {
     '</div>' +
   '</div>';
 
-  const familyPanel = '<div class="member-tab-panel" data-member-panel="family"' + (activeTab === 'family' ? '' : ' hidden') + '>' +
+  const familyPanel = '<div class="member-tab-panel" role="tabpanel" id="member-panel-family" aria-labelledby="member-tab-family" data-member-panel="family"' + (activeTab === 'family' ? '' : ' hidden') + '>' +
     '<label>' + t('spouseSec') + uiSelect('spouseId', memberItems(t('noSpouse')), initSpouseId) + '</label>' +
     '<div class="form-pair">' +
       '<label>' + t('parentInTree') + uiSelect('parentId', memberItems(t('noParent')), initParentId) + '</label>' +
@@ -512,7 +544,7 @@ export function memberForm(id, preset = {}) {
     childrenPicker +
   '</div>';
 
-  const heritagePanel = '<div class="member-tab-panel" data-member-panel="heritage"' + (activeTab === 'heritage' ? '' : ' hidden') + '>' +
+  const heritagePanel = '<div class="member-tab-panel" role="tabpanel" id="member-panel-heritage" aria-labelledby="member-tab-heritage" data-member-panel="heritage"' + (activeTab === 'heritage' ? '' : ' hidden') + '>' +
     '<div class="form-pair">' +
       input(t('anniversaryLabel'), 'anniversary', current?.anniversary, { type: 'date' }) +
       input(t('nakshatraLabel'), 'nakshatra', current?.nakshatra, { max: 60, placeholder: 'e.g. Rohini / രോഹിണി' }) +
@@ -523,7 +555,7 @@ export function memberForm(id, preset = {}) {
     '</div>' +
   '</div>';
 
-  const contactPanel = '<div class="member-tab-panel" data-member-panel="contact"' + (activeTab === 'contact' ? '' : ' hidden') + '>' +
+  const contactPanel = '<div class="member-tab-panel" role="tabpanel" id="member-panel-contact" aria-labelledby="member-tab-contact" data-member-panel="contact"' + (activeTab === 'contact' ? '' : ' hidden') + '>' +
     '<div class="form-pair">' +
       input(t('phoneLabel'), 'phone', current?.phone, { type: 'tel', max: 40 }) +
       input(t('addressLabel'), 'address', current?.address, { max: 500, auto: 'off' }) +
@@ -531,7 +563,8 @@ export function memberForm(id, preset = {}) {
     '<label>' + t('notesLabel') + '<textarea name="note" maxlength="3000" rows="3" placeholder="Stories, milestones, or personal notes…">' + esc(current?.note) + '</textarea></label>' +
   '</div>';
 
-  const bodyFields = (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
+  const bodyFields = editHeroMarkup + modeTabsMarkup + usageNote +
+    (preset.linkChildId ? '<input type="hidden" name="linkChildId" value="' + esc(preset.linkChildId) + '">' : '') +
     coParentSpouseBox +
     memberTabsMarkup +
     basicsPanel +
@@ -539,10 +572,109 @@ export function memberForm(id, preset = {}) {
     heritagePanel +
     contactPanel;
 
+  const focusSelector = preset.focusField
+    ? (preset.focusField === 'birth'
+        ? '[name="birth"] ~ .ui-date-trigger, .ui-field input[name="birth"] + .ui-date-trigger'
+        : preset.focusField === 'gender'
+          ? 'input[name="gender"]'
+          : preset.focusField === 'note'
+            ? 'textarea[name="note"]'
+            : '[name="' + CSS.escape(preset.focusField) + '"]')
+    : (activeTab === 'contact' ? 'input[name="address"]' : 'input[name="name"]');
+
   modal(current ? t('editMember') : (preset.title || t('addNewMember')),
-    modeTabsMarkup + usageNote + form('save-member', id, bodyFields,
+    form('save-member', id, bodyFields,
       current ? t('saveChanges') : t('addMember'), act('close', t('cancel'), '', 'outline'), { stickyFooter: true }),
-    { focus: activeTab === 'contact' ? 'input[name="address"]' : 'input[name="name"]', className: 'member-form-modal' });
+    { focus: focusSelector, className: 'member-form-modal', hideHead: true });
+}
+
+export function updateEditHeroLive(formEl) {
+  if (!formEl || formEl.dataset.form !== 'save-member') return;
+  const wrap = formEl.querySelector('.edit-hero-wrap');
+  if (!wrap) return;
+  const id = formEl.dataset.id || '';
+  const current = id ? memberMap().get(id) : null;
+  const nameVal = (formEl.querySelector('input[name="name"]')?.value || '').trim();
+  const titleEl = wrap.querySelector('.edit-hero-name');
+  if (titleEl) titleEl.textContent = nameVal || wrap.dataset.emptyTitle || t('addNewMember');
+  const preview = wrap.querySelector('.form-photo-preview');
+  const nextInitials = initials(nameVal || '');
+  if (preview) {
+    preview.dataset.default = nextInitials;
+    if (!preview.querySelector('img, .sprite')) {
+      preview.innerHTML = nextInitials ? esc(nextInitials) : icon('photos', 22);
+    }
+  }
+  const photoInput = formEl.querySelector('input[name="photo"]');
+  const hasPhoto = Boolean(current?.photos?.length || photoInput?.files?.length || (photoInput && croppedPhotoMap.has(photoInput)));
+  const draftMember = {
+    name: nameVal,
+    gender: formEl.querySelector('input[name="gender"]:checked')?.value || '',
+    birth: (formEl.querySelector('input[name="birth"]')?.value || '').trim(),
+    photos: hasPhoto ? [{ id: 'pending' }] : [],
+    nakshatra: (formEl.querySelector('input[name="nakshatra"]')?.value || '').trim(),
+    anniversary: (formEl.querySelector('input[name="anniversary"]')?.value || '').trim(),
+    houseName: (formEl.querySelector('input[name="houseName"]')?.value || '').trim(),
+    occupation: (formEl.querySelector('input[name="occupation"]')?.value || '').trim(),
+    phone: (formEl.querySelector('input[name="phone"]')?.value || '').trim(),
+    address: (formEl.querySelector('input[name="address"]')?.value || '').trim(),
+    note: (formEl.querySelector('textarea[name="note"]')?.value || '').trim(),
+    memories: current?.memories || [],
+    voices: current?.voices || []
+  };
+  const hasSpouse = Boolean(formEl.querySelector('input[name="spouseId"]')?.value);
+  const hasParent = Boolean(formEl.querySelector('input[name="parentId"]')?.value || formEl.querySelector('input[name="otherParentId"]')?.value);
+  const hasChild = Boolean(formEl.querySelectorAll('input[name="childIds"]:checked').length || formEl.querySelector('input[name="linkChildId"]')?.value);
+  const comp = computeMemberCompletion(draftMember, {
+    spouse: hasSpouse ? { id: '1' } : null,
+    parents: hasParent ? [{ id: '1' }] : [],
+    children: hasChild ? [{ id: '1' }] : []
+  });
+  const pill = wrap.querySelector('.edit-completion-pill');
+  const ring = wrap.querySelector('.avatar-progress-ring');
+  const fill = ring?.querySelector('.completion-fill');
+  if (pill) {
+    pill.classList.toggle('is-complete', comp.percent === 100);
+    const span = pill.querySelector('.edit-pct-text');
+    if (span) span.textContent = comp.percent + '%';
+  }
+  if (ring && fill) {
+    ring.classList.toggle('is-complete', comp.percent === 100);
+    const r = Number(ring.dataset.ringC || 226.19);
+    fill.setAttribute('stroke-dashoffset', (r * (1 - comp.percent / 100)).toFixed(2));
+  }
+}
+
+export function computeMemberCompletion(member, rels = {}) {
+  const planName = !state.user
+    ? (isDraft() ? 'Local draft' : 'Tree preview')
+    : isPremium()
+      ? 'Aalayam Premium'
+      : isAdFree()
+        ? 'Heritage Pack'
+        : 'Free plan';
+  const hasUser = Boolean(state.user);
+  const items = [
+    { key: 'name', label: t('fullName'), section: 'Basics', done: Boolean(member.name?.trim()), jumpType: 'edit', tab: 'basics', field: 'name' },
+    { key: 'gender', label: t('gender'), section: 'Basics', done: Boolean(member.gender), jumpType: 'edit', tab: 'basics', field: 'gender' },
+    { key: 'birth', label: t('birthDate'), section: 'Basics', done: Boolean(member.birth), jumpType: 'edit', tab: 'basics', field: 'birth' },
+    ...(hasUser ? [{ key: 'photo', label: 'Profile photo', section: 'Basics', done: Boolean(member.photos?.length), jumpType: 'edit', tab: 'basics', field: 'photo' }] : []),
+    { key: 'family', label: 'Family connection (Spouse, Parent, or Child)', section: 'Family', done: Boolean(rels.spouse || rels.parents?.length || rels.children?.length), jumpType: 'profile-tab', tab: 'family' },
+    { key: 'nakshatra', label: t('nakshatraLabel'), section: 'Heritage', done: Boolean(member.nakshatra?.trim()), jumpType: 'edit', tab: 'heritage', field: 'nakshatra' },
+    ...(rels.spouse ? [{ key: 'anniversary', label: t('anniversaryLabel'), section: 'Heritage', done: Boolean(member.anniversary), jumpType: 'edit', tab: 'heritage', field: 'anniversary' }] : []),
+    { key: 'houseName', label: t('houseNameLabel'), section: 'Heritage', done: Boolean(member.houseName?.trim()), jumpType: 'edit', tab: 'heritage', field: 'houseName' },
+    { key: 'occupation', label: t('occupationLabel'), section: 'Heritage', done: Boolean(member.occupation?.trim()), jumpType: 'edit', tab: 'heritage', field: 'occupation' },
+    { key: 'phone', label: t('phoneLabel'), section: 'Contact', done: Boolean(member.phone?.trim()), jumpType: 'edit', tab: 'contact', field: 'phone' },
+    { key: 'address', label: t('addressLabel'), section: 'Contact', done: Boolean(member.address?.trim()), jumpType: 'edit', tab: 'contact', field: 'address' },
+    { key: 'note', label: t('notesLabel'), section: 'Contact', done: Boolean(member.note?.trim()), jumpType: 'edit', tab: 'contact', field: 'note' },
+    ...((hasUser && isAdFree()) ? [{ key: 'memories', label: 'Memory album photo', section: 'Stories', done: Boolean(member.memories?.length), jumpType: 'profile-tab', tab: 'stories', composer: 'add-memory' }] : []),
+    ...((hasUser && isPremium()) ? [{ key: 'voices', label: 'Elder voice story', section: 'Stories', done: Boolean(member.voices?.length), jumpType: 'profile-tab', tab: 'stories', composer: 'voice' }] : [])
+  ];
+  const completed = items.filter(it => it.done).length;
+  const missing = items.filter(it => !it.done);
+  const total = items.length;
+  const percent = total ? Math.round((completed / total) * 100) : 100;
+  return { percent, completed, total, missing, planName };
 }
 
 export function relationship(label, members, kind = '') {
@@ -550,7 +682,7 @@ export function relationship(label, members, kind = '') {
     members.map(m => personRow(m, kind ? relationLabel(m, kind) : '')).join('') + '</div></section>' : '';
 }
 
-export function memberDialog(id) {
+export function memberDialog(id, tab) {
   const members = memberMap();
   const member = members.get(id);
   if (!member) return;
@@ -567,16 +699,7 @@ export function memberDialog(id) {
   )) : [];
   const birth = member.birth ? t('born') + ' ' + (editable ? formatDate(member.birth) : member.birth.slice(0, 4)) : '';
   const death = member.death ? t('died') + ' ' + formatDate(member.death) : '';
-  const quickRelButtons = editable
-    ? '<div class="quick-rel-bar"><small>' + esc(t('quickAddHint')) + '</small><div class="quick-rel-actions">' +
-      act('add-parent', t('addParent'), 'plus', 'outline quick-rel-btn', id) +
-      act('add-spouse', t('addSpouse'), 'plus', 'outline quick-rel-btn', id) +
-      act('add-child', t('addChild'), 'plus', 'outline quick-rel-btn', id) +
-      act('add-sibling', t('addSibling'), 'plus', 'outline quick-rel-btn', id) +
-      '</div></div>'
-    : '';
   const profilePhoto = member.photos?.[0];
-  const membersWithPhoto = [...members.values()].filter(m => m.photos?.length).length;
   const culturalPills = [
     member.houseName ? '🏠 ' + member.houseName : '',
     member.nakshatra ? '✦ ' + member.nakshatra : '',
@@ -588,6 +711,27 @@ export function memberDialog(id) {
     ? '<div class="memorial-banner">' + icon('flame', 16) + '<span>' + esc(t('inMemory')) + ' · ' + esc([birth, death].filter(Boolean).join(' · ')) + '</span></div>'
     : '';
   const mems = member.memories || [];
+  const voices = member.voices || [];
+  const tributes = member.tributes || [];
+  const relativesCount = (spouse ? 1 : 0) + parents.length + siblings.length + children.length;
+  const storiesCount = mems.length + voices.length + tributes.length;
+  const showStoriesTab = Boolean(state.user || isDraft() || storiesCount > 0);
+  const validTabs = ['overview', 'family', ...(showStoriesTab ? ['stories'] : [])];
+  const activeTab = validTabs.includes(tab)
+    ? tab
+    : (runtime.profileMemberId === id && dialog.open && validTabs.includes(runtime.profileTab) ? runtime.profileTab : 'overview');
+  runtime.profileMemberId = id;
+  runtime.profileTab = activeTab;
+
+  const quickRelButtons = editable
+    ? '<div class="quick-rel-bar compact-quick-rel"><small>' + esc(t('quickAddHint')) + '</small><div class="quick-rel-actions">' +
+      act('add-parent', t('addParent'), 'plus', 'outline quick-rel-btn', id) +
+      act('add-spouse', t('addSpouse'), 'plus', 'outline quick-rel-btn', id) +
+      act('add-child', t('addChild'), 'plus', 'outline quick-rel-btn', id) +
+      act('add-sibling', t('addSibling'), 'plus', 'outline quick-rel-btn', id) +
+      '</div></div>'
+    : '';
+
   const treeMemoryCount = [...members.values()].reduce((s, m) => s + (m.memories?.length || 0), 0);
   const memCap = state.user?.plan === 'pack' ? (state.limits.packMemories || 50) : Infinity;
   const memoriesSection = state.user
@@ -600,17 +744,17 @@ export function memberDialog(id) {
         (editable ? '<button type="button" class="memory-del" data-action="delete-memory" data-id="' + esc(id + ':' + mem.id) + '" aria-label="Delete memory">×</button>' : '') +
         '</div>').join('') + '</div>' : '<p class="modal-intro">Save weddings, old family scans, and reunion snapshots.</p>') +
       (editable ? (isAdFree()
-        ? '<form class="compact-media-form" data-form="add-memory" data-id="' + esc(id) + '">' +
+        ? '<details class="profile-composer"><summary class="button outline compact-btn">' + icon('plus', 15) + '<span>Add memory photo</span></summary>' +
+          '<form class="compact-media-form" data-form="add-memory" data-id="' + esc(id) + '">' +
           '<div class="form-pair"><input name="caption" type="text" maxlength="200" placeholder="Caption (e.g. Onam 1998)">' +
           '<input name="year" type="text" maxlength="12" placeholder="Year (e.g. 1998)"></div>' +
           '<label class="dropzone" id="memory-dropzone"><input class="sr-only" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/*" required>' +
           '<span class="dropzone-icon">' + icon('photos', 20) + '</span>' +
           '<span class="dropzone-text"><strong>Choose memory photo</strong><small>JPG, PNG, or WebP · Max 2 MB · Tap to preview &amp; crop</small></span></label>' +
-          '<div class="form-actions"><button type="submit" class="button primary">Add to album</button></div><p class="form-message" role="status"></p></form>'
+          '<div class="form-actions"><button type="submit" class="button primary">Add to album</button></div><p class="form-message" role="status"></p></form></details>'
         : '<div class="plan-upgrade-inline"><small>Multi-photo Memory Albums are included in Heritage Pack (₹99 once) &amp; Premium.</small>' + act('plans', 'Upgrade to add memories', 'crown', 'outline') + '</div>') : '') +
       '</section>'
     : '';
-  const voices = member.voices || [];
   const voiceSection = state.user
     ? '<section class="profile-section"><h3>Elder voice stories (' + voices.length + ')</h3>' +
       (voices.length ? '<div class="voice-list">' + voices.map(v => {
@@ -628,7 +772,8 @@ export function memberDialog(id) {
       }).join('') + '</div>'
         : '<p class="modal-intro">Record (up to 60s) or upload short audio stories and blessings from elders.</p>') +
       (editable ? (isPremium()
-        ? '<div class="voice-recorder-box" data-member-id="' + esc(id) + '">' +
+        ? '<details class="profile-composer"><summary class="button outline compact-btn">' + icon('mic', 15) + '<span>Record or upload voice story</span></summary>' +
+          '<div class="voice-recorder-box" data-member-id="' + esc(id) + '">' +
           '<div class="form-pair">' +
             '<input id="voice-title-input" type="text" maxlength="100" placeholder="Story title (e.g. Childhood in Thrissur)">' +
             uiSelect('', [{ value: 'English', label: 'English' }, { value: 'Malayalam', label: 'മലയാളം (Malayalam)' }, { value: 'Hindi', label: 'हिन्दी (Hindi)' }, { value: 'Other', label: 'Other language' }], 'English', { id: 'voice-lang-sel', searchable: false, ariaLabel: 'Voice language' }) +
@@ -639,11 +784,10 @@ export function memberDialog(id) {
             '<label class="button outline">' + icon('plus', 15) + '<span>Upload audio</span><input class="sr-only" id="voice-file-input" type="file" accept="audio/*" data-member-id="' + esc(id) + '"></label>' +
             '<button type="button" class="button outline" id="voice-cancel-btn" data-action="cancel-voice-preview" data-id="' + esc(id) + '" hidden>Cancel</button>' +
             '<button type="button" class="button primary" id="voice-save-btn" data-action="save-recorded-voice" data-id="' + esc(id) + '" hidden>Save recording</button>' +
-          '</div><small class="field-note" id="voice-rec-status">Up to 60s live recording or 2 MB audio file (WebM, MP4/M4A, MP3, WAV).</small><audio id="voice-preview" controls playsinline preload="metadata" hidden></audio></div>'
+          '</div><small class="field-note" id="voice-rec-status">Up to 60s live recording or 2 MB audio file (WebM, MP4/M4A, MP3, WAV).</small><audio id="voice-preview" controls playsinline preload="metadata" hidden></audio></div></details>'
         : '<div class="plan-upgrade-inline"><small>Elder Voice Stories (60s audio recordings) are included in Aalayam Premium.</small>' + act('plans', 'Upgrade to Premium', 'crown', 'outline') + '</div>') : '') +
       '</section>'
     : '';
-  const tributes = member.tributes || [];
   const tributesSection = state.user
     ? '<section class="profile-section"><h3>' + (member.death ? 'Remembrances & tributes' : 'Family notes & tributes') + ' (' + tributes.length + ')</h3>' +
       (tributes.length ? '<div class="tribute-list">' + tributes.map(tr =>
@@ -651,55 +795,149 @@ export function memberDialog(id) {
         '<div class="tribute-meta"><span>— ' + esc(tr.authorName) + '</span>' +
         ((editable || tr.authorId === state.user?.id) ? '<button type="button" class="button text-button" data-action="delete-tribute" data-id="' + esc(id + ':' + tr.id) + '">Remove</button>' : '') +
         '</div></div>').join('') + '</div>' : '<p class="modal-intro">Share a loving memory, blessing, or tribute for ' + esc(member.name) + '.</p>') +
+      '<details class="profile-composer"><summary class="button outline compact-btn">' + icon('heart', 15) + '<span>Write tribute</span></summary>' +
       '<form class="compact-media-form" data-form="add-tribute" data-id="' + esc(id) + '">' +
       '<textarea name="message" maxlength="1000" rows="2" required placeholder="Write a tribute or memory…"></textarea>' +
       '<div class="form-actions"><button type="submit" class="button outline">' + icon('heart', 15) + '<span>Post tribute</span></button></div>' +
-      '<p class="form-message" role="status"></p></form></section>'
+      '<p class="form-message" role="status"></p></form></details></section>'
     : '';
-  modal(member.name, memorialBanner + '<div class="profile-header' + (member.death ? ' memorial-header' : '') + '">' + avatar(member, 'large') + '<div>' +
-    (!member.death && [birth, death].filter(Boolean).length ? '<p>' + icon('calendar', 17) + esc([birth, death].filter(Boolean).join(' · ')) + '</p>' : '') +
-    (member.address ? '<p>' + icon('pin', 17) + esc(member.address) + '</p>' : '') +
-    (culturalPills.length ? '<div class="cultural-pills">' + culturalPills.map(p => '<span>' + esc(p) + '</span>').join('') + '</div>' : '') +
-    '<div class="form-actions">' +
-    (editable ? act('edit', t('editProfile'), 'pencil', 'outline', id) : '') +
-    (state.user && editable && profilePhoto ? act('confirm-photo', 'Remove photo', 'trash', 'danger', id + ':' + profilePhoto.id) : '') +
-    '</div></div></div>' +
+
+  const avatarBlock = '<div class="profile-avatar-wrap">' +
+    (profilePhoto
+      ? '<button type="button" class="profile-avatar-btn" data-action="photo" data-id="' + esc(id + ':' + profilePhoto.id) + '" aria-label="View profile photo">' + avatar(member, 'large') + '</button>'
+      : avatar(member, 'large')) +
+    (state.user && editable
+      ? '<form class="profile-avatar-upload" data-form="upload" data-id="' + esc(id) + '">' +
+        '<label class="inline-photo-badge profile-photo-badge" title="' + esc(profilePhoto ? 'Change profile photo' : 'Add profile photo') + '" aria-label="' + esc(profilePhoto ? 'Change profile photo' : 'Add profile photo') + '">' +
+        icon('pencil', 12) + '<input class="sr-only" name="photos" type="file" accept="image/*" required></label></form>'
+      : '') +
+    '</div>';
+
+  const completion = !state.sharedMode ? computeMemberCompletion(member, { spouse, parents, children }) : null;
+  const ringC = 251.33;
+  const ringOffset = completion ? +(ringC * (1 - completion.percent / 100)).toFixed(2) : 0;
+  const completionPillMarkup = completion
+    ? '<button type="button" class="completion-ring-btn hero-cover-pill' + (completion.percent === 100 ? ' is-complete' : '') +
+      '" data-action="toggle-completion" data-percent="' + completion.percent + '" data-plan="' + esc(completion.planName) +
+      '" aria-expanded="false" aria-label="Profile completeness: ' + completion.percent + '% (' + esc(completion.planName) + ')' +
+      (completion.percent < 100 ? '. Tap to see incomplete fields' : '') + '">' +
+      '<span class="completion-dot"></span><span>' + completion.percent + '%</span>' +
+      (completion.percent < 100 ? icon('down', 13) : icon('check', 13)) + '</button>'
+    : '';
+  const avatarRingSvg = completion
+    ? '<svg class="avatar-progress-ring' + (completion.percent === 100 ? ' is-complete' : '') + '" viewBox="0 0 88 88" aria-hidden="true">' +
+      '<circle class="completion-track" cx="44" cy="44" r="40"/>' +
+      '<circle class="completion-fill" cx="44" cy="44" r="40" stroke-dasharray="' + ringC + '" stroke-dashoffset="' + ringOffset + '"/>' +
+      '</svg>'
+    : '';
+  const avatarHeroWrap = '<div class="profile-hero-avatar-ring">' + avatarRingSvg + avatarBlock + '</div>';
+  const planScopeNote = !state.user
+    ? (isDraft() ? 'Sign in to also include profile photo, memory album & voice stories.' : '')
+    : isPremium()
+      ? 'Includes all fields, memory album, and elder voice stories.'
+      : isAdFree()
+        ? 'Includes memory album · Upgrade to Premium for elder voice stories.'
+        : 'Based on Free plan · Memory album unlocks on Heritage Pack & Voice stories on Premium.';
+  const completionDetailsMarkup = (completion && completion.percent < 100)
+    ? '<div class="completion-details-card" hidden role="region" aria-label="Incomplete profile fields">' +
+      '<div class="completion-details-head"><div><strong>' + completion.completed + ' / ' + completion.total + ' completed</strong>' +
+      '<small class="completion-plan-badge">' + esc(completion.planName) + '</small></div>' +
+      '<button type="button" class="icon-button completion-close-btn" data-action="toggle-completion" aria-label="Hide incomplete fields">' + icon('close', 14) + '</button></div>' +
+      (planScopeNote ? '<p class="completion-plan-note">' + esc(planScopeNote) + '</p>' : '') +
+      '<div class="completion-missing-list">' + completion.missing.map(item =>
+        editable
+          ? '<button type="button" class="completion-missing-item" data-action="completion-jump" data-id="' + esc(id) +
+            '" data-jump-type="' + esc(item.jumpType) + '" data-tab="' + esc(item.tab) +
+            '" data-field="' + esc(item.field || '') + '" data-composer="' + esc(item.composer || '') + '">' +
+            '<span>' + esc(item.label) + '</span><small>' + esc(item.section) + ' ›</small></button>'
+          : '<div class="completion-missing-item is-readonly"><span>' + esc(item.label) + '</span><small>' + esc(item.section) + '</small></div>'
+      ).join('') + '</div></div>'
+    : '';
+
+  const relToMe = isMe ? 'You' : (meId ? computeRelationsFrom(meId, { labelsOnly: true }).get(id)?.label : '');
+  const headerMeta = [
+    (relToMe ? '<span class="hero-rel-chip">' + esc(relToMe) + '</span>' : ''),
+    (!member.death && [birth, death].filter(Boolean).length ? '<span>' + icon('calendar', 14) + esc([birth, death].filter(Boolean).join(' · ')) + '</span>' : ''),
+    (member.address ? '<span>' + icon('pin', 14) + esc(member.address) + '</span>' : '')
+  ].filter(Boolean).join('');
+
+  const coverActions = '<div class="profile-cover-actions">' +
+    (editable ? '<button type="button" class="hero-cover-pill hero-edit-pill" data-action="edit" data-id="' + esc(id) + '">' + icon('pencil', 13) + '<span>Edit</span></button>' : '') +
+    (state.user && editable && profilePhoto ? '<button type="button" class="hero-cover-icon hero-danger-icon" data-action="confirm-photo" data-id="' + esc(id + ':' + profilePhoto.id) + '" aria-label="Remove profile photo" title="Remove profile photo">' + icon('trash', 15) + '</button>' : '') +
+    '<button type="button" class="hero-cover-icon" data-action="dismiss-dialog" aria-label="Close dialog" title="Close">' + icon('close', 17) + '</button>' +
+  '</div>';
+
+  const headerMarkup = '<div class="profile-hero-wrap' + (member.death ? ' memorial-header' : '') + '">' +
+    '<div class="profile-hero-cover">' +
+      (completionPillMarkup || '<span></span>') +
+      coverActions +
+    '</div>' +
+    avatarHeroWrap +
+    '<div class="profile-hero-identity">' +
+      memorialBanner +
+      '<h2 id="dialog-title" class="profile-hero-name">' + esc(member.name) + '</h2>' +
+      '<div class="profile-hero-rule" aria-hidden="true"></div>' +
+      (headerMeta ? '<div class="profile-hero-meta">' + headerMeta + '</div>' : '') +
+    '</div>' +
+    '</div>' + completionDetailsMarkup;
+
+  const pTabBtn = (tabId, label) => '<button type="button" role="tab" id="profile-tab-' + tabId + '" aria-controls="profile-panel-' + tabId +
+    '" aria-selected="' + (activeTab === tabId) + '" tabindex="' + (activeTab === tabId ? '0' : '-1') +
+    '" class="rel-mode-tab' + (activeTab === tabId ? ' active' : '') + '" data-profile-tab="' + tabId + '">' + label + '</button>';
+
+  const profileTabsMarkup = '<div class="rel-mode-tabs profile-tabs" role="tablist" aria-label="Profile sections">' +
+    pTabBtn('overview', 'Overview') +
+    pTabBtn('family', 'Family' + (relativesCount ? ' (' + relativesCount + ')' : '')) +
+    (showStoriesTab ? pTabBtn('stories', 'Stories' + (storiesCount ? ' (' + storiesCount + ')' : '')) : '') +
+  '</div>';
+
+  const overviewPanel = '<div class="profile-tab-panel" role="tabpanel" id="profile-panel-overview" aria-labelledby="profile-tab-overview" data-profile-panel="overview"' + (activeTab === 'overview' ? '' : ' hidden') + '>' +
+    (culturalPills.length
+      ? '<div class="cultural-pills">' + culturalPills.map(p => '<span>' + esc(p) + '</span>').join('') + '</div>'
+      : (editable ? '<button type="button" class="profile-hint-btn" data-action="edit" data-id="' + esc(id) + '">+ Add house, birth star, anniversary, or phone</button>' : '')) +
     (member.note ? '<p class="profile-note">' + esc(member.note) + '</p>' : '') +
     '<div class="profile-actions">' +
-    act('reveal', t('showInTree'), 'tree', 'outline', id) +
-    act('set-me', isMe ? 'You (unset)' : t('setAsMe'), 'users', isMe ? 'primary' : 'outline', id) +
-    act('focus-pedigree', 'Ancestors', 'layers', 'outline', id) +
-    (state.user && owner ? act('claim-link', 'Invite to update', 'link', 'outline', id) : '') +
+      act('reveal', t('showInTree'), 'tree', 'outline compact-btn', id) +
+      act('set-me', isMe ? 'You (unset)' : t('setAsMe'), 'users', (isMe ? 'primary' : 'outline') + ' compact-btn', id) +
+      act('focus-pedigree', 'Ancestors', 'layers', 'outline compact-btn', id) +
+      (state.user && owner ? act('claim-link', 'Invite to update', 'link', 'outline compact-btn', id) : '') +
     '</div>' +
+    (editable ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger compact-btn', id) + '</div>' : '') +
+  '</div>';
+
+  const familyGroups = [
+    relationship(t('spouseSec'), spouse ? [spouse] : [], 'spouse'),
+    relationship(t('parents'), parents, 'parent'),
+    relationship(t('siblings'), siblings, 'sibling'),
+    relationship(t('children'), children, 'child')
+  ].filter(Boolean).join('');
+
+  const familyPanel = '<div class="profile-tab-panel" role="tabpanel" id="profile-panel-family" aria-labelledby="profile-tab-family" data-profile-panel="family"' + (activeTab === 'family' ? '' : ' hidden') + '>' +
     quickRelButtons +
-    relationship(t('spouseSec'), spouse ? [spouse] : [], 'spouse') +
-    relationship(t('parents'), parents, 'parent') +
-    relationship(t('siblings'), siblings, 'sibling') +
-    relationship(t('children'), children, 'child') +
-    (state.user && editable ? '<section class="profile-section"><h3>Profile photo</h3><form class="upload-card" data-form="upload" data-id="' + esc(id) + '"><label class="dropzone">' +
-      '<input class="sr-only" name="photos" type="file" accept="image/*" required>' +
-      '<span class="dropzone-icon">' + icon('photos', 22) + '</span>' +
-      '<span class="dropzone-text"><strong>' + (profilePhoto ? 'Tap or drop a new photo to replace' : t('chooseDropPhotos')) + '</strong><small>' + t('photoHint') + '</small></span></label>' +
-      '<div class="upload-footer"><small class="field-note">' + (state.user.plan === 'premium' ? t('unlimitedPhotos') : membersWithPhoto + ' / ' + (state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) + ' ' + t('statMembers')) +
-      '</small><button type="submit" class="button primary upload-submit-btn">' + icon('plus', 17) + (profilePhoto ? 'Save new photo' : 'Upload profile photo') + '</button></div><p class="form-message" role="status"></p></form></section>'
-      : (isDraft() ? '<section class="profile-section"><h3>Photos, albums, voice stories &amp; tributes</h3>' +
-        signInGate(
-          '<div class="collective-gate-preview">' +
-            '<div class="upload-card"><div class="dropzone">' +
-              '<span class="dropzone-icon">' + icon('photos', 22) + '</span>' +
-              '<span class="dropzone-text"><strong>' + t('chooseDropPhotos') + '</strong><small>' + t('photoHint') + '</small></span></div></div>' +
-            '<div class="memory-grid"><div class="memory-tile"><div class="memory-placeholder"></div></div><div class="memory-tile"><div class="memory-placeholder"></div></div><div class="memory-tile"><div class="memory-placeholder"></div></div></div>' +
-            '<div class="voice-item"><strong>Elder voice story · 42s</strong><div class="voice-wave-mock"></div></div>' +
-          '</div>',
-          'Unlock photos, memory albums, voice stories & tributes',
-          'Sign in free once to upload profile photos, save multi-photo albums, record 60-second elder voice stories, and post family tributes.',
-          { btnLabel: 'Sign in to unlock all' }
-        ) + '</section>' : '')) +
-    memoriesSection +
-    voiceSection +
-    tributesSection +
-    (editable ? '<div class="danger-area">' + act('confirm-member', t('deleteMember'), 'trash', 'danger', id) + '</div>' : ''),
-  { className: 'profile-modal' });
+    (familyGroups || '<p class="modal-intro profile-empty-hint">No relatives linked yet. Use the quick buttons above to connect family members.</p>') +
+  '</div>';
+
+  const storiesPanel = showStoriesTab
+    ? '<div class="profile-tab-panel" role="tabpanel" id="profile-panel-stories" aria-labelledby="profile-tab-stories" data-profile-panel="stories"' + (activeTab === 'stories' ? '' : ' hidden') + '>' +
+      (isDraft()
+        ? '<section class="profile-section">' +
+          signInGate(
+            '<div class="collective-gate-preview">' +
+              '<div class="memory-grid"><div class="memory-tile"><div class="memory-placeholder"></div></div><div class="memory-tile"><div class="memory-placeholder"></div></div><div class="memory-tile"><div class="memory-placeholder"></div></div></div>' +
+              '<div class="voice-item"><strong>Elder voice story · 42s</strong><div class="voice-wave-mock"></div></div>' +
+            '</div>',
+            'Unlock memory albums, voice stories & tributes',
+            'Sign in free once to save multi-photo albums, record 60-second elder voice stories, and post family tributes.',
+            { btnLabel: 'Sign in to unlock all' }
+          ) + '</section>'
+        : (memoriesSection + voiceSection + tributesSection)) +
+      '</div>'
+    : '';
+
+  modal(member.name, headerMarkup + profileTabsMarkup + overviewPanel + familyPanel + storiesPanel, {
+    className: 'profile-modal',
+    hideHead: true
+  });
   hydrateVoicePlayers();
 }
 

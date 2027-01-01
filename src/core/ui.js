@@ -180,9 +180,25 @@ export function modal(title, content, options = {}) {
   const activeToast = document.querySelector('#toast');
   const hadVisibleToast = Boolean(activeToast?.classList.contains('visible'));
   if (activeToast && activeToast.parentElement === dialog) document.body.appendChild(activeToast);
+  if (options.className === 'profile-modal') {
+    runtime.profileReturn = null;
+  } else if (dialog.open && dialog.classList.contains('profile-modal') && runtime.profileMemberId) {
+    runtime.profileReturn = { id: runtime.profileMemberId, tab: runtime.profileTab || 'overview' };
+  }
+  const backBtn = runtime.profileReturn && options.className !== 'profile-modal'
+    ? tool('modal-back', 'Back to profile', 'back')
+    : '';
+  const titleHtml = options.compactHead
+    ? '<span class="modal-eyebrow">' + esc(options.eyebrow || '') + '</span>'
+    : '<h2 id="dialog-title">' + esc(title) + '</h2>';
+  const headHtml = options.hideHead
+    ? ''
+    : '<header class="modal-head">' +
+        '<div class="modal-head-main">' + backBtn + titleHtml + '</div>' +
+        tool('dismiss-dialog', 'Close dialog', 'close') +
+      '</header>';
   dialog.className = options.className || '';
-  dialog.innerHTML = '<header class="modal-head"><h2 id="dialog-title">' + esc(title) + '</h2>' + tool('close', 'Close dialog', 'close') +
-    '</header><div class="modal-body">' + content + '</div>';
+  dialog.innerHTML = headHtml + '<div class="modal-body">' + content + '</div>';
   if (!dialog.open) {
     dialog.showModal();
     syncAds();
@@ -193,7 +209,7 @@ export function modal(title, content, options = {}) {
     }
   }
   if (hadVisibleToast) showToastTopLayer(activeToast);
-  dialog.querySelector(options.focus || '.modal-head button')?.focus({ preventScroll: true });
+  dialog.querySelector(options.focus || '.modal-head [data-action="dismiss-dialog"], .modal-head button, [data-action="dismiss-dialog"]')?.focus({ preventScroll: true });
 }
 
 export function closeDialog() {

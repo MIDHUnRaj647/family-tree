@@ -1,7 +1,6 @@
 import { esc } from '../core/icons.js';
 import { t } from '../core/i18n.js';
 import { reducedMotion } from '../core/state.js';
-import { toast } from '../core/api.js';
 import { formatDate } from '../core/format.js';
 import { closeSelects } from '../core/ui.js';
 
@@ -22,7 +21,10 @@ function buildIsoDate(year, month, day) {
 export function setUiDateInput(wrap, iso) {
   const hidden = wrap.querySelector('input[type="hidden"]');
   const trig = wrap.querySelector('.ui-date-trigger');
-  if (hidden) hidden.value = iso;
+  if (hidden) {
+    hidden.value = iso;
+    hidden.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   if (trig) {
     trig.classList.toggle('empty-val', !iso);
     const span = trig.querySelector('span');
@@ -97,8 +99,6 @@ function syncDateWheelState(wrap, commit = true) {
   if (preview) preview.textContent = formatDate(iso);
   const yearJump = menu?.querySelector('.ui-date-year-jump');
   if (yearJump && document.activeElement !== yearJump) yearJump.value = String(y);
-  const typedInput = menu?.querySelector('.ui-date-typed');
-  if (typedInput && document.activeElement !== typedInput) typedInput.value = toDmyDisplay(iso);
   if (commit) {
     wrap.dataset.dirty = '1';
     setUiDateInput(wrap, iso);
@@ -129,35 +129,6 @@ function attachWheelScroll(wrap, col) {
     }
     syncDateWheelState(wrap, true);
   }, { passive: true });
-}
-
-function parseTypedDate(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return null;
-  if (/^\d{4}$/.test(s)) {
-    const y = Number(s);
-    if (y >= DATE_WHEEL_MIN_YEAR && y <= DATE_WHEEL_MAX_YEAR) return { iso: s, year: y, yearOnly: true };
-    return null;
-  }
-  let y, mo, d;
-  let m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
-  if (m) {
-    d = Number(m[1]); mo = Number(m[2]); y = Number(m[3]);
-  } else {
-    m = s.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})$/);
-    if (m) { y = Number(m[1]); mo = Number(m[2]); d = Number(m[3]); }
-  }
-  if (!y || y < DATE_WHEEL_MIN_YEAR || y > DATE_WHEEL_MAX_YEAR || mo < 1 || mo > 12) return null;
-  const maxD = daysInUtcMonth(y, mo - 1);
-  if (d < 1 || d > maxD) return null;
-  return { iso: buildIsoDate(y, mo - 1, d), year: y, month: mo - 1, day: d, yearOnly: false };
-}
-
-function toDmyDisplay(iso) {
-  if (!iso) return '';
-  if (/^\d{4}$/.test(iso)) return iso;
-  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? (m[3] + '/' + m[2] + '/' + m[1]) : iso;
 }
 
 export function renderCalendar(wrap, year, month, day = 1, hasValue = false, yearOnly = false) {
@@ -191,9 +162,6 @@ export function renderCalendar(wrap, year, month, day = 1, hasValue = false, yea
       '<span class="ui-date-preview">' + esc(formatDate(iso)) + '</span>' +
       '<label class="ui-date-jump-wrap"><span>' + esc(t('yearLabel')) + '</span>' +
       '<input type="number" class="ui-date-year-jump" value="' + y + '" min="' + DATE_WHEEL_MIN_YEAR + '" max="' + DATE_WHEEL_MAX_YEAR + '" inputmode="numeric" aria-label="' + esc(t('yearLabel')) + '"></label>' +
-    '</div>' +
-    '<div class="ui-date-typed-row">' +
-      '<input type="text" class="ui-date-typed" value="' + esc(hasValue ? toDmyDisplay(iso) : '') + '" placeholder="Type DD/MM/YYYY or YYYY" inputmode="numeric" aria-label="Type date as DD/MM/YYYY or year only">' +
     '</div>' +
     '<div class="ui-date-col-labels" aria-hidden="true"><span>' + esc(t('yearLabel')) + '</span><span>' + esc(t('monthLabel')) + '</span><span>' + esc(t('dayLabel')) + '</span></div>' +
     '<div class="ui-date-wheels">' +
@@ -233,10 +201,7 @@ export function handleDateWheelClick(calBtn, wheelOpt) {
       const y = Math.min(DATE_WHEEL_MAX_YEAR, Math.max(DATE_WHEEL_MIN_YEAR, Number(wrap.dataset.year) || new Date().getUTCFullYear()));
       setUiDateInput(wrap, String(y));
     } else if (act === 'done') {
-      const typed = wrap.querySelector('.ui-date-typed')?.value?.trim();
-      const parsed = typed ? parseTypedDate(typed) : null;
-      if (parsed?.yearOnly) setUiDateInput(wrap, parsed.iso);
-      else syncDateWheelState(wrap, true);
+      syncDateWheelState(wrap, true);
     }
     closeSelects();
     trig?.focus({ preventScroll: true });
@@ -268,28 +233,6 @@ export function handleDateWheelClick(calBtn, wheelOpt) {
 }
 
 export function handleDateWheelInput(target) {
-  if (target.classList?.contains('ui-date-typed')) {
-    const wrap = target.closest('.ui-date');
-    const parsed = parseTypedDate(target.value);
-    if (!parsed) return true;
-    wrap.dataset.year = String(parsed.year);
-    scrollWheelTo(wrap.querySelector('[data-wheel="year"]'), parsed.year - DATE_WHEEL_MIN_YEAR, true);
-    if (parsed.yearOnly) {
-      const preview = wrap.querySelector('.ui-date-preview');
-      if (preview) preview.textContent = parsed.iso + ' (year only)';
-      const yearJump = wrap.querySelector('.ui-date-year-jump');
-      if (yearJump) yearJump.value = String(parsed.year);
-      setUiDateInput(wrap, parsed.iso);
-    } else {
-      wrap.dataset.month = String(parsed.month);
-      wrap.dataset.day = String(parsed.day);
-      wrap.dataset.prefDay = String(parsed.day);
-      scrollWheelTo(wrap.querySelector('[data-wheel="month"]'), parsed.month, true);
-      scrollWheelTo(wrap.querySelector('[data-wheel="day"]'), parsed.day - 1, true);
-      syncDateWheelState(wrap, true);
-    }
-    return true;
-  }
   if (target.classList?.contains('ui-date-year-jump')) {
     const raw = String(target.value || '').trim();
     const y = Number(raw);
@@ -305,21 +248,6 @@ export function handleDateWheelInput(target) {
 }
 
 export function handleDateWheelKeydown(event) {
-  if (event.target.classList?.contains('ui-date-typed') && event.key === 'Enter') {
-    event.preventDefault();
-    const wrap = event.target.closest('.ui-date');
-    const parsed = parseTypedDate(event.target.value);
-    if (!parsed) {
-      toast('Enter date as DD/MM/YYYY or a 4-digit year (1800–2100).');
-      return true;
-    }
-    if (parsed.yearOnly) setUiDateInput(wrap, parsed.iso);
-    else syncDateWheelState(wrap, true);
-    const trig = wrap.querySelector('.ui-date-trigger');
-    closeSelects();
-    trig?.focus({ preventScroll: true });
-    return true;
-  }
   if (event.target.classList?.contains('ui-date-year-jump') && event.key === 'Enter') {
     event.preventDefault();
     const wrap = event.target.closest('.ui-date');

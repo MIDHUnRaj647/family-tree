@@ -16,6 +16,7 @@ export const paths = {
   fit: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   pencil: '<path d="m4 16-1 5 5-1L20 8a2.8 2.8 0 1 0-4-4L4 16ZM14 6l4 4"/>',
   trash: '<path d="M3 6h18m-11 4v7m4-7v7M6 6l1 15h10l1-15M9 6V3h6v3"/>',

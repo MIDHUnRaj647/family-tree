@@ -1,7 +1,57 @@
 {
   "appName": "Aalayam - The family tree",
-  "latestVersion": "1.5.2",
+  "latestVersion": "1.5.3",
   "releases": [
+    {
+      "version": "1.5.3",
+      "date": "2027-01-01",
+      "tag": "Hero Member Profiles, Plan Completion Ring & Tree Zoom Fix",
+      "summary": "Redesigned Member Profile and Add/Edit Member dialogs with a cohesive botanical portrait hero, plan-aware completion ring & jump checklist, 3-tab Profile layout with fixed heights, seamless Save/Cancel/Back return flows, wheel-only Date Picker, keyboard tab continuity, and zoom-invariant SVG tree connectors.",
+      "sections": [
+        {
+          "title": "New & Improved",
+          "items": [
+            {
+              "badge": "New",
+              "text": "Portrait Hero & Plan-Aware Completion Ring: Redesigned Member Profile with a botanical cover banner, centered portrait wrapped in a live progress ring tailored to your plan (Free, Heritage Pack, Premium, or Local Draft), bold serif name, relation badge, and clickable incomplete-fields checklist."
+            },
+            {
+              "badge": "New",
+              "text": "Matching Mini-Hero Member Editor: Added a cohesive botanical mini-hero header in Add/Edit Member with live name preview and real-time completion updates across Basics, Family, Heritage, and Contact—plus compact keyboard-open mode on mobile."
+            },
+            {
+              "badge": "Improved",
+              "text": "Tabbed Member Profile (Overview, Family, Stories): Decluttered profiles into 3 steady tabs, integrated profile photo uploads onto the avatar badge, collapsed Story composers behind quick-add toggles, and locked modal heights so tabs never jump."
+            },
+            {
+              "badge": "Improved",
+              "text": "Return-to-Profile Navigation & Keyboard Accessibility: Saving, cancelling, pressing Escape/Back, or tapping the ← button in Edit Member, Add Relative, or Delete confirmations returns straight to the originating Profile tab; added roving tabindex and Arrow-key switching across modal tabs."
+            },
+            {
+              "badge": "Improved",
+              "text": "Wheel-Only Date Picker: Removed the redundant text date-entry input from all calendar popovers, keeping the clean iOS-style Year/Month/Day scroll wheels without popping up mobile keyboards."
+            }
+          ]
+        },
+        {
+          "title": "Fixes",
+          "items": [
+            {
+              "badge": "Fix",
+              "text": "Fixed SVG tree connector paths drifting downward during pinch-zoom and zoom-out (e.g., 30% zoom) by switching the tree canvas to transform scaling inside a sized stage wrapper and anchoring pinch focal points accurately."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed the mobile soft keyboard dismissing when switching between text tabs (Basics, Heritage, Contact) inside Add/Edit Member."
+            },
+            {
+              "badge": "Fix",
+              "text": "Fixed popup textbox focus borders jumping outside or clipping inside scrollable modal panels."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "1.5.2",
       "date": "2026-12-31",

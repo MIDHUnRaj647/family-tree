@@ -79,6 +79,7 @@ import {
   supportDialog,
   treeForm,
   treeList,
+  updateEditHeroLive,
   updateSearch
 } from './views/modals.js';
 
@@ -102,12 +103,28 @@ document.addEventListener('error', event => {
   if (event.target instanceof HTMLImageElement && event.target.closest('.avatar')) event.target.hidden = true;
 }, true);
 
+function returnToProfileIfPending() {
+  const ret = runtime.profileReturn;
+  if (!ret?.id || !memberMap().has(ret.id)) {
+    runtime.profileReturn = null;
+    return false;
+  }
+  runtime.profileReturn = null;
+  memberDialog(ret.id, ret.tab || 'overview');
+  return true;
+}
+
 dialog.addEventListener('cancel', event => {
   if (document.querySelector('.ui-select.open, .ui-date.open')) {
     event.preventDefault();
     const openTrigger = document.querySelector('.ui-select.open .ui-select-trigger, .ui-date.open .ui-date-trigger');
     closeSelects();
     openTrigger?.focus({ preventScroll: true });
+    return;
+  }
+  if (runtime.profileReturn && memberMap().has(runtime.profileReturn.id)) {
+    event.preventDefault();
+    returnToProfileIfPending();
     return;
   }
   if (runtime.activeOriginCard && dialog.classList.contains('feature-modal')) {
@@ -153,6 +170,8 @@ dialog.addEventListener('scroll', () => {
 }, { passive: true });
 
 dialog.addEventListener('close', () => {
+  runtime.profileReturn = null;
+  runtime.profileMemberId = null;
   if (runtime.activeOriginCard) { runtime.activeOriginCard.style.opacity = ''; runtime.activeOriginCard = null; }
   const toastBox = document.querySelector('#toast');
   if (toastBox && toastBox.parentElement === dialog) document.body.appendChild(toastBox);
@@ -255,7 +274,9 @@ const actions = {
   'feature-info'(button) { featureDetailModal(button.dataset.id, button); },
   plans: openPlans,
   install,
-  close: closeDialog,
+  'dismiss-dialog': closeDialog,
+  'modal-back'() { if (!returnToProfileIfPending()) closeDialog(); },
+  close() { if (!returnToProfileIfPending()) closeDialog(); },
   search: findMembers,
   trees: treeList,
   'new-tree'() {
@@ -660,20 +681,59 @@ const actions = {
     const mapped = { son: 'child', daughter: 'child', child: 'child', husband: 'spouse', wife: 'spouse', spouse: 'spouse', father: 'parent', mother: 'parent', parent: 'parent', brother: 'sibling', sister: 'sibling', sibling: 'sibling' };
     actions['quick-relative'](button, mapped[kind] || 'child');
   },
-  edit(button) { memberForm(button.dataset.id); },
+  edit(button) {
+    memberForm(button.dataset.id, button.dataset.tab ? { initialTab: button.dataset.tab, focusField: button.dataset.field || '' } : {});
+  },
+  'toggle-completion'(button) {
+    if (button.dataset.percent === '100') {
+      toast('Profile is 100% complete (' + (button.dataset.plan || 'Current plan') + ').');
+      return;
+    }
+    const card = dialog.querySelector('.completion-details-card');
+    const ring = dialog.querySelector('.completion-ring-btn');
+    if (!card) return;
+    const willOpen = card.hidden;
+    card.hidden = !willOpen;
+    ring?.setAttribute('aria-expanded', String(willOpen));
+  },
+  'completion-jump'(button) {
+    const { id, jumpType, tab, field, composer } = button.dataset;
+    if (jumpType === 'edit') {
+      memberForm(id, { initialTab: tab || 'basics', focusField: field || '' });
+      return;
+    }
+    const tabBtn = dialog.querySelector('[data-profile-tab="' + CSS.escape(tab || 'overview') + '"]');
+    if (tabBtn) activateModalTab(tabBtn, false);
+    const card = dialog.querySelector('.completion-details-card');
+    const ring = dialog.querySelector('.completion-ring-btn');
+    if (card) card.hidden = true;
+    ring?.setAttribute('aria-expanded', 'false');
+    if (composer) {
+      const targetPanel = dialog.querySelector('[data-profile-panel="' + CSS.escape(tab || 'stories') + '"]');
+      const compEl = composer === 'add-memory'
+        ? targetPanel?.querySelector('form[data-form="add-memory"]')?.closest('details.profile-composer')
+        : targetPanel?.querySelector('.voice-recorder-box')?.closest('details.profile-composer');
+      if (compEl) {
+        compEl.open = true;
+        compEl.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+      }
+    }
+  },
   'edit-location'(button) { memberForm(button.dataset.id, { initialTab: 'contact' }); },
   'clear-picked-photo'(button) {
     const picker = button.closest('.form-photo-picker');
+    const formEl = picker?.closest('form');
     const fileInput = picker?.querySelector('input[type="file"]');
     const preview = picker?.querySelector('.form-photo-preview');
-    const status = picker?.querySelector('.form-photo-status') || picker?.closest('.member-identity-row')?.querySelector('.form-photo-status');
+    const status = picker?.querySelector('.form-photo-status') || picker?.closest('.edit-hero-wrap, .member-identity-row')?.querySelector('.form-photo-status');
     if (fileInput) {
       croppedPhotoMap.delete(fileInput);
       fileInput.value = '';
     }
     if (preview) preview.innerHTML = preview.dataset.default ? esc(preview.dataset.default) : icon('photos', 22);
-    if (status) status.textContent = 'Optional · Max 2 MB';
+    if (status) status.textContent = status.dataset.defaultHint || 'Optional · Max 2 MB';
     button.hidden = true;
+    if (formEl) updateEditHeroLive(formEl);
   },
   member(button) { memberDialog(button.dataset.id); },
   reveal(button) { reveal(button.dataset.id); },
@@ -1029,14 +1089,20 @@ async function submit(type, id, inputData, message) {
       if (id ? hasChildIdsField : combinedChildren.length) {
         draftSyncChildren(draft.members, savedId, combinedChildren, [parentId, otherParentId, spouseId].filter(Boolean), Boolean(id));
       }
+      const returnProfile = runtime.profileReturn?.id ? { ...runtime.profileReturn } : null;
       saveDraft(draft);
       state.tree = loadDraft();
       if (parentId) state.open.add(parentId);
       if (otherParentId) state.open.add(otherParentId);
       if (insertBetween) { state.open.add(insertBetween.parentId); state.open.add(savedId); }
       if (inputData.linkChildId || combinedChildren.length) state.open.add(savedId);
-      dialog.close();
-      reveal(savedId);
+      if (returnProfile) {
+        layout();
+        memberDialog(id ? savedId : returnProfile.id, returnProfile.tab || 'overview');
+      } else {
+        dialog.close();
+        reveal(savedId);
+      }
       toast(id ? 'Member updated.' : draft.members.length === 1 ? 'Added! Tap their card to add parents, spouse, or children.' : 'Member added.');
       return;
     }
@@ -1070,13 +1136,23 @@ async function submit(type, id, inputData, message) {
         await api('/api/members/' + savedId + '/photos', 'POST', await jpeg(photoFile));
       }
     }
+    const returnProfile = runtime.profileReturn?.id ? { ...runtime.profileReturn } : null;
     if (insertBetween) { state.open.add(insertBetween.parentId); state.open.add(savedId); }
     if (inputData.linkChildId || rawChildIds.length) state.open.add(savedId);
-    dialog.close();
-    await loadTree(treeId);
-    reveal(savedId);
+    if (returnProfile && !photoSkipped) {
+      await loadTree(treeId);
+      memberDialog(id ? savedId : returnProfile.id, returnProfile.tab || 'overview');
+    } else {
+      if (!returnProfile) dialog.close();
+      await loadTree(treeId);
+      if (returnProfile && photoSkipped) {
+        await openPlans();
+      } else {
+        reveal(savedId);
+      }
+    }
     if (photoSkipped) {
-      openPlans();
+      if (!returnProfile) openPlans();
       toast('Member saved, but your plan photo limit (' + (state.user.plan === 'pack' ? (state.limits.packPhotos || 50) : state.limits.photos) + ') is full.');
     } else {
       toast(photoFile ? (id ? 'Member & photo updated.' : 'Member & photo added.') : (id ? 'Member updated.' : 'Member added.'));
@@ -1134,6 +1210,7 @@ async function submit(type, id, inputData, message) {
     await loadAccount();
     toast('Tree deleted.');
   } else if (type === 'delete-member') {
+    runtime.profileReturn = null;
     if (isDraft()) {
       const draft = loadDraft();
       for (const m of draft.members) {
@@ -1218,19 +1295,53 @@ async function submit(type, id, inputData, message) {
   }
 }
 
+function activateModalTab(tabBtn, focusPanelInput = false) {
+  if (!tabBtn) return;
+  closeSelects();
+  const list = tabBtn.closest('[role="tablist"]');
+  const syncRoving = attr => {
+    const val = tabBtn.dataset[attr];
+    list?.querySelectorAll('[role="tab"]').forEach(btn => {
+      const active = btn === tabBtn;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+      btn.tabIndex = active ? 0 : -1;
+    });
+    return val;
+  };
+  if (tabBtn.dataset.profileTab) {
+    const target = syncRoving('profileTab');
+    runtime.profileTab = target;
+    const body = tabBtn.closest('.modal-body');
+    body?.querySelectorAll('[data-profile-panel]').forEach(panel => {
+      panel.hidden = panel.dataset.profilePanel !== target;
+    });
+    return;
+  }
+  if (tabBtn.dataset.memberTab) {
+    const target = syncRoving('memberTab');
+    const formEl = tabBtn.closest('form');
+    const panels = [...(formEl?.querySelectorAll('[data-member-panel]') || [])];
+    const targetPanel = panels.find(panel => panel.dataset.memberPanel === target);
+    if (targetPanel) targetPanel.hidden = false;
+    if (focusPanelInput) {
+      const focusField = targetPanel?.querySelector(
+        'input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not(.ui-select-search), textarea'
+      );
+      focusField?.focus({ preventScroll: true });
+    }
+    panels.forEach(panel => {
+      panel.hidden = panel !== targetPanel;
+    });
+  }
+}
+
 document.addEventListener('invalid', event => {
   const panel = event.target?.closest?.('.member-tab-panel[hidden]');
   const formEl = panel?.closest('form');
   const tabName = panel?.dataset.memberPanel;
-  if (!formEl || !tabName) return;
-  formEl.querySelectorAll('[data-member-tab]').forEach(btn => {
-    const active = btn.dataset.memberTab === tabName;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-selected', String(active));
-  });
-  formEl.querySelectorAll('[data-member-panel]').forEach(p => {
-    p.hidden = p.dataset.memberPanel !== tabName;
-  });
+  const tabBtn = tabName ? formEl?.querySelector('[data-member-tab="' + tabName + '"]') : null;
+  if (tabBtn) activateModalTab(tabBtn, false);
 }, true);
 
 document.addEventListener('submit', async event => {
@@ -1248,35 +1359,58 @@ document.addEventListener('submit', async event => {
   }
   const button = formElement.querySelector('[type="submit"]');
   const message = formElement.querySelector('.form-message');
-  if (button.disabled) return;
-  message.classList.remove('is-success');
-  message.textContent = '';
-  const origHtml = button.innerHTML;
-  button.disabled = true;
-  button.textContent = type === 'support' || type === 'auth-otp-send' || type === 'beta-signup' ? 'Sending…' : type === 'auth-otp-verify' ? 'Verifying…' : 'Saving…';
-  try { await submit(type, id, inputData, message); }
+  if (button?.disabled) return;
+  message?.classList.remove('is-success');
+  if (message) message.textContent = '';
+  const origHtml = button ? button.innerHTML : '';
+  if (button) {
+    button.disabled = true;
+    button.textContent = type === 'support' || type === 'auth-otp-send' || type === 'beta-signup' ? 'Sending…' : type === 'auth-otp-verify' ? 'Verifying…' : 'Saving…';
+  }
+  try { await submit(type, id, inputData, message || {}); }
   catch (error) {
-    if (message.isConnected) message.textContent = error.message;
+    if (message?.isConnected) message.textContent = error.message;
     else toast(error.message);
   } finally {
-    if (button.isConnected) { button.disabled = false; button.innerHTML = origHtml; }
+    if (button?.isConnected) { button.disabled = false; button.innerHTML = origHtml; }
   }
 });
 
+document.addEventListener('mousedown', event => {
+  if (event.target.closest?.('[data-member-tab], [data-action="rel-mode"]')) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener('keydown', event => {
+  const tabBtn = event.target?.closest?.('[role="tablist"] [role="tab"]');
+  if (!tabBtn) return;
+  const list = tabBtn.closest('[role="tablist"]');
+  const tabs = [...list.querySelectorAll('[role="tab"]')].filter(el => !el.hidden);
+  const idx = tabs.indexOf(tabBtn);
+  if (idx < 0 || tabs.length < 2) return;
+  let nextIdx = -1;
+  if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+  else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+  else if (event.key === 'Home') nextIdx = 0;
+  else if (event.key === 'End') nextIdx = tabs.length - 1;
+  if (nextIdx < 0) return;
+  event.preventDefault();
+  const nextTab = tabs[nextIdx];
+  if (nextTab.dataset.action === 'rel-mode') {
+    const mode = nextTab.dataset.mode;
+    actions['rel-mode']?.(nextTab);
+    dialog.querySelector('[data-action="rel-mode"][data-mode="' + mode + '"]')?.focus({ preventScroll: true });
+    return;
+  }
+  activateModalTab(nextTab, false);
+  nextTab.focus({ preventScroll: true });
+});
+
 document.addEventListener('click', async event => {
-  const memberTab = event.target.closest('[data-member-tab]');
-  if (memberTab) {
-    const formEl = memberTab.closest('form');
-    const target = memberTab.dataset.memberTab;
-    closeSelects();
-    formEl?.querySelectorAll('[data-member-tab]').forEach(btn => {
-      const active = btn.dataset.memberTab === target;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-    formEl?.querySelectorAll('[data-member-panel]').forEach(panel => {
-      panel.hidden = panel.dataset.memberPanel !== target;
-    });
+  const tabBtn = event.target.closest('[data-profile-tab], [data-member-tab]');
+  if (tabBtn) {
+    activateModalTab(tabBtn, Boolean(tabBtn.dataset.memberTab));
     return;
   }
   const trigger = event.target.closest('.ui-select-trigger');
@@ -1388,7 +1522,7 @@ document.addEventListener('click', async event => {
       } else {
         menu.classList.remove('flip-up');
       }
-      menu.querySelector('.ui-date-typed')?.focus({ preventScroll: true });
+      menu.querySelector('[data-wheel="year"]')?.focus({ preventScroll: true });
       if (window.gsap && !reducedMotion()) {
         window.gsap.fromTo(menu, { opacity: 0, y: -6, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power2.out', clearProps: 'transform,opacity' });
       }
@@ -1413,7 +1547,7 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('input', event => {
-  if (event.target.classList?.contains('ui-date-typed') || event.target.classList?.contains('ui-date-year-jump')) {
+  if (event.target.classList?.contains('ui-date-year-jump')) {
     if (dateWheelMod && dateWheelMod.handleDateWheelInput(event.target)) return;
     getDateWheel().then(dw => dw.handleDateWheelInput(event.target)).catch(() => {});
     return;
@@ -1424,6 +1558,9 @@ document.addEventListener('input', event => {
       row.hidden = query ? !row.textContent.toLowerCase().includes(query) : false;
     });
     return;
+  }
+  if (event.target.closest?.('form[data-form="save-member"]')) {
+    updateEditHeroLive(event.target.closest('form[data-form="save-member"]'));
   }
   if (!event.target.classList?.contains('ui-select-search')) return;
   const query = event.target.value.trim().toLowerCase();
@@ -1443,7 +1580,7 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
-  if (event.target.classList?.contains('ui-date-typed') || event.target.classList?.contains('ui-date-year-jump') || event.target.closest?.('.ui-date-col')) {
+  if (event.target.classList?.contains('ui-date-year-jump') || event.target.closest?.('.ui-date-col')) {
     if (dateWheelMod) dateWheelMod.handleDateWheelKeydown(event);
   }
 });
@@ -1477,8 +1614,12 @@ document.addEventListener('change', async event => {
       const count = picker.querySelectorAll('input[name="childIds"]:checked').length;
       badge.textContent = count ? count + ' selected' : 'Optional';
     }
+    const formEl = event.target.closest('form[data-form="save-member"]');
+    if (formEl) updateEditHeroLive(formEl);
     return;
   }
+  const saveMemberForm = event.target.closest?.('form[data-form="save-member"]');
+  if (saveMemberForm && event.target.type !== 'file') updateEditHeroLive(saveMemberForm);
   if (event.target.id === 'voice-file-input') {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -1525,7 +1666,7 @@ document.addEventListener('change', async event => {
     fileInput.value = '';
     if (picker) {
       const preview = picker.querySelector('.form-photo-preview');
-      const status = picker.querySelector('.form-photo-status') || picker.closest('.member-identity-row')?.querySelector('.form-photo-status');
+      const status = picker.querySelector('.form-photo-status') || picker.closest('.edit-hero-wrap, .member-identity-row')?.querySelector('.form-photo-status');
       const clearBtn = picker.querySelector('.photo-clear-btn');
       if (preview) preview.innerHTML = preview.dataset.default ? esc(preview.dataset.default) : icon('photos', 22);
       if (status) status.textContent = 'File too large · Max 2 MB allowed';
@@ -1564,7 +1705,7 @@ document.addEventListener('change', async event => {
   }
   if (picker) {
     const preview = picker.querySelector('.form-photo-preview');
-    const status = picker.querySelector('.form-photo-status') || picker.closest('.member-identity-row')?.querySelector('.form-photo-status');
+    const status = picker.querySelector('.form-photo-status') || picker.closest('.edit-hero-wrap, .member-identity-row')?.querySelector('.form-photo-status');
     const clearBtn = picker.querySelector('.photo-clear-btn');
     if (chosenFile && preview) {
       const url = URL.createObjectURL(chosenFile);
@@ -1572,6 +1713,12 @@ document.addEventListener('change', async event => {
       if (status) status.textContent = chosenFile.name + ' (' + Math.max(1, Math.round(chosenFile.size / 1024)) + ' KB · cropped)';
       if (clearBtn) clearBtn.hidden = false;
     }
+    if (formEl) updateEditHeroLive(formEl);
+    return;
+  }
+  if (formEl?.classList.contains('profile-avatar-upload') && chosenFile) {
+    toast('Uploading profile photo…');
+    formEl.requestSubmit();
     return;
   }
   const zone = fileInput.closest('.dropzone');
@@ -1626,15 +1773,15 @@ document.addEventListener('touchstart', event => {
   if (startDist < 8) return;
   event.preventDefault();
   const startZoom = state.zoom || 1;
-  const rect = viewport.getBoundingClientRect();
+  const dRect = diagram.getBoundingClientRect();
   const midX = (t1.clientX + t2.clientX) / 2;
   const midY = (t1.clientY + t2.clientY) / 2;
   runtime.pinchState = {
     viewport,
     startDist,
     startZoom,
-    docX: (viewport.scrollLeft + (midX - rect.left)) / startZoom,
-    docY: (viewport.scrollTop + (midY - rect.top)) / startZoom
+    docX: (midX - dRect.left) / startZoom,
+    docY: (midY - dRect.top) / startZoom
   };
 }, { passive: false });
 
@@ -1747,6 +1894,7 @@ window.aalayamHandleNativeBack = function aalayamHandleNativeBack() {
       authDialog(state.otpPending.signup ? 'otp-email' : 'otp', '', { signup: Boolean(state.otpPending.signup) });
       return true;
     }
+    if (returnToProfileIfPending()) return true;
     closeDialog();
     return true;
   }

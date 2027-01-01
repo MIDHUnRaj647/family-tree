@@ -80,7 +80,10 @@ export const runtime = {
   landingRaf: null,
   panState: null,
   pinchState: null,
-  lastNativeBackAt: 0
+  lastNativeBackAt: 0,
+  profileTab: 'overview',
+  profileMemberId: null,
+  profileReturn: null
 };
 
 export const voiceBlobCache = new Map();
